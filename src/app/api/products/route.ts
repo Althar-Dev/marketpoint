@@ -1,0 +1,461 @@
+import { NextResponse } from "next/server";
+import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import {
+  getProductsByShop,
+  createProduct,
+  deleteProduct,
+  updateProduct,
+  getCategories,
+  getProductById,
+  getAllActiveProducts,
+} from "@/lib/database/product";
+import { extractBearerToken, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
+
+const r2Client = new S3Client({
+  region: "auto",
+  endpoint: process.env.R2_ENDPOINT || "",
+  credentials: {
+    accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
+  },
+});
+
+async function deleteR2Image(imageUrl: string) {
+  try {
+    if (!imageUrl || imageUrl.includes("picsum.photos") || imageUrl.includes("placeholder") || !imageUrl.includes("http")) return;
+    const url = new URL(imageUrl);
+    const key = url.pathname.startsWith("/") ? url.pathname.substring(1) : url.pathname;
+    if (!key) return;
+
+    await r2Client.send(
+      new DeleteObjectCommand({
+        Bucket: process.env.R2_BUCKET_NAME,
+        Key: key,
+      })
+    );
+  } catch (err) {
+    console.warn(`[R2 DELETE WARN] Failed to delete image ${imageUrl}:`, err);
+  }
+}
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const shopId = searchParams.get("shopId") || searchParams.get("shopSlug") || searchParams.get("slug");
+    const productId = searchParams.get("id");
+    const getCats = searchParams.get("categories");
+    const categoryId = searchParams.get("categoryId");
+
+    // 1. Tokopedia-style Navigation Blocker:
+    // If a user types this API URL directly into the browser address bar (document navigation),
+    // redirect them to the storefront / home page instead of exposing raw JSON.
+    const secFetchMode = req.headers.get("sec-fetch-mode");
+    const secFetchDest = req.headers.get("sec-fetch-dest");
+    const acceptHeader = req.headers.get("accept") || "";
+
+    const isDirectBrowserNavigation =
+      secFetchMode === "navigate" ||
+      secFetchDest === "document" ||
+      (acceptHeader.includes("text/html") && !acceptHeader.includes("application/json"));
+
+    if (isDirectBrowserNavigation) {
+      const redirectTarget = productId ? `/products/${encodeURIComponent(productId)}` : "/";
+      return NextResponse.redirect(new URL(redirectTarget, req.url), 307);
+    }
+
+    if (getCats === "true") {
+      const categories = await getCategories();
+      return NextResponse.json({ success: true, categories });
+    }
+
+    // 2. Determine if the caller is authorized merchant owner or platform admin
+    let isOwner = false;
+    try {
+      const token = extractBearerToken(req);
+      if (token) {
+        const auth = await verifyFirebaseIdToken(token);
+        if (auth.valid && auth.uid) {
+          if (shopId) {
+            const access = await verifyShopAuthorization(auth.uid, shopId, "products", token);
+            isOwner = Boolean(access.authorized && (access.isOwner || access.isAdmin));
+          } else if (auth.isAdmin) {
+            isOwner = true;
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Helper: Strip sensitive digital product download URLs (fileUrl) from public responses
+    const sanitizeProduct = (p: any) => {
+      if (!p) return p;
+      if (isOwner) return p; // Authorized store owner can see their own files in seller dashboard
+
+      const safe = {
+        ...p,
+        files: [], // Do not expose files array to public visitors
+      };
+
+      if (safe.attributes && typeof safe.attributes === "object") {
+        const safeAttrs = { ...safe.attributes };
+        if (Array.isArray(safeAttrs.variants)) {
+          safeAttrs.variants = safeAttrs.variants.map((v: any) => {
+            if (!v || typeof v !== "object") return v;
+            const { fileUrl, downloadUrl, filePath, key, ...cleanVariant } = v;
+            return cleanVariant;
+          });
+        }
+        safe.attributes = safeAttrs;
+      }
+      return safe;
+    };
+
+    if (productId) {
+      const product = await getProductById(productId);
+      if (!product) {
+        return NextResponse.json({ success: false, error: "Produk tidak ditemukan." }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, product: sanitizeProduct(product) });
+    }
+
+    if (shopId) {
+      let products = await getProductsByShop(shopId);
+
+      // If no products found, shopId might be a shop slug rather than shop UID
+      if (products.length === 0) {
+        try {
+          const { firebaseConfig } = await import("@/firebase/config");
+          const firestoreQueryUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents:runQuery?key=${firebaseConfig.apiKey}`;
+          const queryRes = await fetch(firestoreQueryUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              structuredQuery: {
+                from: [{ collectionId: "shops" }],
+                where: {
+                  fieldFilter: {
+                    field: { fieldPath: "slug" },
+                    op: "EQUAL",
+                    value: { stringValue: shopId }
+                  }
+                },
+                limit: 1
+              }
+            })
+          });
+
+          if (queryRes.ok) {
+            const queryData = await queryRes.json();
+            const docName = queryData[0]?.document?.name;
+            const resolvedShopId = docName ? docName.split("/").pop() : null;
+            if (resolvedShopId && resolvedShopId !== shopId) {
+              products = await getProductsByShop(resolvedShopId);
+            }
+          }
+        } catch (slugErr) {
+          console.warn("[API PRODUCTS SLUG RESOLVE WARN]", slugErr);
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        products: products.map(sanitizeProduct),
+      });
+    }
+
+    // Default: Return public active products for homepage / market browsing
+    const products = await getAllActiveProducts(categoryId ? Number(categoryId) : undefined);
+    return NextResponse.json({
+      success: true,
+      products: products.map(sanitizeProduct),
+    });
+  } catch (error: any) {
+    console.error("[API PRODUCTS GET ERROR]", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Gagal mengambil data produk." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const {
+      shopId,
+      categoryId,
+      title,
+      price,
+      shortDescription,
+      description,
+      images,
+      files,
+      stockType,
+      stockCount,
+      demoUrl,
+      licenseKeys,
+      attributes,
+    } = body;
+
+    if (!shopId || !categoryId || !title || price === undefined) {
+      return NextResponse.json(
+        { success: false, error: "Field shopId, categoryId, title, dan price wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    // 1. RBAC & Shop Isolation Guard
+    const internalSecret = req.headers.get("x-internal-secret");
+    const isInternal = Boolean(process.env.INTERNAL_API_SECRET && internalSecret === process.env.INTERNAL_API_SECRET);
+
+    let isVerifiedAdmin = false;
+
+    if (!isInternal) {
+      const token = extractBearerToken(req);
+      if (!token) {
+        return NextResponse.json(
+          { success: false, error: "Otentikasi diperlukan. Header Authorization: Bearer <TOKEN> wajib disertakan." },
+          { status: 401 }
+        );
+      }
+      const auth = await verifyFirebaseIdToken(token);
+      if (!auth.valid || !auth.uid) {
+        return NextResponse.json(
+          { success: false, error: auth.error || "Token autentikasi tidak valid atau telah kedaluwarsa." },
+          { status: 401 }
+        );
+      }
+
+      const shopAuth = await verifyShopAuthorization(auth.uid, shopId, "products");
+      if (!shopAuth.authorized) {
+        return NextResponse.json(
+          { success: false, error: shopAuth.reason || "Akses ditolak: Anda tidak memiliki izin untuk mengelola produk toko ini." },
+          { status: 403 }
+        );
+      }
+
+      isVerifiedAdmin = shopAuth.isAdmin;
+    }
+
+    // 2. Subscription limit enforcement (Verified Admin bypass only, client isAdmin is ignored!)
+    const existingProducts = await getProductsByShop(shopId);
+    let maxProducts = 5;
+
+    if (isVerifiedAdmin) {
+      maxProducts = -1;
+    } else {
+      try {
+        const { getShopSubscription } = await import("@/lib/database/subscription");
+        const sub = await getShopSubscription(shopId);
+        if (sub?.maxProducts !== undefined) {
+          maxProducts = sub.maxProducts;
+        }
+      } catch (e) {
+        // Fallback to default free quota
+      }
+    }
+
+    if (maxProducts !== -1 && existingProducts.length >= maxProducts) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Batas kuota produk untuk paket berlangganan toko ini telah tercapai (Maksimal ${maxProducts} produk). Silakan tingkatkan ke Plan Plus (50), Pro (100), atau Prime (Unlimited) di menu Subscription.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const newProduct = await createProduct({
+      shopId,
+      categoryId: Number(categoryId),
+      title,
+      price: Number(price),
+      shortDescription,
+      description,
+      images,
+      files,
+      stockType,
+      stockCount: Number(stockCount || 0),
+      demoUrl,
+      licenseKeys: Array.isArray(licenseKeys) ? licenseKeys : undefined,
+      attributes,
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Produk digital berhasil ditambahkan.",
+      product: newProduct,
+    });
+  } catch (error: any) {
+    console.error("[API PRODUCTS POST ERROR]", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Gagal menambahkan produk." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(req: Request) {
+  try {
+    const body = await req.json();
+    const {
+      id,
+      shopId,
+      categoryId,
+      title,
+      price,
+      shortDescription,
+      description,
+      images,
+      files,
+      stockType,
+      stockCount,
+      demoUrl,
+      licenseKeys,
+      attributes,
+    } = body;
+
+    if (!id || !shopId) {
+      return NextResponse.json(
+        { success: false, error: "Parameter id dan shopId wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    // RBAC & Shop Isolation Guard
+    const internalSecret = req.headers.get("x-internal-secret");
+    const isInternal = Boolean(process.env.INTERNAL_API_SECRET && internalSecret === process.env.INTERNAL_API_SECRET);
+
+    if (!isInternal) {
+      const token = extractBearerToken(req);
+      if (!token) {
+        return NextResponse.json(
+          { success: false, error: "Otentikasi diperlukan. Header Authorization: Bearer <TOKEN> wajib disertakan." },
+          { status: 401 }
+        );
+      }
+      const auth = await verifyFirebaseIdToken(token);
+      if (!auth.valid || !auth.uid) {
+        return NextResponse.json(
+          { success: false, error: auth.error || "Token autentikasi tidak valid atau telah kedaluwarsa." },
+          { status: 401 }
+        );
+      }
+
+      const shopAuth = await verifyShopAuthorization(auth.uid, shopId, "products");
+      if (!shopAuth.authorized) {
+        return NextResponse.json(
+          { success: false, error: shopAuth.reason || "Akses ditolak: Anda tidak memiliki izin untuk mengedit produk toko ini." },
+          { status: 403 }
+        );
+      }
+    }
+
+    const updated = await updateProduct({
+      id,
+      shopId,
+      categoryId: categoryId ? Number(categoryId) : undefined,
+      title,
+      price: price !== undefined ? Number(price) : undefined,
+      shortDescription,
+      description,
+      stockType,
+      stockCount: stockCount !== undefined ? Number(stockCount) : undefined,
+      demoUrl,
+      images,
+      files,
+      licenseKeys: Array.isArray(licenseKeys) ? licenseKeys : undefined,
+      attributes,
+    });
+
+    if (!updated) {
+      return NextResponse.json(
+        { success: false, error: "Produk tidak ditemukan atau tidak milik toko ini." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Produk digital berhasil diperbarui.",
+      product: updated,
+    });
+  } catch (error: any) {
+    console.error("[API PRODUCTS PUT ERROR]", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Gagal memperbarui produk." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    const shopId = searchParams.get("shopId");
+
+    if (!id || !shopId) {
+      return NextResponse.json(
+        { success: false, error: "Parameter id dan shopId wajib disertakan." },
+        { status: 400 }
+      );
+    }
+
+    // RBAC & Shop Isolation Guard
+    const internalSecret = req.headers.get("x-internal-secret");
+    const isInternal = Boolean(process.env.INTERNAL_API_SECRET && internalSecret === process.env.INTERNAL_API_SECRET);
+
+    if (!isInternal) {
+      const token = extractBearerToken(req);
+      if (!token) {
+        return NextResponse.json(
+          { success: false, error: "Otentikasi diperlukan. Header Authorization: Bearer <TOKEN> wajib disertakan." },
+          { status: 401 }
+        );
+      }
+      const auth = await verifyFirebaseIdToken(token);
+      if (!auth.valid || !auth.uid) {
+        return NextResponse.json(
+          { success: false, error: auth.error || "Token autentikasi tidak valid atau telah kedaluwarsa." },
+          { status: 401 }
+        );
+      }
+
+      const shopAuth = await verifyShopAuthorization(auth.uid, shopId, "products");
+      if (!shopAuth.authorized) {
+        return NextResponse.json(
+          { success: false, error: shopAuth.reason || "Akses ditolak: Anda tidak memiliki izin untuk menghapus produk toko ini." },
+          { status: 403 }
+        );
+      }
+    }
+
+    const deletedProduct = await deleteProduct(id, shopId);
+    if (!deletedProduct) {
+      return NextResponse.json(
+        { success: false, error: "Produk tidak ditemukan atau gagal dihapus." },
+        { status: 404 }
+      );
+    }
+
+    // Delete associated product images from Cloudflare R2 bucket
+    if (deletedProduct.images && deletedProduct.images.length > 0) {
+      for (const img of deletedProduct.images) {
+        if (img.imageUrl) {
+          await deleteR2Image(img.imageUrl);
+        }
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Produk dan gambar R2 berhasil dihapus.",
+    });
+  } catch (error: any) {
+    console.error("[API PRODUCTS DELETE ERROR]", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Gagal menghapus produk." },
+      { status: 500 }
+    );
+  }
+}

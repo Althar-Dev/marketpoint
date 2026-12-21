@@ -1,0 +1,41 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "perk-aws-credit",
+      "description": "AWS Credit Voucher",
+      "imageUrl": "https://picsum.photos/seed/aws/600/400",
+      "imageHint": "cloud computing tech"
+    },
+    {
+      "id": "perk-coffee",
+      "description": "Premium Coffee Subscription",
+      "imageUrl": "https://picsum.photos/seed/coffee/600/400",
+      "imageHint": "premium coffee"
+    },
+    {
+      "id": "perk-keyboard",
+      "description": "Mechanical Keyboard",
+      "imageUrl": "https://picsum.photos/seed/keyboard/600/400",
+      "imageHint": "mechanical keyboard"
+    },
+    {
+      "id": "perk-swag",
+      "description": "Company Swag Kit",
+      "imageUrl": "https://picsum.photos/seed/swag/600/400",
+      "imageHint": "t-shirt hoodie"
+    },
+    {
+      "id": "perk-monitor",
+      "description": "Ultra-Wide Monitor",
+      "imageUrl": "https://picsum.photos/seed/monitor/600/400",
+      "imageHint": "computer monitor"
+    },
+    {
+      "id": "perk-headphones",
+      "description": "Noise Cancelling Headphones",
+      "imageUrl": "https://picsum.photos/seed/headphones/600/400",
+      "imageHint": "headphones audio"
+    }
+  ]
+}
