@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { MarketBottomNav } from "@/components/market-bottom-nav";
 import { MaintenanceGuard } from "@/components/maintenance-guard";
 import { DeviceSessionTracker } from "@/components/device-session-tracker";
+import { ThemeSync } from "@/components/theme-sync";
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://marketpoint.id';
 
@@ -200,11 +201,17 @@ export default function RootLayout({
     <html lang="id-ID" className={`${plusJakartaSans.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
       <head>
         <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('app_theme')||localStorage.getItem('theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.classList.toggle('light',!d);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`,
+          }}
+        />
+        <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
       <body className="font-body antialiased bg-background text-foreground overflow-x-hidden">
+        <ThemeSync />
         <FirebaseClientProvider>
           <DeviceSessionTracker />
           <MaintenanceGuard>

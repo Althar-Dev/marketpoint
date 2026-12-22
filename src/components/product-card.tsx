@@ -251,7 +251,7 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
   };
 
   return (
-    <Card className="group relative border-0 shadow-none rounded-xl bg-card transition-all duration-300 flex flex-col sm:h-full">
+    <Card className="group relative border-0 shadow-none rounded-xl bg-card dark:bg-transparent transition-all duration-300 flex flex-col sm:h-full">
       {/* 3D Folded Corner Discount / Flash Sale Ribbon */}
       {isFlashSale ? (
         <div className="absolute top-1.5 -left-[5px] z-20 pointer-events-none flex flex-col items-start">

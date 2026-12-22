@@ -12,8 +12,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-type ThemeOption = "system" | "light" | "dark";
+import {
+  THEME_EVENT_NAME,
+  ThemeOption,
+  applyThemeToDocument,
+  getStoredTheme,
+} from "@/lib/theme";
 
 interface ThemeItem {
   id: ThemeOption;
@@ -74,21 +78,7 @@ export default function PreferencesPage() {
 
   // Apply theme class to document
   const applyTheme = (theme: ThemeOption) => {
-    if (typeof window === "undefined") return;
-    const root = document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else if (theme === "light") {
-      root.classList.remove("dark");
-    } else {
-      // System
-      const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      if (systemPrefersDark) {
-        root.classList.add("dark");
-      } else {
-        root.classList.remove("dark");
-      }
-    }
+    applyThemeToDocument(theme);
   };
 
   useEffect(() => {
@@ -99,9 +89,15 @@ export default function PreferencesPage() {
     }
 
     // Load saved theme from user profile or localStorage
-    const savedTheme = (userData?.preferences?.theme || localStorage.getItem("app_theme") || "light") as ThemeOption;
+    const savedTheme = (userData?.preferences?.theme || getStoredTheme()) as ThemeOption;
     setSelectedTheme(savedTheme);
-    applyTheme(savedTheme);
+    applyThemeToDocument(savedTheme, { persist: true, broadcast: false });
+
+    const onThemeChange = () => {
+      setSelectedTheme(getStoredTheme());
+    };
+    window.addEventListener(THEME_EVENT_NAME, onThemeChange);
+    return () => window.removeEventListener(THEME_EVENT_NAME, onThemeChange);
   }, [user, authLoading, router, userData]);
 
   const handleSelectTheme = async (theme: ThemeOption) => {

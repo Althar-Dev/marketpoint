@@ -77,6 +77,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import {
+  THEME_EVENT_NAME,
+  applyThemeToDocument,
+  getStoredTheme,
+} from "@/lib/theme";
 import Link from "next/link";
 import { updatePassword, FacebookAuthProvider, GoogleAuthProvider, linkWithPopup, updateEmail } from "firebase/auth";
 import { doc, updateDoc, collection } from "firebase/firestore";
@@ -332,23 +337,21 @@ export function DesktopSettings({
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const saved = (userData?.preferences?.theme || localStorage.getItem("app_theme") || "light") as ThemeOption;
+      const saved = (userData?.preferences?.theme || getStoredTheme()) as ThemeOption;
       setSelectedTheme(saved);
     }
   }, [userData]);
 
+  useEffect(() => {
+    const onThemeChange = () => {
+      setSelectedTheme(getStoredTheme());
+    };
+    window.addEventListener(THEME_EVENT_NAME, onThemeChange);
+    return () => window.removeEventListener(THEME_EVENT_NAME, onThemeChange);
+  }, []);
+
   const applyTheme = (theme: ThemeOption) => {
-    if (typeof window === "undefined") return;
-    const root = document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else if (theme === "light") {
-      root.classList.remove("dark");
-    } else {
-      const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      if (systemPrefersDark) root.classList.add("dark");
-      else root.classList.remove("dark");
-    }
+    applyThemeToDocument(theme);
   };
 
   const handleSelectTheme = async (theme: ThemeOption) => {

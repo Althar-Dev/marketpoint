@@ -58,32 +58,35 @@
   }
 
   .dark {
-    --background: 0 0% 0%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 6.7%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 6.7%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 10%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 10%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 13.3%;
-    --accent-foreground: 0 0% 98%;
-    --border: 0 0% 30%;
-    --input: 0 0% 30%;
-    --ring: 0 0% 83.1%;
+    --background: 0 0% 4%;
+    --foreground: 0 0% 96%;
+    --card: 0 0% 8%;
+    --card-foreground: 0 0% 96%;
+    --popover: 0 0% 9%;
+    --popover-foreground: 0 0% 96%;
+    --primary: 152 100% 33%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 12%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 0 0% 12%;
+    --muted-foreground: 0 0% 64%;
+    --accent: 0 0% 14%;
+    --accent-foreground: 0 0% 96%;
+    --destructive: 0 72% 56%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 17%;
+    --input: 0 0% 17%;
+    --ring: 152 100% 33%;
 
-    --sidebar-background: 0 0% 4%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 0 0% 98%;
-    --sidebar-primary-foreground: 0 0% 9%;
-    --sidebar-accent: 0 0% 13.3%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 0 0% 30%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background: 0 0% 6%;
+    --sidebar-foreground: 0 0% 90%;
+    --sidebar-primary: 152 100% 33%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 13%;
+    --sidebar-accent-foreground: 0 0% 96%;
+    --sidebar-border: 0 0% 17%;
+    --sidebar-ring: 152 100% 33%;
+    color-scheme: dark;
   }
 }
 
@@ -201,4 +204,202 @@
 body[data-search-open="true"] nav.pb-safe,
 body:has([data-mobile-search-overlay="true"]) nav.pb-safe {
   display: none !important;
+}
+
+/* ==========================================================================
+   Global Dark Mode Surface, Typography, Border & Gradient Adaptation
+   Uses `html.dark :where(...)` (specificity 0,1,1):
+   - Always beats base Tailwind light utilities (0,1,0) regardless of order.
+   - Always yields to explicit `dark:*` utilities (0,2,0+).
+   ========================================================================== */
+
+/* Primary & Elevated Surfaces (Neutral Black/Charcoal, no blue tint) */
+html.dark :where(.bg-white, .sm\:bg-white, .md\:bg-white, .lg\:bg-white) {
+  background-color: #0A0A0A;
+}
+html.dark :where(.bg-white\/95, .bg-white\/90) {
+  background-color: rgba(10, 10, 10, 0.94);
+}
+html.dark :where(.bg-white\/80, .bg-white\/70, .bg-white\/60) {
+  background-color: rgba(10, 10, 10, 0.84);
+}
+html.dark :where(
+  .bg-slate-50, .md\:bg-slate-50,
+  .bg-gray-50, .bg-neutral-50, .bg-zinc-50, .bg-stone-50,
+  .bg-\[\#F8FAFC\], .bg-\[\#F9FAFB\], .bg-\[\#FAFAFA\],
+  .bg-\[\#F5F7FA\], .bg-\[\#F4F6F9\], .bg-\[\#F6F8FA\], .bg-\[\#F8F9FA\]
+) {
+  background-color: #141414;
+}
+html.dark :where(
+  .bg-slate-50\/90, .bg-slate-50\/80, .bg-slate-50\/70, .bg-slate-50\/60, .bg-slate-50\/50,
+  .bg-gray-50\/80, .bg-gray-50\/50
+) {
+  background-color: rgba(20, 20, 20, 0.88);
+}
+html.dark :where(.bg-slate-100, .bg-gray-100, .bg-neutral-100, .bg-zinc-100, .bg-stone-100, .bg-\[\#F3F4F6\]) {
+  background-color: #1C1C1C;
+}
+html.dark :where(.bg-slate-100\/80, .bg-slate-100\/70, .bg-slate-100\/60, .bg-slate-100\/50) {
+  background-color: rgba(28, 28, 28, 0.85);
+}
+html.dark :where(.bg-slate-200, .bg-gray-200, .bg-zinc-200, .bg-\[\#E5E7E9\]) {
+  background-color: #262626;
+}
+
+/* Soft Tinted Badge & Banner Surfaces */
+html.dark :where(.bg-emerald-50, .bg-emerald-50\/60, .bg-emerald-50\/50, .bg-green-50, .bg-green-50\/50, .bg-\[\#F0FDF4\]) {
+  background-color: rgba(0, 170, 91, 0.14);
+}
+html.dark :where(.bg-emerald-100, .bg-green-100, .bg-\[\#D1FAE5\]) {
+  background-color: rgba(0, 170, 91, 0.22);
+}
+html.dark :where(.bg-rose-50, .bg-red-50, .bg-pink-50, .bg-\[\#FFF0F2\]) {
+  background-color: rgba(244, 63, 94, 0.16);
+}
+html.dark :where(.bg-rose-100, .bg-red-100, .bg-pink-100) {
+  background-color: rgba(244, 63, 94, 0.24);
+}
+html.dark :where(.bg-amber-50, .bg-yellow-50, .bg-orange-50) {
+  background-color: rgba(245, 158, 11, 0.15);
+}
+html.dark :where(.bg-amber-100, .bg-yellow-100, .bg-orange-100) {
+  background-color: rgba(245, 158, 11, 0.24);
+}
+html.dark :where(.bg-blue-50, .bg-sky-50, .bg-indigo-50, .bg-cyan-50, .bg-teal-50) {
+  background-color: rgba(59, 130, 246, 0.15);
+}
+html.dark :where(.bg-blue-100, .bg-sky-100, .bg-indigo-100) {
+  background-color: rgba(59, 130, 246, 0.24);
+}
+html.dark :where(.bg-purple-50, .bg-violet-50) {
+  background-color: rgba(139, 92, 246, 0.16);
+}
+html.dark :where(.bg-purple-100, .bg-violet-100) {
+  background-color: rgba(139, 92, 246, 0.24);
+}
+
+/* Light Gradients -> Neutral Dark Gradients */
+html.dark :where(.from-white, .from-slate-50, .from-gray-50) {
+  --tw-gradient-from: #0A0A0A var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(10 10 10 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+html.dark :where(.via-white, .via-slate-50, .via-gray-50) {
+  --tw-gradient-to: rgb(10 10 10 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), #0A0A0A var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+html.dark :where(.to-white, .to-slate-50, .to-gray-50) {
+  --tw-gradient-to: #0A0A0A var(--tw-gradient-to-position);
+}
+
+/* Typography in Dark Mode */
+html.dark :where(
+  .text-slate-950, .text-slate-900,
+  .text-gray-950, .text-gray-900,
+  .text-zinc-950, .text-zinc-900,
+  .text-neutral-950, .text-neutral-900,
+  .text-black,
+  .text-\[\#000000\], .text-\[\#212121\], .text-\[\#111827\], .text-\[\#0F172A\]
+) {
+  color: #F5F5F5;
+}
+html.dark :where(
+  .text-slate-800, .text-gray-800, .text-zinc-800, .text-neutral-800,
+  .text-\[\#1F2937\], .text-\[\#2E3137\], .text-\[\#31353B\]
+) {
+  color: #E5E5E5;
+}
+html.dark :where(.text-slate-700, .text-gray-700, .text-zinc-700, .text-neutral-700) {
+  color: #D4D4D4;
+}
+html.dark :where(
+  .text-slate-600, .text-gray-600, .text-zinc-600, .text-neutral-600,
+  .text-\[\#6C727C\], .text-\[\#6D7588\]
+) {
+  color: #A3A3A3;
+}
+html.dark :where(.text-slate-500, .text-gray-500, .text-zinc-500, .text-neutral-500, .text-\[\#8D96A0\]) {
+  color: #8A8A8A;
+}
+
+/* Dark Tinted Text on Badges -> Brighter Readable Shades */
+html.dark :where(.text-emerald-700, .text-emerald-800, .text-green-700, .text-green-800) {
+  color: #34D399;
+}
+html.dark :where(.text-amber-700, .text-amber-800, .text-yellow-700, .text-yellow-800) {
+  color: #FBBF24;
+}
+html.dark :where(.text-orange-700, .text-orange-800) {
+  color: #FB923C;
+}
+html.dark :where(.text-rose-700, .text-rose-800, .text-red-700, .text-red-800) {
+  color: #FB7185;
+}
+html.dark :where(.text-blue-700, .text-blue-800, .text-indigo-700, .text-indigo-800) {
+  color: #60A5FA;
+}
+html.dark :where(.text-purple-700, .text-purple-800, .text-violet-700) {
+  color: #C084FC;
+}
+
+/* Borders, Dividers & Rings in Dark Mode */
+html.dark :where(.border-slate-100, .border-slate-100\/80, .border-gray-100, .border-zinc-100, .border-neutral-100) {
+  border-color: #202020;
+}
+html.dark :where(
+  .border-slate-200, .border-slate-200\/90, .border-slate-200\/80, .border-slate-200\/70,
+  .border-gray-200, .border-zinc-200, .border-neutral-200,
+  .border-\[\#E5E7E9\], .border-\[\#E5E7EB\]
+) {
+  border-color: #2A2A2A;
+}
+html.dark :where(.border-slate-300, .border-gray-300, .border-zinc-300) {
+  border-color: #383838;
+}
+html.dark :where(.border-emerald-100, .border-emerald-200, .border-green-200) {
+  border-color: rgba(0, 170, 91, 0.35);
+}
+html.dark :where(.border-rose-100, .border-rose-200, .border-red-200, .border-\[\#FFCCD3\]) {
+  border-color: rgba(244, 63, 94, 0.35);
+}
+html.dark :where(.border-amber-100, .border-amber-200, .border-orange-200, .border-\[\#FDBA74\]) {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+html.dark :where(.border-blue-100, .border-blue-200) {
+  border-color: rgba(59, 130, 246, 0.35);
+}
+html.dark :where(.divide-slate-100, .divide-gray-100) > :not([hidden]) ~ :not([hidden]) {
+  border-color: #202020;
+}
+html.dark :where(.divide-slate-200, .divide-slate-200\/80, .divide-gray-200) > :not([hidden]) ~ :not([hidden]) {
+  border-color: #2A2A2A;
+}
+html.dark :where(.ring-slate-100, .ring-slate-200) {
+  --tw-ring-color: #2A2A2A;
+}
+
+/* Hover & Focus States in Dark Mode */
+html.dark :where(.hover\:bg-white):hover {
+  background-color: #161616;
+}
+html.dark :where(.hover\:bg-slate-50, .hover\:bg-slate-50\/80, .hover\:bg-gray-50):hover {
+  background-color: #181818;
+}
+html.dark :where(.hover\:bg-slate-100, .hover\:bg-gray-100):hover {
+  background-color: #222222;
+}
+html.dark :where(.hover\:text-slate-900, .hover\:text-slate-800, .hover\:text-gray-900):hover {
+  color: #FFFFFF;
+}
+html.dark :where(.focus\:bg-white):focus {
+  background-color: #161616;
+}
+html.dark :where(.focus\:bg-slate-50, .focus\:bg-slate-100):focus {
+  background-color: #222222;
+}
+
+/* Subtle dark elevation on shadowed cards */
+html.dark :where(.shadow-sm, .shadow, .shadow-md, .shadow-lg, .shadow-xl) {
+  --tw-shadow-color: rgba(0, 0, 0, 0.55);
 }

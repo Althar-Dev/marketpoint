@@ -26,7 +26,13 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { useUserBalance } from "@/hooks/use-user-balance";
-import { doc, collection, getDocs } from "firebase/firestore";
+import { doc, collection, getDocs, updateDoc } from "firebase/firestore";
+import {
+  THEME_EVENT_NAME,
+  applyThemeToDocument,
+  getStoredTheme,
+  resolveEffectiveTheme,
+} from "@/lib/theme";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -162,22 +168,28 @@ export function MarketHeader() {
   }, [pathname]);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("theme");
-      const initial: "light" | "dark" = saved === "dark" ? "dark" : "light";
-      setTheme(initial);
-      document.documentElement.classList.toggle("dark", initial === "dark");
-      document.documentElement.classList.toggle("light", initial !== "dark");
-    } catch {}
+    const syncTheme = () => {
+      const stored = getStoredTheme();
+      setTheme(resolveEffectiveTheme(stored));
+    };
+    syncTheme();
+    window.addEventListener(THEME_EVENT_NAME, syncTheme);
+    window.addEventListener("storage", syncTheme);
+    return () => {
+      window.removeEventListener(THEME_EVENT_NAME, syncTheme);
+      window.removeEventListener("storage", syncTheme);
+    };
   }, []);
 
   const handleSetTheme = (next: "light" | "dark") => {
     setTheme(next);
-    try {
-      localStorage.setItem("theme", next);
-      document.documentElement.classList.toggle("dark", next === "dark");
-      document.documentElement.classList.toggle("light", next !== "dark");
-    } catch {}
+    applyThemeToDocument(next);
+    if (user && db) {
+      updateDoc(doc(db, "users", user.uid), {
+        "preferences.theme": next,
+        updatedAt: new Date().toISOString(),
+      }).catch(() => {});
+    }
   };
   const auth = useAuth();
   const db = useFirestore();

@@ -384,7 +384,7 @@ export default function MarketPage() {
 
         {/* Section: Popular Category & Top Up Widget */}
         <section className="hidden md:flex px-4 md:px-12 lg:px-20 py-4 max-w-screen-2xl mx-auto w-full">
-          <Card className="border-0 shadow-[0_2px_16px_rgba(15,23,42,0.08)] rounded-2xl p-4 md:p-6 bg-white overflow-hidden w-full">
+          <Card className="border-0 dark:border dark:border-[#262626] shadow-[0_2px_16px_rgba(15,23,42,0.08)] dark:shadow-none rounded-2xl p-4 md:p-6 bg-white dark:bg-[#121212] overflow-hidden w-full">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start mb-6">
 
               {/* Banner Kategori Populer */}
