@@ -178,10 +178,10 @@ export function HomeTopUpWidget() {
         : normalizePhoneNumber(phone).length < 4 || !selectedSkuCode;
 
   return (
-    <Card className="rounded-2xl border border-border overflow-hidden bg-card shadow-sm flex-1">
+    <Card className="rounded-2xl border border-border overflow-hidden bg-card shadow-sm flex-1 min-h-[126px] md:min-h-[136px]">
       <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setSelectedSkuCode(""); }} className="w-full h-full flex flex-col">
         <div className="w-full border-b border-border bg-white">
-          <TabsList className="bg-transparent h-12 w-full p-0 grid grid-cols-4 items-center rounded-none border-none">
+          <TabsList className="bg-transparent h-9 w-full p-0 grid grid-cols-4 items-center rounded-none border-none">
             <TabsTrigger
               value="pulsa"
               className="w-full h-full rounded-none border-b-2 border-transparent data-[state=active]:border-[#00AA5B] data-[state=active]:text-[#00AA5B] data-[state=active]:bg-transparent font-bold text-xs flex items-center justify-center transition-all"
@@ -210,7 +210,7 @@ export function HomeTopUpWidget() {
         </div>
 
         {(activeTab === "pulsa" || activeTab === "paket-data") && (
-          <TabsContent value={activeTab} className="p-4 sm:p-6 mt-0 flex-1 flex flex-col justify-center">
+          <TabsContent value={activeTab} className="px-4 py-3 sm:px-5 sm:py-3.5 mt-0 flex-1 flex flex-col justify-center">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-end">
               <div className="md:col-span-5 space-y-1.5">
                 <Label className="text-[10px] font-bold uppercase text-muted-foreground ml-1">
@@ -222,7 +222,7 @@ export function HomeTopUpWidget() {
                     placeholder="Masukkan Nomor"
                     value={phone}
                     onChange={(e) => handlePhoneChange(e.target.value)}
-                    className="h-11 rounded-xl bg-muted/20 border-border text-xs sm:text-sm font-bold placeholder:text-xs placeholder:font-normal pr-11 focus:bg-white focus:border-[#00AA5B] transition-all"
+                    className="h-9 rounded-xl bg-muted/20 border-border text-xs sm:text-sm font-bold placeholder:text-xs placeholder:font-normal pr-11 focus:bg-white focus:border-[#00AA5B] transition-all"
                   />
                   <div className="absolute right-2.5 flex items-center pointer-events-none">
                     {detectedOp ? (
@@ -254,7 +254,7 @@ export function HomeTopUpWidget() {
                   onValueChange={setSelectedSkuCode}
                   disabled={loadingSkus || skus.length === 0}
                 >
-                  <SelectTrigger className="h-11 rounded-xl bg-muted/20 border-border font-bold text-xs px-2.5">
+                  <SelectTrigger className="h-9 rounded-xl bg-muted/20 border-border font-bold text-xs px-2.5">
                     <SelectValue
                       placeholder={
                         loadingSkus
@@ -293,7 +293,7 @@ export function HomeTopUpWidget() {
                 <Button
                   onClick={handleBuy}
                   disabled={isBuyDisabled}
-                  className={`w-full h-11 rounded-xl font-bold text-xs shadow-none transition-all ${isBuyDisabled
+                  className={`w-full h-9 rounded-xl font-bold text-xs shadow-none transition-all ${isBuyDisabled
                     ? "bg-[#E5E7E9] text-muted-foreground cursor-not-allowed"
                     : "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white cursor-pointer shadow-md shadow-[#00AA5B]/20"
                     }`}
@@ -307,7 +307,7 @@ export function HomeTopUpWidget() {
 
         {/* Tab: Listrik PLN */}
         {activeTab === "listrik" && (
-          <TabsContent value="listrik" className="p-4 sm:p-6 mt-0 flex-1 flex flex-col justify-center">
+          <TabsContent value="listrik" className="px-4 py-3 sm:px-5 sm:py-3.5 mt-0 flex-1 flex flex-col justify-center">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-end">
               {/* PLN Customer ID */}
               <div className="md:col-span-5 space-y-1.5">
@@ -320,7 +320,7 @@ export function HomeTopUpWidget() {
                     placeholder="Masukkan No. Meter / ID Pelanggan"
                     value={plnId}
                     onChange={(e) => setPlnId(e.target.value.replace(/[^0-9]/g, ""))}
-                    className="h-11 rounded-xl bg-muted/20 border-border text-xs font-bold placeholder:text-xs placeholder:font-normal px-3.5 focus:bg-white focus:border-[#00AA5B] transition-all"
+                    className="h-9 rounded-xl bg-muted/20 border-border text-xs font-bold placeholder:text-xs placeholder:font-normal px-3.5 focus:bg-white focus:border-[#00AA5B] transition-all"
                   />
                 </div>
               </div>
@@ -335,7 +335,7 @@ export function HomeTopUpWidget() {
                   onValueChange={setSelectedPlnSkuCode}
                   disabled={loadingPln || plnSkus.length === 0}
                 >
-                  <SelectTrigger className="h-11 rounded-xl bg-muted/20 border-border font-bold text-xs px-2.5">
+                  <SelectTrigger className="h-9 rounded-xl bg-muted/20 border-border font-bold text-xs px-2.5">
                     <SelectValue
                       placeholder={loadingPln ? "Memuat..." : "Pilih Nominal"}
                     />
@@ -366,7 +366,7 @@ export function HomeTopUpWidget() {
                 <Button
                   onClick={handleBuy}
                   disabled={isBuyDisabled}
-                  className={`w-full h-11 rounded-xl font-bold text-xs shadow-none transition-all ${isBuyDisabled
+                  className={`w-full h-9 rounded-xl font-bold text-xs shadow-none transition-all ${isBuyDisabled
                     ? "bg-[#E5E7E9] text-muted-foreground cursor-not-allowed"
                     : "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white cursor-pointer shadow-md shadow-[#00AA5B]/20"
                     }`}
@@ -380,7 +380,7 @@ export function HomeTopUpWidget() {
 
         {/* Tab: E-Money */}
         {activeTab === "emoney" && (
-          <TabsContent value="emoney" className="p-4 sm:p-6 mt-0 flex-1 flex flex-col justify-center">
+          <TabsContent value="emoney" className="px-4 py-3 sm:px-5 sm:py-3.5 mt-0 flex-1 flex flex-col justify-center">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-end">
               {/* E-Money Brand Select */}
               <div className="md:col-span-3 space-y-1.5">
@@ -394,7 +394,7 @@ export function HomeTopUpWidget() {
                     setSelectedEmoneySkuCode("");
                   }}
                 >
-                  <SelectTrigger className="h-11 rounded-xl bg-muted/20 border-border font-bold text-xs px-2.5">
+                  <SelectTrigger className="h-9 rounded-xl bg-muted/20 border-border font-bold text-xs px-2.5">
                     <SelectValue placeholder="Pilih E-Money" />
                   </SelectTrigger>
                   <SelectContent className="rounded-2xl">
@@ -427,7 +427,7 @@ export function HomeTopUpWidget() {
                       setEmoneyPhone(clean);
                       setSelectedEmoneySkuCode("");
                     }}
-                    className="h-11 rounded-xl bg-muted/20 border-border text-xs font-bold placeholder:text-xs placeholder:font-normal pr-10 focus:bg-white focus:border-[#00AA5B] transition-all"
+                    className="h-9 rounded-xl bg-muted/20 border-border text-xs font-bold placeholder:text-xs placeholder:font-normal pr-10 focus:bg-white focus:border-[#00AA5B] transition-all"
                   />
                   <div className="absolute right-2 flex items-center pointer-events-none">
                     {(() => {
@@ -452,7 +452,7 @@ export function HomeTopUpWidget() {
                   onValueChange={setSelectedEmoneySkuCode}
                   disabled={loadingEmoney || emoneySkus.length === 0}
                 >
-                  <SelectTrigger className="h-11 rounded-xl bg-muted/20 border-border font-bold text-xs px-2.5">
+                  <SelectTrigger className="h-9 rounded-xl bg-muted/20 border-border font-bold text-xs px-2.5">
                     <SelectValue
                       placeholder={
                         loadingEmoney
@@ -489,7 +489,7 @@ export function HomeTopUpWidget() {
                 <Button
                   onClick={handleBuy}
                   disabled={isBuyDisabled}
-                  className={`w-full h-11 rounded-xl font-bold text-xs shadow-none transition-all ${isBuyDisabled
+                  className={`w-full h-9 rounded-xl font-bold text-xs shadow-none transition-all ${isBuyDisabled
                     ? "bg-[#E5E7E9] text-muted-foreground cursor-not-allowed"
                     : "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white cursor-pointer shadow-md shadow-[#00AA5B]/20"
                     }`}

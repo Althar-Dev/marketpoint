@@ -11,7 +11,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
+        sans: ['var(--font-plus-jakarta-sans)', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        body: ['var(--font-plus-jakarta-sans)', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
         headline: ['Space Grotesk', 'sans-serif'],
         code: ['monospace'],
       },

@@ -113,9 +113,9 @@ export async function sendOTPMessage(
 
     const messageText =
       `🔒 *Kode Verifikasi ${WA_CONFIG.BOT_NAME}*\n\n` +
-      `Kode OTP Anda adalah:\n` +
-      `*${otpCode}*\n\n` +
-      `Kode ini berlaku selama 5 menit. Jangan bagikan kode ini kepada siapa pun demi keamanan akun Anda.\n\n` +
+      `Kode OTP Anda adalah:\n\n` +
+      `\`\`\`${otpCode}\`\`\`\n\n` +
+      `Kode ini berlaku selama *${Math.round(WA_CONFIG.OTP_EXPIRY_MS / 60000)} menit*. Jangan bagikan kode ini kepada siapa pun demi keamanan akun Anda.\n\n` +
       `© ${WA_CONFIG.BOT_NAME} Official`;
 
     if (WA_CONFIG.USE_NATIVE_BUTTONS) {

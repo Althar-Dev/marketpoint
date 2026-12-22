@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       `🚀 *Langkah Selanjutnya:*\n` +
       `Toko Anda kini telah aktif! Silakan buka Dashboard Seller Anda di website MarketPointID untuk mulai menambah produk digital dan mengelola penjualan.\n\n` +
       `Salam hangat,\n` +
-      `*Tim MarketPointID Indonesia* 🛍️`;
+      `*Tim MarketPointID* 🛍️`;
 
     // 1. Send personal notification to shop owner
     const result = await sendWAMessage(formattedPhone, messageText);

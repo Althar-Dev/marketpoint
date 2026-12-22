@@ -182,6 +182,22 @@ export async function initWASocket(): Promise<any> {
       sock.ev.on("messages.upsert", async (payload: any) => {
         await handleIncomingMessages(sock, payload);
       });
+
+      // Log server ACK errors (e.g. 463, 479, rejected interactive/stanza)
+      sock.ev.on("messages.update", (updates: any[]) => {
+        if (!Array.isArray(updates)) return;
+        for (const item of updates) {
+          if (item?.update?.status === 0) {
+            const errCode = item?.update?.messageStubParameters?.join(", ") || "unknown";
+            const remoteJid = item?.key?.remoteJid || "unknown";
+            const msgId = item?.key?.id || "unknown";
+            appendBotLog(
+              `Server WhatsApp menolak pesan (${msgId}) ke ${remoteJid} — Error ACK: ${errCode}`,
+              "error"
+            );
+          }
+        }
+      });
     } catch (err: any) {
       appendBotLog(`Gagal inisialisasi socket: ${err.message}`, "error");
       updateState({

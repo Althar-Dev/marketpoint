@@ -4,11 +4,27 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Icon } from "@iconify/react";
+import { doc } from "firebase/firestore";
+import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 export function MarketBottomNav() {
   const pathname = usePathname();
   const [isSearchActive, setIsSearchActive] = useState(false);
+  const { user } = useUser();
+  const db = useFirestore();
+
+  const userDocRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return doc(db, "users", user.uid);
+  }, [db, user]);
+  const { data: userData } = useDoc(userDocRef);
+
+  const rawPhoto = userData?.photoURL || user?.photoURL;
+  const photoURL = rawPhoto === "/assets/avatar/duck.png" ? "/assets/avatar/duck.png" : (rawPhoto || undefined);
+  const displayName = userData?.name || userData?.displayName || user?.displayName || user?.email || "User";
+  const initials = displayName.trim().slice(0, 1).toUpperCase();
 
   // Monitor if a mobile search overlay is active anywhere on the page
   useEffect(() => {
@@ -24,7 +40,10 @@ export function MarketBottomNav() {
     checkSearch();
 
     const observer = new MutationObserver(checkSearch);
-    observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ["data-search-open", "class"],
+    });
 
     window.addEventListener("search-overlay-change", checkSearch);
     return () => {
@@ -62,32 +81,32 @@ export function MarketBottomNav() {
   const navItems = [
     {
       label: "Beranda",
-      icon: "ph:house",
-      activeIcon: "ph:house-fill",
+      icon: "solar:home-smile-angle-linear",
+      activeIcon: "solar:home-smile-angle-bold",
       href: "/"
     },
     {
       label: "Deals",
-      icon: "ph:ticket",
-      activeIcon: "ph:ticket-fill",
+      icon: "solar:sale-linear",
+      activeIcon: "solar:sale-bold",
       href: "/deals"
     },
     {
       label: "Official",
-      icon: "ph:seal-check",
-      activeIcon: "ph:seal-check-fill",
+      icon: "solar:verified-check-linear",
+      activeIcon: "solar:verified-check-bold",
       href: "/official"
     },
     {
       label: "Transaksi",
-      icon: "ph:receipt",
-      activeIcon: "ph:receipt-fill",
+      icon: "solar:bill-list-linear",
+      activeIcon: "solar:bill-list-bold",
       href: "/transactions"
     },
     {
       label: "Akun",
-      icon: "ph:user-circle",
-      activeIcon: "ph:user-circle-fill",
+      icon: "solar:user-circle-linear",
+      activeIcon: "solar:user-circle-bold",
       href: "/profile"
     },
   ];
@@ -106,17 +125,39 @@ export function MarketBottomNav() {
             )}
           >
             <div className="relative flex items-center justify-center">
-              <Icon
-                icon={isActive ? item.activeIcon : item.icon}
-                className={cn(
-                  "w-6 h-6 transition-all duration-300 ease-out",
-                  isActive ? "text-[#00AA5B] scale-110" : "text-muted-foreground"
-                )}
-              />
+              {item.href === "/profile" && user ? (
+                <Avatar
+                  className={cn(
+                    "w-6 h-6 transition-all duration-300 ease-out",
+                    isActive
+                      ? "ring-2 ring-[#00AA5B] scale-110"
+                      : "ring-1 ring-border"
+                  )}
+                >
+                  {photoURL && (
+                    <AvatarImage
+                      src={photoURL}
+                      alt={displayName}
+                      className="object-cover"
+                    />
+                  )}
+                  <AvatarFallback className="bg-[#00AA5B]/15 text-[#00AA5B] text-[10px] font-bold">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+              ) : (
+                <Icon
+                  icon={isActive ? item.activeIcon : item.icon}
+                  className={cn(
+                    "w-6 h-6 transition-all duration-300 ease-out",
+                    isActive ? "text-[#00AA5B] scale-110" : "text-muted-foreground"
+                  )}
+                />
+              )}
             </div>
             <span className={cn(
-              "text-[9px] font-bold uppercase tracking-tight transition-colors duration-200",
-              isActive ? "text-[#00AA5B]" : "text-muted-foreground"
+              "text-[10px] leading-none transition-colors duration-200",
+              isActive ? "font-semibold text-[#00AA5B]" : "font-medium text-muted-foreground"
             )}>
               {item.label}
             </span>

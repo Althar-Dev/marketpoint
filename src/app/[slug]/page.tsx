@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ShopHeader } from "@/components/shop-header";
 import { MarketHeader } from "@/components/market-header";
 import { MarketFooter } from "@/components/market-footer";
-import { ProductCard } from "@/components/product-card";
+import { ProductGrid } from "@/components/product-grid";
 import { ShopProfileSkeleton } from "@/components/shop-profile-skeleton";
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useUser } from "@/firebase";
 import {
@@ -39,6 +39,11 @@ import {
   DialogTrigger,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -128,11 +133,11 @@ export default function ShopProfilePage() {
   const [copiedVoucherId, setCopiedVoucherId] = useState<string | null>(null);
   const [copiedHandle, setCopiedHandle] = useState(false);
 
-  // Real-time ticking for flash sale countdowns
-  const [nowTime, setNowTime] = useState<number>(Date.now());
+  // Refresh flash-sale eligibility every 30s (countdown ticks independently in ShopFlashSaleTimer)
+  const [nowTime, setNowTime] = useState<number>(() => Date.now());
   useEffect(() => {
     setMounted(true);
-    const interval = setInterval(() => setNowTime(Date.now()), 1000);
+    const interval = setInterval(() => setNowTime(Date.now()), 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -232,6 +237,38 @@ export default function ShopProfilePage() {
   });
   const [loadingShopReviews, setLoadingShopReviews] = useState(false);
   const [shopReviewSort, setShopReviewSort] = useState<"newest" | "highest" | "lowest">("newest");
+
+  // Real-time shop transaction performance stats from PostgreSQL
+  const [shopPerfStats, setShopPerfStats] = useState<{
+    completedAll: number;
+    finalizedAll: number;
+    completed30d: number;
+    successRate: number | null;
+    avgDeliveryMinutes30d: number | null;
+  }>({
+    completedAll: 0,
+    finalizedAll: 0,
+    completed30d: 0,
+    successRate: null,
+    avgDeliveryMinutes30d: null,
+  });
+
+  useEffect(() => {
+    const sid = shop?.id || shop?.ownerId;
+    if (!sid && !slug) return;
+    const params = new URLSearchParams();
+    if (sid) params.set("shopId", sid);
+    if (slug) params.set("slug", slug);
+
+    fetch(`/api/shops/stats?${params.toString()}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.stats) {
+          setShopPerfStats(data.stats);
+        }
+      })
+      .catch((err) => console.warn("Gagal memuat statistik performa toko:", err));
+  }, [shop?.id, shop?.ownerId, slug]);
 
   useEffect(() => {
     const shopIdentifier = shop?.id || shop?.ownerId || slug;
@@ -337,12 +374,89 @@ export default function ShopProfilePage() {
       shopIsVerified: isVerified,
       shopIsOfficial: isOfficial,
       shopFlashSales: canUseFlashSaleFeature && Array.isArray(shop?.flashSales) ? shop.flashSales : [],
+      shopVouchers: canUseVouchersFeature && Array.isArray(shop?.vouchers) ? shop.vouchers : [],
     }));
-  }, [shopProducts, shop, slug, isVerified, isOfficial, canUseFlashSaleFeature]);
+  }, [shopProducts, shop, slug, isVerified, isOfficial, canUseFlashSaleFeature, canUseVouchersFeature]);
 
   const totalProductsSold = useMemo(() => {
     return shopProducts.reduce((acc, p) => acc + (Number(p.salesCount) || 0), 0);
   }, [shopProducts]);
+
+  const positiveReviewPct = useMemo(() => {
+    if (!shopReviewStats.totalReviews) return null;
+    const positive =
+      (shopReviewStats.starCounts[5] || 0) + (shopReviewStats.starCounts[4] || 0);
+    const pct = (positive / shopReviewStats.totalReviews) * 100;
+    return pct % 1 === 0 ? `${pct.toFixed(0)}%` : `${pct.toFixed(1).replace(".", ",")}%`;
+  }, [shopReviewStats]);
+
+  // Real-time operational status computed from shop.operational.schedule
+  const operationalStatus = useMemo(() => {
+    const scheduleList = Array.isArray(shop?.operational?.schedule)
+      ? shop.operational.schedule
+      : [];
+    if (scheduleList.length === 0) {
+      return {
+        isOpen: true,
+        headline: "Buka 24 jam",
+        subline: "setiap hari",
+      };
+    }
+
+    const now = new Date(nowTime);
+    const currentMin = now.getHours() * 60 + now.getMinutes();
+    const todayDay = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"][
+      now.getDay()
+    ];
+    const todaySched = scheduleList.find((s: any) => s.day === todayDay);
+
+    const parseMin = (t?: string) => {
+      if (!t) return 0;
+      const [h, m] = t.split(":").map(Number);
+      return (h || 0) * 60 + (m || 0);
+    };
+
+    if (!todaySched || !todaySched.active) {
+      return {
+        isOpen: false,
+        headline: "Sedang tutup",
+        subline: "libur hari ini",
+      };
+    }
+
+    const openMin = parseMin(todaySched.open);
+    const closeMin = parseMin(todaySched.close);
+    const is24h = openMin === 0 && closeMin >= 23 * 60 + 50;
+    if (is24h) {
+      return {
+        isOpen: true,
+        headline: "Buka 24 jam",
+        subline: "hari ini",
+      };
+    }
+
+    const isOpen = currentMin >= openMin && currentMin <= closeMin;
+    return {
+      isOpen,
+      headline: isOpen ? "Buka sekarang" : "Sedang tutup",
+      subline: `${todaySched.open} - ${todaySched.close}`,
+    };
+  }, [shop?.operational?.schedule, nowTime]);
+
+  const formattedSuccessRate = useMemo(() => {
+    if (shopPerfStats.successRate === null) return "—";
+    const v = shopPerfStats.successRate;
+    return v % 1 === 0 ? `${v.toFixed(0)}%` : `${v.toFixed(1).replace(".", ",")}%`;
+  }, [shopPerfStats.successRate]);
+
+  const formattedDeliverySpeed = useMemo(() => {
+    const mins = shopPerfStats.avgDeliveryMinutes30d;
+    if (mins === null) return "Belum ada";
+    if (mins < 1) return "< 1 mnt";
+    if (mins < 60) return `± ${Math.round(mins)} mnt`;
+    const hours = Math.round(mins / 60);
+    return `± ${hours} jam`;
+  }, [shopPerfStats.avgDeliveryMinutes30d]);
 
   const formatFollowers = (count: number) => {
     if (count >= 1000) {
@@ -513,7 +627,7 @@ export default function ShopProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-body text-slate-900">
+    <div className="min-h-screen bg-white flex flex-col font-body text-slate-900">
       {/* HEADER DESKTOP */}
       <div className="hidden lg:block">
         <MarketHeader />
@@ -529,37 +643,20 @@ export default function ShopProfilePage() {
         />
       </div>
 
-      <main className="flex-1 w-full pt-14 md:pt-16 pb-16">
+      <main className="flex-1 w-full pt-14 lg:pt-16 pb-20 lg:pb-16">
         {/* ========================================================================= */}
-        {/* SHOP HEADER CONTAINER (FRAMED BANNER + PROFILE CARD)                     */}
+        {/* SHOP HEADER CONTAINER (CLEAN OPEN LAYOUT WITHOUT OUTER CARD)              */}
         {/* ========================================================================= */}
-        <div className="max-w-screen-xl mx-auto px-3 sm:px-4 pt-3 sm:pt-5 mb-6">
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
-            {/* Banner Section with Proportional Aspect Ratio */}
-            <div className="relative w-full aspect-[2.6/1] sm:aspect-[3.4/1] md:aspect-[4/1] lg:aspect-[4.5/1] bg-slate-900 overflow-hidden">
-              {shop.bannerUrl ? (
-                <Image
-                  src={shop.bannerUrl}
-                  alt={shop.name}
-                  fill
-                  className="object-cover object-center"
-                  priority
-                />
-              ) : (
-                <div className="absolute inset-0 bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 flex items-center justify-center">
-                  <ShoppingBag className="w-16 h-16 text-white/10" />
-                </div>
-              )}
-            </div>
-
-            {/* Shop Profile Bar (Neatly positioned below the banner) */}
-            <div className="p-4 sm:p-5 md:p-6 bg-white">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                {/* Left Column: Avatar & Details */}
-                <div className="flex items-start gap-3.5 sm:gap-5 min-w-0">
-                  {/* Shop Avatar (Enlarged & centered across the banner border line with clean white border) */}
-                  <div className="relative shrink-0 -mt-10 sm:-mt-12 md:-mt-15 z-10">
-                    <div className="h-20 w-20 sm:h-24 sm:w-24 md:h-28 md:w-28 rounded-2xl sm:rounded-3xl bg-white border-4 border-white shadow-lg overflow-hidden relative">
+        <div className="max-w-screen-xl mx-auto px-4 md:px-6 pt-4 sm:pt-6 pb-2 sm:pb-4">
+          <div className="bg-white">
+            {/* Shop Profile Bar */}
+            <div>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4">
+                {/* Left Column: Avatar, Identity & Inline Rating/Sold Line */}
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  {/* Shop Avatar */}
+                  <div className="relative shrink-0">
+                    <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-white border border-slate-200/80 overflow-hidden relative">
                       {shop.logoUrl ? (
                         <Image
                           src={shop.logoUrl}
@@ -569,7 +666,7 @@ export default function ShopProfilePage() {
                         />
                       ) : (
                         <div className="w-full h-full bg-[#00AA5B] flex items-center justify-center">
-                          <span className="text-2xl sm:text-4xl font-extrabold text-white uppercase">
+                          <span className="text-2xl sm:text-3xl font-extrabold text-white uppercase">
                             {shop.name?.substring(0, 1) || "T"}
                           </span>
                         </div>
@@ -577,10 +674,10 @@ export default function ShopProfilePage() {
                     </div>
                   </div>
 
-                  {/* Name, Badges & Handle */}
-                  <div className="flex-1 min-w-0 pt-0.5 space-y-1">
+                  {/* Name, Badges, Handle & Rating/Sold Line */}
+                  <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <h1 className="text-base sm:text-xl md:text-2xl font-bold text-slate-900 tracking-tight truncate max-w-[200px] sm:max-w-sm md:max-w-lg">
+                      <h1 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight truncate max-w-[210px] sm:max-w-sm md:max-w-lg">
                         {shop.name}
                       </h1>
 
@@ -601,7 +698,7 @@ export default function ShopProfilePage() {
                               />
                             </button>
                           </DialogTrigger>
-                          <DialogContent className="rounded-2xl max-w-sm border-slate-200 p-6">
+                          <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl border-slate-200 p-6">
                             <DialogHeader className="space-y-3">
                               <div className="flex justify-center">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -648,7 +745,7 @@ export default function ShopProfilePage() {
                               />
                             </button>
                           </DialogTrigger>
-                          <DialogContent className="rounded-2xl max-w-md border-slate-200 p-6">
+                          <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl border-slate-200 p-6">
                             <DialogHeader className="space-y-3">
                               <div className="flex justify-center">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -731,53 +828,68 @@ export default function ShopProfilePage() {
                       )}
                     </div>
 
-                    {/* Desktop Quick Metrics Bar */}
-                    <div className="hidden sm:flex items-center gap-4 pt-2 text-xs text-slate-600">
-                      <div className="flex items-center gap-1">
+                    {/* Inline Rating · Sold · Info Line (right under handle) */}
+                    <div className="flex items-center gap-1.5 flex-wrap text-xs text-slate-600 pt-0.5">
+                      <span className="inline-flex items-center gap-1 font-bold text-slate-900">
                         <Star
                           className={cn(
-                            "w-3.5 h-3.5",
+                            "w-3.5 h-3.5 shrink-0",
                             shopReviewStats.totalReviews > 0
                               ? "text-[#FFC400] fill-[#FFC400]"
                               : "text-slate-300 fill-slate-200"
                           )}
                         />
-                        <span className="font-bold text-slate-900">
-                          {shopReviewStats.totalReviews > 0 ? shopReviewStats.ratingAvg.toFixed(1) : "0.0"}
+                        <span>
+                          {shopReviewStats.totalReviews > 0
+                            ? shopReviewStats.ratingAvg.toFixed(1).replace(".", ",")
+                            : "0,0"}
                         </span>
-                        <span className="text-slate-400 text-[11px]">
-                          ({shopReviewStats.totalReviews} ulasan)
-                        </span>
-                      </div>
-
-                      <span className="text-slate-200">|</span>
-
-                      <div className="flex items-center gap-1">
-                        <Users className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="font-bold text-slate-900">{formatFollowers(followersCount)}</span>
-                        <span className="text-slate-400 text-[11px]">pengikut</span>
-                      </div>
-
-                      <span className="text-slate-200">|</span>
-
-                      <div className="flex items-center gap-1">
-                        <Package className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="font-bold text-slate-900">
-                          {totalProductsSold > 0 ? `${totalProductsSold}` : "0"}
-                        </span>
-                        <span className="text-slate-400 text-[11px]">terjual</span>
-                      </div>
+                      </span>
+                      <span className="text-slate-500">
+                        ({shopReviewStats.totalReviews} ulasan)
+                      </span>
+                      <span className="text-slate-300">·</span>
+                      <span className="text-slate-600 font-medium">
+                        {totalProductsSold} terjual
+                      </span>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            title="Informasi jumlah terjual"
+                            aria-label="Informasi jumlah terjual"
+                            className="inline-flex items-center justify-center rounded-full text-slate-400 hover:text-[#00AA5B] focus:outline-none focus:ring-2 focus:ring-[#00AA5B]/30 transition-colors cursor-pointer"
+                          >
+                            <Info className="w-3.5 h-3.5" />
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          align="start"
+                          sideOffset={8}
+                          className="w-[290px] sm:w-[330px] rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xl space-y-2"
+                        >
+                          <p className="text-sm font-bold text-slate-900">
+                            {totalProductsSold.toLocaleString("id-ID")} terjual
+                          </p>
+                          <p className="text-xs text-slate-700 leading-relaxed">
+                            Total item produk digital yang berhasil terkirim dan diselesaikan sejak toko ini aktif di MarketPointID. Dihitung berdasarkan jumlah unit (contoh: 1 transaksi berisi 5 item dihitung 5).
+                          </p>
+                          <p className="text-[11px] text-slate-500 leading-relaxed pt-0.5">
+                            Pesanan yang masih dalam proses pengiriman atau masa proteksi escrow belum termasuk dalam hitungan ini.
+                          </p>
+                        </PopoverContent>
+                      </Popover>
                     </div>
                   </div>
                 </div>
 
                 {/* Right Column: CTA Buttons */}
-                <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 pt-2 sm:pt-1">
+                <div className="flex items-center gap-2 shrink-0">
                   <Button
+                    variant="outline"
                     onClick={handleChat}
-                    className="flex-1 sm:flex-initial h-9 sm:h-10 px-4 sm:px-6 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs gap-1.5 shadow-2xs transition-all active:scale-95 cursor-pointer"
+                    className="flex-1 sm:flex-initial h-9 px-4 sm:px-5 rounded-lg border border-[#00AA5B] bg-white hover:bg-[#00AA5B]/5 font-bold text-[#00AA5B] text-xs shadow-none transition-all active:scale-95 cursor-pointer"
                   >
-                    <MessageCircle className="w-4 h-4" />
                     <span>Chat Penjual</span>
                   </Button>
 
@@ -786,18 +898,12 @@ export default function ShopProfilePage() {
                     onClick={handleToggleFollow}
                     disabled={followLoading}
                     className={cn(
-                      "flex-1 sm:flex-initial h-9 sm:h-10 px-4 sm:px-5 rounded-xl font-bold text-xs gap-1.5 transition-all active:scale-95 cursor-pointer shadow-2xs",
+                      "flex-1 sm:flex-initial h-9 px-4 sm:px-5 rounded-lg border border-[#00AA5B] font-bold text-[#00AA5B] text-xs shadow-none transition-all active:scale-95 cursor-pointer",
                       isFollowing
-                        ? "border-[#00AA5B] text-[#00AA5B] bg-[#00AA5B]/10 hover:bg-[#00AA5B]/15"
-                        : "border-slate-200 hover:bg-slate-50 text-slate-700"
+                        ? "bg-[#00AA5B]/10 hover:bg-[#00AA5B]/15"
+                        : "bg-white hover:bg-[#00AA5B]/5"
                     )}
                   >
-                    <Heart
-                      className={cn(
-                        "w-4 h-4 transition-colors",
-                        isFollowing ? "fill-red-500 text-red-500" : "text-slate-400"
-                      )}
-                    />
                     <span>{isFollowing ? "Mengikuti" : "Follow"}</span>
                   </Button>
 
@@ -805,7 +911,7 @@ export default function ShopProfilePage() {
                     variant="outline"
                     size="icon"
                     onClick={handleShare}
-                    className="h-9 sm:h-10 w-9 sm:w-10 rounded-xl border-slate-200 hover:bg-slate-50 text-slate-600 transition-all active:scale-95 cursor-pointer shadow-2xs"
+                    className="h-9 w-9 rounded-lg border border-slate-200 hover:border-[#00AA5B] hover:text-[#00AA5B] hover:bg-[#00AA5B]/5 text-slate-600 transition-all active:scale-95 cursor-pointer shadow-none"
                     title="Bagikan tautan toko"
                   >
                     <Share2 className="w-4 h-4" />
@@ -813,22 +919,93 @@ export default function ShopProfilePage() {
                 </div>
               </div>
 
-              {/* Mobile-Only Metrics Strip */}
-              <div className="grid grid-cols-3 gap-2 pt-3 mt-3 border-t border-slate-100 sm:hidden text-center">
-                <div className="space-y-0.5">
-                  <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-slate-900">
-                    <Star className="w-3 h-3 text-[#FFC400] fill-[#FFC400]" />
-                    <span>{shopReviewStats.totalReviews > 0 ? shopReviewStats.ratingAvg.toFixed(1) : "0.0"}</span>
+              {/* Bottom 2-Card Row: Left = Produk/Pengikut/Sukses | Right = 2x2 Performance Card */}
+              <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-3">
+                {/* Left Card: Produk, Pengikut, Sukses */}
+                <div className="lg:col-span-5 rounded-xl bg-[#F6F8FA] px-3 py-3 sm:px-4 sm:py-3.5 grid grid-cols-3 divide-x divide-slate-200/70 items-center text-center">
+                  <div className="px-2 space-y-0.5">
+                    <p className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+                      {shopProducts.length}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">Produk</p>
                   </div>
-                  <p className="text-[10px] text-slate-400">Rating</p>
+
+                  <div className="px-2 space-y-0.5">
+                    <p className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+                      {formatFollowers(followersCount)}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">Pengikut</p>
+                  </div>
+
+                  <div className="px-2 space-y-0.5">
+                    <p
+                      className={cn(
+                        "text-sm sm:text-base font-bold leading-tight",
+                        shopPerfStats.successRate !== null
+                          ? "text-[#00AA5B]"
+                          : "text-slate-400"
+                      )}
+                    >
+                      {formattedSuccessRate}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">Sukses</p>
+                  </div>
                 </div>
-                <div className="space-y-0.5 border-l border-slate-100">
-                  <p className="text-[11px] font-bold text-slate-900">{formatFollowers(followersCount)}</p>
-                  <p className="text-[10px] text-slate-400">Pengikut</p>
-                </div>
-                <div className="space-y-0.5 border-l border-slate-100">
-                  <p className="text-[11px] font-bold text-slate-900">{totalProductsSold}</p>
-                  <p className="text-[10px] text-slate-400">Terjual</p>
+
+                {/* Right Card: Real-Time Shop Performance Summary (2x2 grid) */}
+                <div className="lg:col-span-7 rounded-xl bg-[#F6F8FA] px-4 py-3.5 sm:px-5 sm:py-3.5 grid grid-cols-2 gap-x-4 gap-y-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Zap className="w-4 h-4 text-slate-500 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 leading-tight truncate">
+                        {formattedDeliverySpeed}
+                      </p>
+                      <p className="text-[11px] text-slate-500 leading-tight mt-0.5 truncate">
+                        kirim (30 hari)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Package className="w-4 h-4 text-slate-500 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 leading-tight truncate">
+                        {shopPerfStats.completed30d} pesanan
+                      </p>
+                      <p className="text-[11px] text-slate-500 leading-tight mt-0.5 truncate">
+                        selesai (30 hari)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Clock className="w-4 h-4 text-slate-500 shrink-0" />
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          "text-xs font-bold leading-tight truncate",
+                          operationalStatus.isOpen ? "text-[#00AA5B]" : "text-slate-600"
+                        )}
+                      >
+                        {operationalStatus.headline}
+                      </p>
+                      <p className="text-[11px] text-slate-500 leading-tight mt-0.5 truncate">
+                        {operationalStatus.subline}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <CheckCircle2 className="w-4 h-4 text-slate-500 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 leading-tight truncate">
+                        {positiveReviewPct ?? "Belum ada"}
+                      </p>
+                      <p className="text-[11px] text-slate-500 leading-tight mt-0.5 truncate">
+                        ulasan positif (★4–5)
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -841,25 +1018,27 @@ export default function ShopProfilePage() {
         <div ref={tabSentinelRef} className="h-0 w-full pointer-events-none" />
         <div
           className={cn(
-            "sticky top-14 md:top-16 z-30 mb-6 transition-all duration-200",
-            isTabsSticky
-              ? "bg-white/95 backdrop-blur-md border-y border-slate-200/90 shadow-2xs"
-              : "bg-transparent border-y border-transparent shadow-none"
+            "sticky top-14 lg:top-16 z-30 mb-5 bg-white/95 backdrop-blur-md transition-shadow duration-200 border-b border-slate-100",
+            isTabsSticky ? "shadow-[0_2px_10px_rgba(15,23,42,0.05)]" : "shadow-none"
           )}
         >
-          <div className="max-w-screen-xl mx-auto px-3 sm:px-4 flex items-center gap-1 sm:gap-6 overflow-x-auto no-scrollbar">
+          <div className="max-w-screen-xl mx-auto px-4 md:px-6 flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={() => setActiveTab("products")}
               className={cn(
-                "flex items-center gap-1.5 py-3 sm:py-3.5 px-2.5 text-xs sm:text-sm whitespace-nowrap transition-all border-b-2 font-medium cursor-pointer shrink-0",
+                "flex items-center gap-1.5 py-3 sm:py-3.5 text-xs sm:text-sm whitespace-nowrap transition-all border-b-[2.5px] font-medium cursor-pointer shrink-0",
                 activeTab === "products"
                   ? "border-[#00AA5B] text-[#00AA5B] font-bold"
                   : "border-transparent text-slate-500 hover:text-slate-800"
               )}
             >
-              <Package className="w-4 h-4" />
               <span>Semua Produk</span>
+              {!loadingShopProducts && (
+                <span className={cn("text-[11px] font-semibold", activeTab === "products" ? "text-[#00AA5B]" : "text-slate-400")}>
+                  ({decoratedProducts.length})
+                </span>
+              )}
             </button>
 
             {canUseVouchersFeature && (
@@ -867,14 +1046,18 @@ export default function ShopProfilePage() {
                 type="button"
                 onClick={() => setActiveTab("vouchers")}
                 className={cn(
-                  "flex items-center gap-1.5 py-3 sm:py-3.5 px-2.5 text-xs sm:text-sm whitespace-nowrap transition-all border-b-2 font-medium cursor-pointer shrink-0",
+                  "flex items-center gap-1.5 py-3 sm:py-3.5 text-xs sm:text-sm whitespace-nowrap transition-all border-b-[2.5px] font-medium cursor-pointer shrink-0",
                   activeTab === "vouchers"
                     ? "border-[#00AA5B] text-[#00AA5B] font-bold"
                     : "border-transparent text-slate-500 hover:text-slate-800"
                 )}
               >
-                <Ticket className="w-4 h-4" />
                 <span>Voucher Toko</span>
+                {shopVouchers.length > 0 && (
+                  <span className={cn("text-[11px] font-semibold", activeTab === "vouchers" ? "text-[#00AA5B]" : "text-slate-400")}>
+                    ({shopVouchers.length})
+                  </span>
+                )}
               </button>
             )}
 
@@ -882,27 +1065,30 @@ export default function ShopProfilePage() {
               type="button"
               onClick={() => setActiveTab("reviews")}
               className={cn(
-                "flex items-center gap-1.5 py-3 sm:py-3.5 px-2.5 text-xs sm:text-sm whitespace-nowrap transition-all border-b-2 font-medium cursor-pointer shrink-0",
+                "flex items-center gap-1.5 py-3 sm:py-3.5 text-xs sm:text-sm whitespace-nowrap transition-all border-b-[2.5px] font-medium cursor-pointer shrink-0",
                 activeTab === "reviews"
                   ? "border-[#00AA5B] text-[#00AA5B] font-bold"
                   : "border-transparent text-slate-500 hover:text-slate-800"
               )}
             >
-              <Star className="w-4 h-4" />
               <span>Ulasan</span>
+              {shopReviewStats.totalReviews > 0 && (
+                <span className={cn("text-[11px] font-semibold", activeTab === "reviews" ? "text-[#00AA5B]" : "text-slate-400")}>
+                  ({shopReviewStats.totalReviews})
+                </span>
+              )}
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab("about")}
               className={cn(
-                "flex items-center gap-1.5 py-3 sm:py-3.5 px-2.5 text-xs sm:text-sm whitespace-nowrap transition-all border-b-2 font-medium cursor-pointer shrink-0",
+                "flex items-center gap-1.5 py-3 sm:py-3.5 text-xs sm:text-sm whitespace-nowrap transition-all border-b-[2.5px] font-medium cursor-pointer shrink-0",
                 activeTab === "about"
                   ? "border-[#00AA5B] text-[#00AA5B] font-bold"
                   : "border-transparent text-slate-500 hover:text-slate-800"
               )}
             >
-              <Store className="w-4 h-4" />
               <span>Tentang Toko</span>
             </button>
           </div>
@@ -911,36 +1097,35 @@ export default function ShopProfilePage() {
         {/* ========================================================================= */}
         {/* TAB CONTENTS                                                              */}
         {/* ========================================================================= */}
-        <div className="max-w-screen-xl mx-auto px-3 sm:px-4">
+        <div className="max-w-screen-xl mx-auto px-4 md:px-6">
           {/* TAB 1: PRODUK TOKO */}
           {activeTab === "products" && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {/* Flash Sale Banner if Active */}
               {activeShopFlashSale && (
-                <div className="p-3.5 sm:p-4.5 rounded-2xl bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src="/assets/icon/fire.gif" alt="Flash Sale" className="w-6 h-6 object-contain" />
+                <div className="px-4 py-3.5 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-r from-[#FF385C] via-[#F43F5E] to-[#E11D48] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
+                      <Zap className="w-4 h-4 text-white fill-white" />
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wide">
-                          ⚡ Flash Sale Sedang Berlangsung!
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs sm:text-sm font-bold tracking-tight">
+                          Flash Sale Sedang Berlangsung
                         </span>
-                        <Badge className="bg-white/20 hover:bg-white/30 text-white text-[10px] font-bold border-none shadow-none">
-                          {activeShopFlashSale.products?.length || 0} Produk Promo
-                        </Badge>
+                        <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-semibold">
+                          {activeShopFlashSale.products?.length || 0} Produk
+                        </span>
                       </div>
-                      <p className="text-[11px] sm:text-xs text-white/90 font-medium">
-                        Dapatkan potongan harga spesial kilat sebelum kuota atau batas waktu promo berakhir.
+                      <p className="text-[11px] sm:text-xs text-rose-50/90 truncate">
+                        Harga spesial kilat sebelum kuota atau waktu promo berakhir.
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 self-start sm:self-center bg-black/25 px-3 py-1.5 rounded-xl text-xs font-mono font-bold shrink-0">
-                    <Clock className="w-3.5 h-3.5 text-amber-300" />
+                  <div className="inline-flex items-center gap-1.5 self-start sm:self-center bg-white text-[#E11D48] px-3 py-1.5 rounded-xl text-xs font-mono font-bold shrink-0 shadow-2xs">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
                     <span>
-                      Berakhir: {formatCountdown(Math.max(0, new Date(activeShopFlashSale.endTime).getTime() - nowTime))}
+                      {formatCountdown(Math.max(0, new Date(activeShopFlashSale.endTime).getTime() - nowTime))}
                     </span>
                   </div>
                 </div>
@@ -982,16 +1167,11 @@ export default function ShopProfilePage() {
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3 md:gap-4">
-                  {decoratedProducts.map((prod) => (
-                    <ProductCard
-                      key={prod.id}
-                      product={prod}
-                      nowTime={nowTime}
-                      showUpcomingBadge={true}
-                    />
-                  ))}
-                </div>
+                <ProductGrid
+                  products={decoratedProducts}
+                  nowTime={nowTime}
+                  showUpcomingBadge={true}
+                />
               )}
             </div>
           )}
@@ -1035,8 +1215,8 @@ export default function ShopProfilePage() {
                         )}
                       >
                         {/* Perforation Notches */}
-                        <div className="absolute top-0 left-[110px] sm:left-[125px] -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#F8FAFC] border-b border-slate-200/90 z-20 pointer-events-none" />
-                        <div className="absolute bottom-0 left-[110px] sm:left-[125px] -translate-x-1/2 translate-y-1/2 w-4 h-4 rounded-full bg-[#F8FAFC] border-t border-slate-200/90 z-20 pointer-events-none" />
+                        <div className="absolute -top-2 left-[110px] sm:left-[125px] -translate-x-1/2 w-4 h-4 rounded-full bg-white border border-slate-200/90 z-20 pointer-events-none" />
+                        <div className="absolute -bottom-2 left-[110px] sm:left-[125px] -translate-x-1/2 w-4 h-4 rounded-full bg-white border border-slate-200/90 z-20 pointer-events-none" />
 
                         {/* LEFT STUB */}
                         <div

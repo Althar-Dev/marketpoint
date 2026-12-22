@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
-import { doc } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { useMerchantShop } from "@/context/merchant-context";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -83,6 +83,7 @@ interface ProductItem {
   ratingAvg: number;
   images: Array<{ imageUrl: string }>;
   files: Array<{ fileName: string; fileUrl: string; fileSize?: number }>;
+  licenseKeys?: string[];
   createdAt?: string;
 }
 
@@ -192,11 +193,11 @@ export default function MerchantProductsPage() {
 
   // Fetch Products & Subscription when activeShopId is available
   useEffect(() => {
-    if (activeShopId) {
+    if (activeShopId && user) {
       fetchProducts(activeShopId);
       fetchSubscription(activeShopId);
     }
-  }, [activeShopId]);
+  }, [activeShopId, user]);
 
   const fetchSubscription = async (sid: string) => {
     try {
@@ -233,7 +234,12 @@ export default function MerchantProductsPage() {
   const fetchProducts = async (shopId: string) => {
     setIsLoadingProducts(true);
     try {
-      const res = await fetch(`/api/products?shopId=${shopId}`);
+      const token = user ? await user.getIdToken() : "";
+      const res = await fetch(`/api/products?shopId=${shopId}`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
       const data = await res.json();
       if (res.ok && data.products) {
         setProducts(data.products);
@@ -293,6 +299,9 @@ export default function MerchantProductsPage() {
     setFormDesc(prod.description || "");
     setFormStockType(prod.stockType || "REUSABLE");
     setFormStockCount(String(prod.stockCount || 10));
+    setFormLicenseKeysText(
+      Array.isArray(prod.licenseKeys) ? prod.licenseKeys.join("\n") : ""
+    );
     setFormDemoUrl(prod.demoUrl || "");
     setFormImages(
       (prod.images || []).map((img) => ({
@@ -577,7 +586,55 @@ export default function MerchantProductsPage() {
       });
 
       if (res.ok) {
-        toast({ title: "Produk Berhasil Dihapus", description: `Produk "${productToDelete.title}" telah berhasil dihapus permanen.` });
+        // Also clean up any stale references to this product in shop's Firestore flashSales & vouchers
+        if (db && activeShopId) {
+          try {
+            const shopRef = doc(db, "shops", activeShopId);
+            const shopSnap = await getDoc(shopRef);
+            if (shopSnap.exists()) {
+              const shopData = shopSnap.data();
+              const deletedId = String(productToDelete.id);
+              const patch: Record<string, any> = {};
+
+              if (Array.isArray(shopData?.flashSales)) {
+                let fsChanged = false;
+                const cleanedFlashSales = shopData.flashSales.map((fs: any) => {
+                  if (!fs || !Array.isArray(fs.items)) return fs;
+                  const nextItems = fs.items.filter(
+                    (it: any) => String(it?.productId) !== deletedId
+                  );
+                  if (nextItems.length !== fs.items.length) fsChanged = true;
+                  return { ...fs, items: nextItems };
+                });
+                if (fsChanged) patch.flashSales = cleanedFlashSales;
+              }
+
+              if (Array.isArray(shopData?.vouchers)) {
+                let vChanged = false;
+                const cleanedVouchers = shopData.vouchers.map((v: any) => {
+                  if (!v || !Array.isArray(v.applicableProductIds)) return v;
+                  const nextIds = v.applicableProductIds.filter(
+                    (pid: any) => String(pid) !== deletedId
+                  );
+                  if (nextIds.length !== v.applicableProductIds.length) {
+                    vChanged = true;
+                    return { ...v, applicableProductIds: nextIds };
+                  }
+                  return v;
+                });
+                if (vChanged) patch.vouchers = cleanedVouchers;
+              }
+
+              if (Object.keys(patch).length > 0) {
+                await updateDoc(shopRef, patch);
+              }
+            }
+          } catch (cleanupErr) {
+            console.warn("[PRODUCT DELETE FIRESTORE CLEANUP WARN]", cleanupErr);
+          }
+        }
+
+        toast({ title: "Produk Berhasil Dihapus", description: `Produk "${productToDelete.title}" beserta seluruh gambar & file terkait telah dihapus permanen.` });
         setProductToDelete(null);
         if (activeShopId) fetchProducts(activeShopId);
       } else {

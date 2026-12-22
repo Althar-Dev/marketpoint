@@ -40,6 +40,7 @@ import {
   Clock
 } from "lucide-react";
 import { ProductChatModal } from "@/components/product-chat-modal";
+import { ProductGrid } from "@/components/product-grid";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -1403,115 +1404,19 @@ export default function ProductDetailPage() {
             </Button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
-            {otherShopProducts.map((item: any) => {
-              const itemImg = item.images?.find((img: any) => img.isPrimary)?.imageUrl || item.images?.[0]?.imageUrl || "https://picsum.photos/seed/placeholder/400/400";
-              const itemPrice = Number(item.price || 0);
-              const itemOriginalPrice = item.discountPrice ? Number(item.discountPrice) : itemPrice;
-              const itemHasDiscount = itemOriginalPrice > itemPrice;
-              const itemDiscountPercent = itemHasDiscount ? Math.round(((itemOriginalPrice - itemPrice) / itemOriginalPrice) * 100) : null;
-              const hasItemRating = Number(item.ratingAvg || 0) > 0;
-              const itemRating = hasItemRating ? Number(item.ratingAvg).toFixed(1) : "0.0";
-              const itemSoldText = item.salesCount ? `${item.salesCount} terjual` : "0 terjual";
-              const shopNameStr = shop?.name || shop?.shopName || product?.shopName || "Toko Seller";
-              const shopLogo = shop?.logoUrl || shop?.avatar || product?.shopLogoUrl || "";
-              const shopSlug = shop?.slug || product?.shopSlug || 'marketpoint';
-              const targetUrl = `/${shopSlug}/${item.slug || item.id}`;
-
-              return (
-                <Link key={item.id} href={targetUrl}>
-                  <Card className="group border-border/70 shadow-2xs rounded-xl overflow-hidden bg-card hover:shadow-md transition-all duration-300 flex flex-col cursor-pointer border-[1px] h-full">
-                    <CardContent className="p-0 flex flex-col h-full">
-                      <div className="relative aspect-square w-full bg-muted/20 overflow-hidden">
-                        <Image
-                          src={itemImg}
-                          alt={item.title}
-                          fill
-                          className="object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                        {itemDiscountPercent && (
-                          <div className="absolute top-1.5 left-1.5 bg-[#FF5E5E] text-white text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded-xs shadow-xs">
-                            {itemDiscountPercent}%
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="p-2 sm:p-2.5 md:p-3 space-y-1.5 flex-1 flex flex-col justify-between">
-                        <div className="space-y-1">
-                          <h4 className="text-[11px] sm:text-xs font-medium text-foreground line-clamp-2 leading-snug group-hover:text-[#00AA5B] transition-colors">
-                            {item.title}
-                          </h4>
-                          <div className="flex flex-col gap-0.5">
-                            <div className="flex items-center gap-1">
-                              <span className="text-[#000000] text-xs sm:text-sm font-bold">
-                                Rp {itemPrice.toLocaleString('id-ID')}
-                              </span>
-                            </div>
-                            {itemHasDiscount && (
-                              <p className="text-[9px] sm:text-[10px] text-muted-foreground line-through opacity-60">
-                                Rp {itemOriginalPrice.toLocaleString('id-ID')}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="space-y-1 pt-1">
-                          <div className="flex items-center gap-1">
-                            <Star
-                              className={cn(
-                                "w-2.5 h-2.5 sm:w-3 sm:h-3",
-                                hasItemRating ? "text-[#FFC400] fill-[#FFC400]" : "text-slate-300 fill-slate-200"
-                              )}
-                            />
-                            <span className="text-[10px] sm:text-[11px] font-medium text-muted-foreground">
-                              {itemRating} <span className="opacity-40">|</span> {itemSoldText}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <div className="flex items-center gap-1 min-w-0">
-                              {shopLogo ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img
-                                  src={shopLogo}
-                                  alt={String(shopNameStr)}
-                                  className="w-[18px] h-[18px] rounded-md object-cover shrink-0 border border-border/80"
-                                />
-                              ) : (
-                                <div className="w-[18px] h-[18px] bg-[#00AA5B] rounded-xs flex items-center justify-center shrink-0">
-                                  <Store className="w-2.5 h-2.5 text-white" />
-                                </div>
-                              )}
-                              <span className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate max-w-[70px] sm:max-w-[90px]">
-                                {String(shopNameStr)}
-                              </span>
-                              <div className="flex items-center gap-0.5 shrink-0">
-                                {isVerified && (
-                                  /* eslint-disable-next-line @next/next/no-img-element */
-                                  <img
-                                    src="/assets/badge/verified.png"
-                                    alt="Verified"
-                                    className="w-[17px] h-[17px] object-contain shrink-0"
-                                  />
-                                )}
-                                {isOfficial && (
-                                  /* eslint-disable-next-line @next/next/no-img-element */
-                                  <img
-                                    src="/assets/badge/officials.png"
-                                    alt="Official"
-                                    className="w-[17px] h-[17px] object-contain shrink-0"
-                                  />
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
+          <ProductGrid
+            products={otherShopProducts.map((item: any) => ({
+              ...item,
+              shopName: shop?.name || shop?.shopName || product?.shopName || "Toko Seller",
+              shopSlug: shop?.slug || product?.shopSlug || product?.shopId || "marketpoint",
+              shopLogoUrl: shop?.logoUrl || shop?.logo || shop?.avatar || product?.shopLogoUrl || "",
+              shopIsVerified: isVerified,
+              shopIsOfficial: isOfficial,
+              shopFlashSales: Array.isArray(shop?.flashSales) ? shop.flashSales : [],
+              shopVouchers: Array.isArray(shop?.vouchers) ? shop.vouchers : [],
+            }))}
+            nowTime={Date.now()}
+          />
         </section>
       )}
 

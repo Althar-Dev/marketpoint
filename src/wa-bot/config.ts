@@ -26,7 +26,7 @@ const DEFAULT_CONFIG: WABotConfigJSON = {
   communityLink: "https://chat.whatsapp.com/DkdmJDYp3fr080QP3G4Xju",
   communityJid: "",
   checkCommunity: true,
-  useNativeButtons: true,
+  useNativeButtons: false,
   sessionDir: "bot-session",
 };
 

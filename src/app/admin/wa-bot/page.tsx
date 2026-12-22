@@ -1,10 +1,19 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,27 +28,26 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useUser } from "@/firebase";
 import {
-  MessageSquare,
   Phone,
   RefreshCw,
   Copy,
   Check,
   Send,
-  ShieldCheck,
   AlertCircle,
   Loader2,
-  Key,
+  KeyRound,
   Smartphone,
-  Bot,
-  Server,
-  CheckCircle2,
   Terminal,
-  Radio,
   Unlink,
-  Link as LinkIcon,
+  Link2,
   Trash2,
   RotateCcw,
-  X
+  X,
+  Settings2,
+  SlidersHorizontal,
+  Save,
+  Radio,
+  Cpu,
 } from "lucide-react";
 
 interface LogEntry {
@@ -48,6 +56,17 @@ interface LogEntry {
   timestamp: number;
   text: string;
   type: "info" | "success" | "warn" | "error";
+}
+
+interface BotConfigState {
+  botName: string;
+  otpExpiryMinutes: number;
+  otpCooldownSeconds: number;
+  communityLink: string;
+  communityJid: string;
+  checkCommunity: boolean;
+  useNativeButtons: boolean;
+  sessionDir: string;
 }
 
 export default function AdminWABotPage() {
@@ -59,7 +78,7 @@ export default function AdminWABotPage() {
   const [userJid, setUserJid] = useState<string>("");
   const [loadingStatus, setLoadingStatus] = useState<boolean>(false);
 
-  // Pairing Code state
+  // Pairing state
   const [pairPhone, setPairPhone] = useState<string>("6288976577650");
   const [pairingCode, setPairingCode] = useState<string>("");
   const [requestingPair, setRequestingPair] = useState<boolean>(false);
@@ -68,21 +87,23 @@ export default function AdminWABotPage() {
   const [disconnecting, setDisconnecting] = useState<boolean>(false);
   const [hasSession, setHasSession] = useState<boolean>(false);
 
-  // Test message state
+  // Test OTP state
   const [testPhone, setTestPhone] = useState<string>("");
   const [sendingTest, setSendingTest] = useState<boolean>(false);
 
-  // Real log feed from backend API
+  // Live logs state
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [logFilter, setLogFilter] = useState<"all" | "success" | "warn" | "error">("all");
 
-  // Bot Config State (backed by database/config.json)
-  const [botConfig, setBotConfig] = useState({
+  // Bot Config state
+  const [botConfig, setBotConfig] = useState<BotConfigState>({
     botName: "MarketPointID",
     otpExpiryMinutes: 5,
     otpCooldownSeconds: 60,
     communityLink: "https://chat.whatsapp.com/MarketPointIDCommunity",
     communityJid: "",
     checkCommunity: true,
+    useNativeButtons: false,
     sessionDir: "bot-session",
   });
   const [loadingConfig, setLoadingConfig] = useState(false);
@@ -94,7 +115,11 @@ export default function AdminWABotPage() {
       const res = await fetch("/api/wa-bot/config");
       const data = await res.json();
       if (data.success && data.config) {
-        setBotConfig(data.config);
+        setBotConfig((prev) => ({
+          ...prev,
+          ...data.config,
+          useNativeButtons: data.config.useNativeButtons === true,
+        }));
       }
     } catch (err) {
       console.error("[FETCH CONFIG ERROR]", err);
@@ -118,8 +143,8 @@ export default function AdminWABotPage() {
       const data = await res.json();
       if (data.success) {
         toast({
-          title: "Konfigurasi Berhasil Disimpan",
-          description: "Pengaturan Bot WA disimpan ke database/config.json.",
+          title: "Pengaturan Disimpan",
+          description: "Konfigurasi WhatsApp Bot berhasil diperbarui.",
         });
       } else {
         throw new Error(data.error || "Gagal menyimpan konfigurasi.");
@@ -153,19 +178,20 @@ export default function AdminWABotPage() {
     });
   };
 
-  // Auto scroll log terminal to bottom when new logs arrive
   useEffect(() => {
     if (logContainerRef.current) {
       logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
     }
-  }, [logs]);
+  }, [logs, logFilter]);
 
   const fetchBotLogs = async () => {
     try {
       const res = await fetch("/api/wa-bot/logs");
       const data = await res.json();
       if (data.success && Array.isArray(data.logs)) {
-        const sortedLogs = [...data.logs].sort((a: LogEntry, b: LogEntry) => a.timestamp - b.timestamp);
+        const sortedLogs = [...data.logs].sort(
+          (a: LogEntry, b: LogEntry) => a.timestamp - b.timestamp
+        );
         setLogs(sortedLogs);
       }
     } catch (err) {
@@ -179,7 +205,7 @@ export default function AdminWABotPage() {
       setLogs([]);
       toast({
         title: "Log Dibersihkan",
-        description: "Seluruh catatan log telah dibersihkan.",
+        description: "Seluruh riwayat log berhasil dihapus.",
       });
     } catch (err) {
       console.error(err);
@@ -201,6 +227,8 @@ export default function AdminWABotPage() {
         }
         if (data.status.pairingCode) {
           setPairingCode(data.status.pairingCode);
+        } else if (data.status.status === "CONNECTED") {
+          setPairingCode("");
         }
       }
       await fetchBotLogs();
@@ -211,7 +239,6 @@ export default function AdminWABotPage() {
     }
   };
 
-  // Initial load and periodic 3-second live refresh
   useEffect(() => {
     fetchBotStatus();
     fetchBotConfig();
@@ -222,7 +249,7 @@ export default function AdminWABotPage() {
   }, []);
 
   const handleRequestPairing = async () => {
-    if (!pairPhone) {
+    if (!pairPhone.trim()) {
       toast({
         variant: "destructive",
         title: "Nomor Kosong",
@@ -232,7 +259,6 @@ export default function AdminWABotPage() {
     }
 
     setRequestingPair(true);
-
     try {
       const res = await fetch("/api/wa-bot/pair", {
         method: "POST",
@@ -245,8 +271,8 @@ export default function AdminWABotPage() {
         setPairingCode(data.pairingCode);
         setStatus("PAIRING_CODE");
         toast({
-          title: "Kode Pairing Berhasil Diberikan!",
-          description: `Kode: ${data.pairingCode}`,
+          title: "Kode Pairing Dibuat",
+          description: `Masukkan kode ${data.pairingCode} di WhatsApp HP Anda.`,
         });
       } else {
         throw new Error(data.error || "Gagal meminta kode pairing.");
@@ -268,7 +294,7 @@ export default function AdminWABotPage() {
     navigator.clipboard.writeText(pairingCode);
     setCopiedPair(true);
     toast({
-      title: "Tersalin!",
+      title: "Kode Disalin",
       description: "Kode pairing disalin ke clipboard.",
     });
     setTimeout(() => setCopiedPair(false), 2000);
@@ -289,7 +315,7 @@ export default function AdminWABotPage() {
         setPairingCode("");
         setShowPairingForm(false);
         toast({
-          title: "Sesi Dibersihkan",
+          title: "Sesi Diputuskan",
           description: "Berkas sesi WhatsApp berhasil dihapus dari server.",
         });
       } else {
@@ -308,7 +334,7 @@ export default function AdminWABotPage() {
   };
 
   const handleSendTestOTP = async () => {
-    if (!testPhone) {
+    if (!testPhone.trim()) {
       toast({
         variant: "destructive",
         title: "Nomor Kosong",
@@ -318,7 +344,6 @@ export default function AdminWABotPage() {
     }
 
     setSendingTest(true);
-
     try {
       const res = await fetch("/api/wa-bot/otp/send", {
         method: "POST",
@@ -329,7 +354,7 @@ export default function AdminWABotPage() {
 
       if (data.success) {
         toast({
-          title: "🚀 OTP Uji Coba Terkirim!",
+          title: "OTP Uji Coba Terkirim",
           description: data.message || "Pesan WhatsApp OTP berhasil dikirim.",
         });
       } else {
@@ -347,570 +372,695 @@ export default function AdminWABotPage() {
     }
   };
 
-  // Format JID for display
-  const formattedJid = userJid ? userJid.split("@")[0].split(":")[0] : pairPhone;
+  const formattedJid = userJid ? userJid.split("@")[0].split(":")[0] : "";
+  const isConnected = status === "CONNECTED";
+  const isPairing = status === "PAIRING_CODE";
+
+  const filteredLogs =
+    logFilter === "all" ? logs : logs.filter((entry) => entry.type === logFilter);
+
+  const errorCount = logs.filter((l) => l.type === "error").length;
 
   return (
-    <div className="p-3 sm:p-6 md:p-8 space-y-4 sm:space-y-6 max-w-screen-2xl mx-auto font-body text-[#212121] w-full overflow-hidden">
-      {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#00AA5B]/10 via-[#00AA5B]/5 to-emerald-500/10 border border-[#00AA5B]/20 p-4 sm:p-6 md:p-8 shadow-sm">
-        <div className="absolute right-0 top-0 translate-x-12 -translate-y-12 w-64 h-64 bg-[#00AA5B]/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl sm:rounded-2xl bg-[#00AA5B] text-white flex items-center justify-center shadow-md shadow-[#00AA5B]/20 shrink-0">
-                <Bot className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <div>
-                <h1 className="text-lg sm:text-xl font-bold tracking-tight">WhatsApp Bot Manager</h1>
-                <p className="text-[11px] sm:text-xs text-muted-foreground">
-                  Kelola koneksi WhatsApp Bot.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 flex-wrap">
-            {/* Status Pulse Indicator */}
-            <div className="flex items-center gap-2 bg-white/90 backdrop-blur border border-border/80 px-3 py-1.5 rounded-xl shadow-sm">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${status === "CONNECTED" ? "bg-emerald-400" : status === "PAIRING_CODE" ? "bg-amber-400" : "bg-red-400"
-                  }`} />
-                <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${status === "CONNECTED" ? "bg-[#00AA5B]" : status === "PAIRING_CODE" ? "bg-amber-500" : "bg-red-500"
-                  }`} />
-              </span>
-              <span className="text-[11px] font-bold uppercase tracking-wider">
-                {status === "CONNECTED" ? "Online" : status === "PAIRING_CODE" ? "Pairing Needed" : "Disconnected"}
-              </span>
-            </div>
-
-            <Button
-              onClick={fetchBotStatus}
-              disabled={loadingStatus}
-              variant="outline"
-              className="h-8 sm:h-9 px-3 text-[11px] font-bold gap-1.5 rounded-xl bg-white hover:bg-muted border-border shadow-sm active:scale-95 transition-all"
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-6 font-body text-slate-900">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200/80">
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+              WhatsApp Bot
+            </h1>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                isConnected
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : isPairing
+                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                  : "bg-slate-100 text-slate-600 border-slate-200"
+              }`}
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#00AA5B] ${loadingStatus ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
-            </Button>
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isConnected
+                    ? "bg-[#00AA5B]"
+                    : isPairing
+                    ? "bg-amber-500 animate-pulse"
+                    : "bg-slate-400"
+                }`}
+              />
+              {isConnected
+                ? "Terhubung"
+                : isPairing
+                ? "Menunggu Pairing"
+                : "Terputus"}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500">
+            Kelola koneksi perangkat, pengujian OTP, konfigurasi, dan pemantauan log bot.
+          </p>
+        </div>
 
-            {/* Disconnect Button in Header if connected */}
-            {status === "CONNECTED" && (
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="destructive"
-                    disabled={disconnecting}
-                    className="h-8 sm:h-9 px-3 text-[11px] font-bold gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white shadow-sm active:scale-95 transition-all"
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            onClick={fetchBotStatus}
+            disabled={loadingStatus}
+            variant="outline"
+            size="sm"
+            className="h-9 px-3.5 text-xs font-medium rounded-lg border-slate-200 bg-white text-slate-700 hover:bg-slate-50 gap-1.5 flex-1 sm:flex-none"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 text-slate-500 ${
+                loadingStatus ? "animate-spin" : ""
+              }`}
+            />
+            Muat Ulang
+          </Button>
+
+          {isConnected && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={disconnecting}
+                  className="h-9 px-3.5 text-xs font-medium rounded-lg border-red-200 bg-white text-red-600 hover:bg-red-50 hover:text-red-700 gap-1.5 flex-1 sm:flex-none"
+                >
+                  {disconnecting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Unlink className="w-3.5 h-3.5" />
+                  )}
+                  Putuskan Sesi
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="rounded-xl max-w-md bg-white border border-slate-200 p-6">
+                <AlertDialogHeader className="space-y-2">
+                  <AlertDialogTitle className="text-base font-semibold text-slate-900">
+                    Putuskan & Hapus Sesi WhatsApp?
+                  </AlertDialogTitle>
+                  <AlertDialogDescription className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                    Tindakan ini akan mengeluarkan bot dari WhatsApp dan menghapus berkas autentikasi di server. Anda perlu menautkan ulang perangkat menggunakan kode pairing untuk mengaktifkannya kembali.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="pt-3 gap-2">
+                  <AlertDialogCancel className="rounded-lg h-9 text-xs font-medium">
+                    Batal
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={handleDisconnectSession}
+                    className="rounded-lg h-9 text-xs font-medium bg-red-600 hover:bg-red-700 text-white"
                   >
-                    {disconnecting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Unlink className="w-3.5 h-3.5" />}
-                    <span>Putuskan Sesi</span>
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent className="rounded-2xl max-w-md bg-white border border-border p-5 sm:p-6">
-                  <AlertDialogHeader className="space-y-2">
-                    <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mb-1">
-                      <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" />
-                    </div>
-                    <AlertDialogTitle className="text-sm sm:text-base font-bold">
-                      Putuskan & Hapus Sesi WhatsApp?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
-                      Tindakan ini akan mengeluarkan (*logout*) bot dari WhatsApp dan menghapus seluruh berkas autentikasi sesi di server. Anda harus menautkan ulang perangkat via kode pairing jika ingin menggunakannya kembali.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter className="pt-2 gap-2">
-                    <AlertDialogCancel className="rounded-xl h-9 text-xs font-bold">Batal</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={handleDisconnectSession}
-                      className="rounded-xl h-9 text-xs font-bold bg-red-600 hover:bg-red-700 text-white"
-                    >
-                      Ya, Putuskan & Hapus Sesi
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            )}
+                    Ya, Putuskan Sesi
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </div>
+      </div>
+
+      {/* Overview Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div className="rounded-xl border border-slate-200/90 bg-white p-4 flex items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs text-slate-500 font-medium">Status Layanan</p>
+            <p className="text-sm font-semibold text-slate-900 truncate">
+              {isConnected
+                ? "Online & Siap Kirim"
+                : isPairing
+                ? "Menunggu Konfirmasi HP"
+                : "Offline / Terputus"}
+            </p>
+          </div>
+          <div className="h-9 w-9 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0">
+            <Radio
+              className={`w-4 h-4 ${
+                isConnected
+                  ? "text-[#00AA5B]"
+                  : isPairing
+                  ? "text-amber-500"
+                  : "text-slate-400"
+              }`}
+            />
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200/90 bg-white p-4 flex items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs text-slate-500 font-medium">Nomor Bot Aktif</p>
+            <p className="text-sm font-semibold text-slate-900 font-mono truncate">
+              {isConnected && formattedJid ? `+${formattedJid}` : "Belum ditautkan"}
+            </p>
+          </div>
+          <div className="h-9 w-9 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0">
+            <Smartphone className="w-4 h-4 text-slate-500" />
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200/90 bg-white p-4 flex items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs text-slate-500 font-medium">Engine & Perintah</p>
+            <p className="text-sm font-semibold text-slate-900 truncate">
+              EltherPro <span className="text-slate-400 font-normal">• !ping, !help, !info</span>
+            </p>
+          </div>
+          <div className="h-9 w-9 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0">
+            <Cpu className="w-4 h-4 text-slate-500" />
           </div>
         </div>
       </div>
 
-      {/* Metrics Row (3 cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <Card className="border border-border/80 shadow-sm rounded-xl sm:rounded-2xl bg-white p-3.5 sm:p-4 flex items-center gap-3">
-          <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-emerald-500/10 text-[#00AA5B] flex items-center justify-center shrink-0">
-            <Radio className="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Status Service</p>
-            <p className="text-xs sm:text-sm font-extrabold text-foreground truncate">
-              {status === "CONNECTED" ? "Aktif & Terhubung" : status === "PAIRING_CODE" ? "Menunggu Code" : "Terputus"}
-            </p>
-          </div>
-        </Card>
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Column: Tabs for Connection/OTP & Configuration */}
+        <div className="lg:col-span-7 min-w-0">
+          <Tabs defaultValue="connection" className="w-full space-y-4">
+            <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto bg-slate-100/90 p-1 rounded-lg border border-slate-200/70 h-10">
+              <TabsTrigger
+                value="connection"
+                className="rounded-md text-xs font-medium data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm px-4 gap-1.5"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                Koneksi & Uji Coba
+              </TabsTrigger>
+              <TabsTrigger
+                value="settings"
+                className="rounded-md text-xs font-medium data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm px-4 gap-1.5"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                Pengaturan Bot
+              </TabsTrigger>
+            </TabsList>
 
-        <Card className="border border-border/80 shadow-sm rounded-xl sm:rounded-2xl bg-white p-3.5 sm:p-4 flex items-center gap-3">
-          <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
-            <Smartphone className="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Nomor Bot Aktif</p>
-            <p className="text-xs sm:text-sm font-extrabold text-foreground font-mono truncate">
-              {formattedJid && status === "CONNECTED" ? `+${formattedJid}` : "Belum Ditautkan"}
-            </p>
-          </div>
-        </Card>
-
-        <Card className="border border-border/80 shadow-sm rounded-xl sm:rounded-2xl bg-white p-3.5 sm:p-4 flex items-center gap-3">
-          <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center shrink-0">
-            <Server className="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Socket Engine</p>
-            <p className="text-xs sm:text-sm font-extrabold text-foreground truncate">EltherPro</p>
-          </div>
-        </Card>
-      </div>
-
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-        {/* Left Column: Device Connection Status & Pairing Card */}
-        <div className="lg:col-span-7 space-y-4 sm:space-y-6">
-
-          {/* If Bot is CONNECTED and admin is not explicitly requesting re-pairing */}
-          {status === "CONNECTED" && !showPairingForm ? (
-            <Card className="border border-[#00AA5B]/30 shadow-md rounded-2xl sm:rounded-3xl bg-white overflow-hidden">
-              <CardHeader className="p-4 sm:p-5 border-b border-[#00AA5B]/10 bg-emerald-500/5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-[#00AA5B] text-white flex items-center justify-center shadow-md shrink-0">
-                      <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-xs sm:text-sm font-bold text-foreground">
-                        Perangkat Terhubung
-                      </CardTitle>
-                      <CardDescription className="text-[11px] text-muted-foreground">
-                        Bot aktif.
-                      </CardDescription>
-                    </div>
-                  </div>
-                  <Badge className="bg-[#00AA5B] text-white font-bold text-[9px] sm:text-[10px] px-2.5 py-0.5 rounded-full flex items-center gap-1 shrink-0">
-                    <CheckCircle2 className="w-3 h-3" /> Terverifikasi
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="p-4 sm:p-5 space-y-4">
-                <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-[#F8FAFC] border border-border space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border/60">
-                    <div>
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Nomor Pengirim Bot</p>
-                      <p className="text-base sm:text-lg font-extrabold text-[#00AA5B] font-mono mt-0.5">
-                        +{formattedJid}
-                      </p>
-                    </div>
-                    <div className="text-left sm:text-right">
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Status Socket</p>
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#00AA5B]/10 text-[#00AA5B] mt-0.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#00AA5B] animate-pulse" /> Connected
+            {/* TAB 1: Koneksi & Uji Coba */}
+            <TabsContent value="connection" className="space-y-4 mt-0">
+              {/* Device Connection Card */}
+              {isConnected && !showPairingForm ? (
+                <Card className="border border-slate-200/90 shadow-none rounded-xl bg-white">
+                  <CardHeader className="p-5 pb-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <CardTitle className="text-sm sm:text-base font-semibold text-slate-900">
+                          Perangkat Terhubung
+                        </CardTitle>
+                        <CardDescription className="text-xs text-slate-500">
+                          Sesi WhatsApp aktif dan siap memproses OTP maupun perintah bot.
+                        </CardDescription>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-medium border border-emerald-200/80 shrink-0">
+                        Aktif
                       </span>
                     </div>
-                  </div>
-
-                  <div className="p-2.5 rounded-lg bg-white border border-border/60 space-y-1">
-                    <span className="text-[10px] text-muted-foreground font-medium">Auto-Reply Command:</span>
-                    <p className="text-xs font-bold text-foreground flex items-center gap-1">
-                      <MessageSquare className="w-3.5 h-3.5 text-[#00AA5B]" /> !ping, !help, !otp
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowPairingForm(true)}
-                    className="h-8 sm:h-9 px-3 rounded-xl text-xs font-bold text-muted-foreground hover:text-foreground border-border gap-1.5 w-full sm:w-auto"
-                  >
-                    <LinkIcon className="w-3.5 h-3.5" />
-                    Tautkan Ulang / Ganti Perangkat
-                  </Button>
-
-                  {/* Disconnect & Delete Session Dialog */}
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        disabled={disconnecting}
-                        className="h-8 sm:h-9 px-3 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white gap-1.5 w-full sm:w-auto"
-                      >
-                        {disconnecting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Unlink className="w-3.5 h-3.5" />}
-                        Putuskan & Hapus Sesi
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent className="rounded-2xl max-w-md bg-white border border-border p-5 sm:p-6">
-                      <AlertDialogHeader className="space-y-2">
-                        <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mb-1">
-                          <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" />
-                        </div>
-                        <AlertDialogTitle className="text-sm sm:text-base font-bold">
-                          Putuskan & Hapus Sesi WhatsApp?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
-                          Tindakan ini akan mengeluarkan (*logout*) bot dari WhatsApp dan menghapus seluruh berkas autentikasi sesi di server. Anda harus menautkan ulang perangkat via kode pairing jika ingin menggunakannya kembali.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter className="pt-2 gap-2">
-                        <AlertDialogCancel className="rounded-xl h-9 text-xs font-bold">Batal</AlertDialogCancel>
-                        <AlertDialogAction
-                          onClick={handleDisconnectSession}
-                          className="rounded-xl h-9 text-xs font-bold bg-red-600 hover:bg-red-700 text-white"
-                        >
-                          Ya, Putuskan & Hapus Sesi
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
-              </CardContent>
-            </Card>
-          ) : (
-            /* Pairing Code Card when DISCONNECTED / PAIRING_CODE or Admin explicitly requests re-pair */
-            <Card className="border border-border/80 shadow-sm rounded-2xl sm:rounded-3xl bg-white overflow-hidden">
-              <CardHeader className="p-4 sm:p-5 border-b border-border/60 bg-[#F8FAFC]">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-8 w-8 rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] flex items-center justify-center font-bold shrink-0">
-                      <Key className="w-4 h-4" />
+                  </CardHeader>
+                  <CardContent className="p-5 pt-0 space-y-4">
+                    <div className="rounded-lg border border-slate-200/80 bg-slate-50/60 divide-y divide-slate-200/80">
+                      <div className="px-4 py-3 flex items-center justify-between gap-2 text-xs sm:text-sm">
+                        <span className="text-slate-500">Nomor Pengirim</span>
+                        <span className="font-mono font-semibold text-slate-900">
+                          +{formattedJid}
+                        </span>
+                      </div>
+                      <div className="px-4 py-3 flex items-center justify-between gap-2 text-xs sm:text-sm">
+                        <span className="text-slate-500">Perintah Aktif</span>
+                        <span className="font-mono text-xs text-slate-700">
+                          !ping, !help, !info
+                        </span>
+                      </div>
+                      <div className="px-4 py-3 flex items-center justify-between gap-2 text-xs sm:text-sm">
+                        <span className="text-slate-500">Format OTP</span>
+                        <span className="text-xs font-medium text-slate-700">
+                          {botConfig.useNativeButtons
+                            ? "Interaktif CTA (Eksperimental)"
+                            : "Teks Standar (Monospace)"}
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <CardTitle className="text-xs sm:text-sm font-bold">Tautkan Perangkat WhatsApp</CardTitle>
-                      <CardDescription className="text-[11px]">
-                        Gunakan 8 karakter kode pairing untuk menyambungkan bot tanpa QR.
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2 pt-1">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowPairingForm(true)}
+                        className="h-9 px-3.5 rounded-lg text-xs font-medium border-slate-200 text-slate-700 hover:bg-slate-50 gap-1.5 w-full sm:w-auto"
+                      >
+                        <Link2 className="w-3.5 h-3.5" />
+                        Ganti Perangkat
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card className="border border-slate-200/90 shadow-none rounded-xl bg-white">
+                  <CardHeader className="p-5 pb-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <CardTitle className="text-sm sm:text-base font-semibold text-slate-900">
+                          Tautkan Perangkat WhatsApp
+                        </CardTitle>
+                        <CardDescription className="text-xs text-slate-500">
+                          Hubungkan akun WhatsApp bot menggunakan 8 digit kode pairing tanpa scan QR.
+                        </CardDescription>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {hasSession && !isConnected && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={disconnecting}
+                            onClick={handleDisconnectSession}
+                            className="h-8 px-2.5 text-xs font-medium border-red-200 text-red-600 hover:bg-red-50 rounded-lg gap-1"
+                          >
+                            {disconnecting ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                            <span className="hidden sm:inline">Hapus Sesi</span>
+                          </Button>
+                        )}
+                        {isConnected && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setShowPairingForm(false)}
+                            className="h-8 px-2.5 text-xs font-medium text-slate-500 hover:text-slate-900"
+                          >
+                            Batal
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-5 pt-0 space-y-4">
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="pair-phone"
+                        className="text-xs font-medium text-slate-700"
+                      >
+                        Nomor WhatsApp Bot (Format 62)
+                      </Label>
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <div className="relative flex-1">
+                          <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <Input
+                            id="pair-phone"
+                            value={pairPhone}
+                            onChange={(e) =>
+                              setPairPhone(e.target.value.replace(/[^0-9]/g, ""))
+                            }
+                            placeholder="628xxxxxxxxxx"
+                            className="pl-9 h-10 rounded-lg text-sm font-mono border-slate-200 bg-white focus-visible:ring-[#00AA5B]"
+                          />
+                        </div>
+                        <Button
+                          onClick={handleRequestPairing}
+                          disabled={requestingPair}
+                          className="h-10 px-4 rounded-lg bg-[#00AA5B] hover:bg-[#00944F] font-medium text-white text-xs sm:text-sm gap-2 shrink-0"
+                        >
+                          {requestingPair ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <KeyRound className="w-4 h-4" />
+                          )}
+                          Minta Kode Pairing
+                        </Button>
+                      </div>
+                    </div>
+
+                    {pairingCode ? (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-xs font-semibold text-slate-800">
+                            Kode Pairing Aktif
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={handleCopyPairingCode}
+                              className="h-7 px-2.5 text-xs font-medium rounded-md border-slate-200 bg-white text-slate-700 hover:bg-slate-50 gap-1"
+                            >
+                              {copiedPair ? (
+                                <Check className="w-3.5 h-3.5 text-[#00AA5B]" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                              {copiedPair ? "Disalin" : "Salin"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={handleCancelPairing}
+                              className="h-7 px-2 text-xs font-medium rounded-md text-red-600 hover:bg-red-50 hover:text-red-700 gap-1"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              Batal
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="py-3 px-4 bg-white rounded-lg border border-slate-200 text-center">
+                          <span className="font-mono text-2xl sm:text-3xl font-bold tracking-[0.25em] text-slate-900 select-all">
+                            {pairingCode}
+                          </span>
+                        </div>
+
+                        <ol className="text-xs text-slate-600 space-y-1.5 list-decimal list-inside">
+                          <li>
+                            Buka <span className="font-medium text-slate-900">WhatsApp</span> di ponsel nomor{" "}
+                            <span className="font-mono font-medium text-slate-900">+{pairPhone}</span>.
+                          </li>
+                          <li>
+                            Masuk ke <span className="font-medium text-slate-900">Perangkat Tertaut</span> →{" "}
+                            <span className="font-medium text-slate-900">Tautkan Perangkat</span>.
+                          </li>
+                          <li>
+                            Pilih <span className="font-medium text-slate-900">Tautkan dengan nomor telepon</span>, lalu masukkan kode di atas.
+                          </li>
+                        </ol>
+                      </div>
+                    ) : (
+                      <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/40 px-4 py-5 text-center">
+                        <p className="text-xs text-slate-500">
+                          Klik <span className="font-medium text-slate-700">Minta Kode Pairing</span> untuk membuat kode penautan 8 digit.
+                        </p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Test OTP Card */}
+              <Card className="border border-slate-200/90 shadow-none rounded-xl bg-white">
+                <CardHeader className="p-5 pb-4">
+                  <CardTitle className="text-sm sm:text-base font-semibold text-slate-900">
+                    Uji Coba Pengiriman OTP
+                  </CardTitle>
+                  <CardDescription className="text-xs text-slate-500">
+                    Kirim kode OTP percobaan ke nomor WhatsApp untuk memastikan koneksi berjalan normal.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-5 pt-0 space-y-3">
+                  <div className="space-y-2">
+                    <Label
+                      htmlFor="test-phone"
+                      className="text-xs font-medium text-slate-700"
+                    >
+                      Nomor Tujuan
+                    </Label>
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <div className="relative flex-1">
+                        <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Input
+                          id="test-phone"
+                          value={testPhone}
+                          onChange={(e) =>
+                            setTestPhone(e.target.value.replace(/[^0-9]/g, ""))
+                          }
+                          placeholder="Contoh: 085658286012 atau 628..."
+                          className="pl-9 h-10 rounded-lg text-sm font-mono border-slate-200 bg-white focus-visible:ring-[#00AA5B]"
+                        />
+                      </div>
+                      <Button
+                        onClick={handleSendTestOTP}
+                        disabled={sendingTest || !testPhone.trim() || !isConnected}
+                        className="h-10 px-4 rounded-lg bg-[#00AA5B] hover:bg-[#00944F] font-medium text-white text-xs sm:text-sm gap-2 shrink-0"
+                      >
+                        {sendingTest ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Send className="w-4 h-4" />
+                        )}
+                        Kirim OTP
+                      </Button>
+                    </div>
+                  </div>
+
+                  {!isConnected && (
+                    <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-3 py-2">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        Hubungkan perangkat WhatsApp terlebih dahulu sebelum mengirim uji coba OTP.
+                      </span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            {/* TAB 2: Pengaturan Bot */}
+            <TabsContent value="settings" className="mt-0">
+              <Card className="border border-slate-200/90 shadow-none rounded-xl bg-white">
+                <CardHeader className="p-5 pb-4">
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <div className="space-y-1">
+                      <CardTitle className="text-sm sm:text-base font-semibold text-slate-900 flex items-center gap-2">
+                        <Settings2 className="w-4 h-4 text-slate-500" />
+                        Konfigurasi Bot
+                      </CardTitle>
+                      <CardDescription className="text-xs text-slate-500">
+                        Atur identitas bot, durasi OTP, dan validasi grup komunitas.
                       </CardDescription>
                     </div>
+                    <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200/80">
+                      database/config.json
+                    </span>
                   </div>
-                  {hasSession && (
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={disconnecting}
-                      onClick={handleDisconnectSession}
-                      className="h-8 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl gap-1 shrink-0"
-                    >
-                      {disconnecting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                      Hapus Berkas Sesi
-                    </Button>
-                  )}
-                  {status === "CONNECTED" && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setShowPairingForm(false)}
-                      className="h-8 text-xs font-bold text-muted-foreground hover:text-foreground"
-                    >
-                      Batal
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="p-4 sm:p-5 space-y-4 sm:space-y-5">
-                <div className="space-y-2">
-                  <label className="text-[11px] font-bold text-foreground ml-0.5">Nomor WhatsApp Pengirim Bot</label>
-                  <div className="flex flex-col sm:flex-row gap-2.5">
-                    <div className="relative flex-1">
-                      <Phone className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                </CardHeader>
+                <CardContent className="p-5 pt-0 space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="bot-name"
+                        className="text-xs font-medium text-slate-700"
+                      >
+                        Nama Bot
+                      </Label>
                       <Input
-                        value={pairPhone}
-                        onChange={(e) => setPairPhone(e.target.value)}
-                        placeholder="Contoh: 6288976577650"
-                        className="pl-9 h-9 sm:h-10 rounded-xl text-xs font-bold border-border bg-muted/20 focus:bg-white transition-all"
+                        id="bot-name"
+                        value={botConfig.botName}
+                        onChange={(e) =>
+                          setBotConfig({ ...botConfig, botName: e.target.value })
+                        }
+                        placeholder="MarketPointID"
+                        className="h-9 rounded-lg text-sm border-slate-200"
                       />
                     </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="community-link"
+                        className="text-xs font-medium text-slate-700"
+                      >
+                        Link Komunitas WhatsApp
+                      </Label>
+                      <Input
+                        id="community-link"
+                        value={botConfig.communityLink}
+                        onChange={(e) =>
+                          setBotConfig({
+                            ...botConfig,
+                            communityLink: e.target.value,
+                          })
+                        }
+                        placeholder="https://chat.whatsapp.com/..."
+                        className="h-9 rounded-lg text-xs font-mono border-slate-200"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="otp-expiry"
+                        className="text-xs font-medium text-slate-700"
+                      >
+                        Masa Berlaku OTP (Menit)
+                      </Label>
+                      <Input
+                        id="otp-expiry"
+                        type="number"
+                        min={1}
+                        value={botConfig.otpExpiryMinutes}
+                        onChange={(e) =>
+                          setBotConfig({
+                            ...botConfig,
+                            otpExpiryMinutes: Math.max(1, Number(e.target.value) || 5),
+                          })
+                        }
+                        className="h-9 rounded-lg text-sm border-slate-200"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="otp-cooldown"
+                        className="text-xs font-medium text-slate-700"
+                      >
+                        Cooldown Kirim Ulang (Detik)
+                      </Label>
+                      <Input
+                        id="otp-cooldown"
+                        type="number"
+                        min={5}
+                        value={botConfig.otpCooldownSeconds}
+                        onChange={(e) =>
+                          setBotConfig({
+                            ...botConfig,
+                            otpCooldownSeconds: Math.max(
+                              5,
+                              Number(e.target.value) || 60
+                            ),
+                          })
+                        }
+                        className="h-9 rounded-lg text-sm border-slate-200"
+                      />
+                    </div>
+                  </div>
+
+                  <Separator className="bg-slate-200/80" />
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-200/80 p-3.5">
+                      <div className="space-y-0.5">
+                        <p className="text-xs sm:text-sm font-medium text-slate-900">
+                          Wajibkan Cek Komunitas WA
+                        </p>
+                        <p className="text-[11px] sm:text-xs text-slate-500">
+                          Pendaftar toko harus bergabung di grup komunitas sebelum meminta OTP.
+                        </p>
+                      </div>
+                      <Switch
+                        checked={botConfig.checkCommunity}
+                        onCheckedChange={(checked) =>
+                          setBotConfig({ ...botConfig, checkCommunity: checked })
+                        }
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-200/80 p-3.5">
+                      <div className="space-y-0.5">
+                        <p className="text-xs sm:text-sm font-medium text-slate-900">
+                          Tombol Salin Kode Native (Eksperimental)
+                        </p>
+                        <p className="text-[11px] sm:text-xs text-slate-500">
+                          Disarankan nonaktif untuk akun WhatsApp personal karena Meta sering memblokir tombol interaktif non-WABA.
+                        </p>
+                      </div>
+                      <Switch
+                        checked={botConfig.useNativeButtons}
+                        onCheckedChange={(checked) =>
+                          setBotConfig({ ...botConfig, useNativeButtons: checked })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-1">
                     <Button
-                      onClick={handleRequestPairing}
-                      disabled={requestingPair}
-                      className="h-9 sm:h-10 px-5 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs gap-2 shrink-0 shadow-md shadow-[#00AA5B]/10 active:scale-95 transition-all"
+                      onClick={handleSaveConfig}
+                      disabled={savingConfig || loadingConfig}
+                      className="w-full sm:w-auto h-9 px-5 rounded-lg bg-[#00AA5B] hover:bg-[#00944F] font-medium text-white text-xs sm:text-sm gap-2"
                     >
-                      {requestingPair ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Smartphone className="w-3.5 h-3.5" />}
-                      Minta Kode Pairing
+                      {savingConfig ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Save className="w-4 h-4" />
+                      )}
+                      {savingConfig ? "Menyimpan..." : "Simpan Pengaturan"}
                     </Button>
                   </div>
-                </div>
-
-                {/* Pairing Code Display Box */}
-                {pairingCode ? (
-                  <div className="p-4 rounded-xl sm:rounded-2xl bg-[#00AA5B]/5 border-2 border-[#00AA5B]/30 space-y-3 animate-in fade-in-50 duration-300">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-[#00AA5B] flex items-center gap-1.5">
-                        <ShieldCheck className="w-3.5 h-3.5" /> Kode Pairing Aktif
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={handleCopyPairingCode}
-                          className="h-7 text-xs font-bold text-[#00AA5B] hover:bg-[#00AA5B]/10 rounded-lg gap-1 px-2.5"
-                        >
-                          {copiedPair ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                          {copiedPair ? "Tersalin!" : "Salin Kode"}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={handleCancelPairing}
-                          className="h-7 text-xs font-bold text-red-600 hover:bg-red-50 hover:text-red-700 border-red-200 rounded-lg gap-1 px-2"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                          Batal Pairing
-                        </Button>
-                      </div>
-                    </div>
-
-                    {/* Character formatted box */}
-                    <div className="p-3 bg-white rounded-xl border border-[#00AA5B]/30 shadow-inner flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
-                      {pairingCode.split("").map((char, i) => (
-                        <span
-                          key={i}
-                          className={`font-mono text-base sm:text-xl font-black rounded-lg px-2 py-0.5 sm:px-2.5 sm:py-1 bg-muted/30 border border-border ${char === "-" ? "border-none bg-transparent text-muted-foreground px-1" : "text-[#00AA5B]"
-                            }`}
-                        >
-                          {char}
-                        </span>
-                      ))}
-                    </div>
-
-                    {/* Steps */}
-                    <div className="space-y-2 pt-2 border-t border-[#00AA5B]/10">
-                      <p className="text-[10px] sm:text-[11px] font-bold text-foreground">Langkah Penautan di WhatsApp HP:</p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px] sm:text-[11px]">
-                        <div className="p-2 sm:p-2.5 rounded-xl bg-white border border-border/60 flex items-start gap-2">
-                          <span className="h-4 w-4 rounded-full bg-[#00AA5B]/10 text-[#00AA5B] font-bold text-[9px] flex items-center justify-center shrink-0 mt-0.5">1</span>
-                          <span className="text-muted-foreground">Buka <strong>WhatsApp</strong> di HP nomor <span className="font-bold text-foreground">+{pairPhone}</span>.</span>
-                        </div>
-                        <div className="p-2 sm:p-2.5 rounded-xl bg-white border border-border/60 flex items-start gap-2">
-                          <span className="h-4 w-4 rounded-full bg-[#00AA5B]/10 text-[#00AA5B] font-bold text-[9px] flex items-center justify-center shrink-0 mt-0.5">2</span>
-                          <span className="text-muted-foreground">Pilih <strong>Perangkat Tertaut</strong> ➔ <strong>Tautkan Perangkat</strong>.</span>
-                        </div>
-                        <div className="p-2 sm:p-2.5 rounded-xl bg-white border border-border/60 flex items-start gap-2">
-                          <span className="h-4 w-4 rounded-full bg-[#00AA5B]/10 text-[#00AA5B] font-bold text-[9px] flex items-center justify-center shrink-0 mt-0.5">3</span>
-                          <span className="text-muted-foreground">Pilih <strong>"Tautkan dengan nomor telepon"</strong>.</span>
-                        </div>
-                        <div className="p-2 sm:p-2.5 rounded-xl bg-white border border-border/60 flex items-start gap-2">
-                          <span className="h-4 w-4 rounded-full bg-[#00AA5B]/10 text-[#00AA5B] font-bold text-[9px] flex items-center justify-center shrink-0 mt-0.5">4</span>
-                          <span className="text-muted-foreground">Masukkan 8 digit kode pairing di atas.</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-3.5 rounded-xl sm:rounded-2xl bg-muted/30 border border-dashed border-border text-center space-y-0.5">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      Belum ada kode pairing yang diminta.
-                    </p>
-                    <p className="text-[10px] text-muted-foreground/80">
-                      Klik tombol <strong>"Minta Kode Pairing"</strong> di atas untuk membuat kode baru.
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Test Sandbox Card */}
-          <Card className="border border-border/80 shadow-sm rounded-2xl sm:rounded-3xl bg-white overflow-hidden">
-            <CardHeader className="p-4 sm:p-5 border-b border-border/60 bg-[#F8FAFC]">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] flex items-center justify-center font-bold shrink-0">
-                  <Send className="w-4 h-4" />
-                </div>
-                <div>
-                  <CardTitle className="text-xs sm:text-sm font-bold">Uji Coba Pengiriman OTP</CardTitle>
-                  <CardDescription className="text-[11px]">
-                    Kirimkan OTP verifikasi uji coba ke nomor WhatsApp tujuan.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-5 space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-foreground ml-0.5">Nomor HP Tujuan OTP</label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
-                    value={testPhone}
-                    onChange={(e) => setTestPhone(e.target.value.replace(/[^0-9]/g, ""))}
-                    placeholder="Contoh: 082371818615"
-                    className="pl-9 h-9 sm:h-10 rounded-xl text-xs font-bold border-border bg-muted/20 focus:bg-white transition-all"
-                  />
-                </div>
-              </div>
-
-              <Button
-                onClick={handleSendTestOTP}
-                disabled={sendingTest || !testPhone || status !== "CONNECTED"}
-                className="w-full h-9 sm:h-10 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs gap-2 shadow-lg shadow-[#00AA5B]/10 active:scale-95 transition-all"
-              >
-                {sendingTest ? (
-                  <div className="flex items-center gap-2">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Mengirimkan Pesan OTP...</span>
-                  </div>
-                ) : (
-                  <>
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Kirim Pesan OTP WhatsApp</span>
-                  </>
-                )}
-              </Button>
-
-              {status !== "CONNECTED" && (
-                <p className="text-[10px] text-center text-amber-600 font-medium flex items-center justify-center gap-1">
-                  <AlertCircle className="w-3 h-3" /> Bot WhatsApp belum terhubung. Hubungkan terlebih dahulu via Kode Pairing.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Config JSON Storage Card */}
-          <Card className="border border-border/80 shadow-sm rounded-2xl sm:rounded-3xl bg-white overflow-hidden">
-            <CardHeader className="p-4 sm:p-5 border-b border-border/60 bg-[#F8FAFC]">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center font-bold shrink-0">
-                    <Server className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-xs sm:text-sm font-bold">Konfigurasi Bot (database/config.json)</CardTitle>
-                    <CardDescription className="text-[11px]">
-                      Pengaturan nama bot, link komunitas, dan validasi grup.
-                    </CardDescription>
-                  </div>
-                </div>
-                <Badge variant="outline" className="text-[10px] font-mono border-border bg-white text-muted-foreground">
-                  database/config.json
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="p-4 sm:p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-foreground ml-0.5">Nama Bot</label>
-                  <Input
-                    value={botConfig.botName}
-                    onChange={(e) => setBotConfig({ ...botConfig, botName: e.target.value })}
-                    placeholder="MarketPointID"
-                    className="h-9 rounded-xl text-xs font-bold border-border bg-muted/20 focus:bg-white transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-foreground ml-0.5">Link Komunitas WhatsApp</label>
-                  <Input
-                    value={botConfig.communityLink}
-                    onChange={(e) => setBotConfig({ ...botConfig, communityLink: e.target.value })}
-                    placeholder="https://chat.whatsapp.com/..."
-                    className="h-9 rounded-xl text-xs font-bold border-border bg-muted/20 focus:bg-white transition-all font-mono text-[11px]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-foreground ml-0.5">Masa Berlaku OTP (Menit)</label>
-                  <Input
-                    type="number"
-                    value={botConfig.otpExpiryMinutes}
-                    onChange={(e) => setBotConfig({ ...botConfig, otpExpiryMinutes: Number(e.target.value) || 5 })}
-                    className="h-9 rounded-xl text-xs font-bold border-border bg-muted/20 focus:bg-white transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-foreground ml-0.5">Cooldown Re-OTP (Detik)</label>
-                  <Input
-                    type="number"
-                    value={botConfig.otpCooldownSeconds}
-                    onChange={(e) => setBotConfig({ ...botConfig, otpCooldownSeconds: Number(e.target.value) || 60 })}
-                    className="h-9 rounded-xl text-xs font-bold border-border bg-muted/20 focus:bg-white transition-all"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-border/80">
-                <div className="space-y-0.5 pr-2">
-                  <p className="text-xs font-bold text-foreground">Wajibkan Cek Komunitas WA</p>
-                  <p className="text-[10px] text-muted-foreground">Pendaftar toko harus gabung grup/komunitas bot sebelum minta OTP</p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={botConfig.checkCommunity}
-                  onChange={(e) => setBotConfig({ ...botConfig, checkCommunity: e.target.checked })}
-                  className="h-4 w-4 rounded accent-[#00AA5B] cursor-pointer"
-                />
-              </div>
-
-              <Button
-                onClick={handleSaveConfig}
-                disabled={savingConfig || loadingConfig}
-                className="w-full h-9 sm:h-10 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs gap-2 shadow-md shadow-[#00AA5B]/10 active:scale-95 transition-all"
-              >
-                {savingConfig ? (
-                  <div className="flex items-center gap-2">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Menyimpan ke config.json...</span>
-                  </div>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Simpan Pengaturan ke database/config.json</span>
-                  </>
-                )}
-              </Button>
-            </CardContent>
-          </Card>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         </div>
 
-        {/* Right Column: Real Live Log Aktivitas Bot */}
-        <div className="lg:col-span-5 space-y-4 sm:space-y-6">
-          <Card className="border border-border/80 shadow-sm rounded-2xl sm:rounded-3xl bg-white overflow-hidden h-full flex flex-col">
-            <CardHeader className="p-4 sm:p-5 border-b border-border/60 bg-[#F8FAFC]">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-2">
-                    <Terminal className="w-4 h-4 text-[#00AA5B]" />
-                    Log Aktivitas Bot
+        {/* Right Column: Live Activity Log */}
+        <div className="lg:col-span-5 min-w-0">
+          <Card className="border border-slate-200/90 shadow-none rounded-xl bg-white overflow-hidden">
+            <CardHeader className="p-4 sm:p-5 pb-3 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Terminal className="w-4 h-4 text-slate-500 shrink-0" />
+                  <CardTitle className="text-sm font-semibold text-slate-900 truncate">
+                    Log Aktivitas
                   </CardTitle>
-                  <CardDescription className="text-[11px]">
-                    Log real-time.
-                  </CardDescription>
+                  <span className="text-[11px] font-mono text-slate-400">
+                    ({filteredLogs.length})
+                  </span>
                 </div>
 
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={clearLogs}
-                  title="Bersihkan Log"
-                  className="h-7 px-2 text-[10px] font-bold text-muted-foreground hover:text-foreground gap-1"
+                  disabled={logs.length === 0}
+                  className="h-7 px-2 text-xs font-medium text-slate-500 hover:text-slate-900 gap-1 shrink-0"
                 >
                   <RotateCcw className="w-3 h-3" />
                   Bersihkan
                 </Button>
               </div>
+
+              {/* Filter Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                {(
+                  [
+                    { key: "all", label: "Semua" },
+                    { key: "success", label: "Sukses" },
+                    { key: "warn", label: "Peringatan" },
+                    {
+                      key: "error",
+                      label: errorCount > 0 ? `Error (${errorCount})` : "Error",
+                    },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setLogFilter(item.key)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors shrink-0 ${
+                      logFilter === item.key
+                        ? "bg-slate-900 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
             </CardHeader>
-            <CardContent className="p-3.5 sm:p-4 flex-1 flex flex-col min-h-0">
-              <div ref={logContainerRef} className="flex-1 min-h-[320px] lg:min-h-[420px] overflow-y-auto font-mono text-[10px] sm:text-[11px] bg-slate-950 text-slate-200 rounded-xl p-3 sm:p-4 space-y-1.5 scrollbar-thin shadow-inner">
-                {logs.length === 0 ? (
-                  <p className="text-slate-500 text-center py-8">Belum ada aktivitas tercatat.</p>
+
+            <CardContent className="p-4 sm:p-5 pt-0">
+              <div
+                ref={logContainerRef}
+                className="h-[340px] lg:h-[490px] overflow-y-auto rounded-lg bg-slate-950 text-slate-200 font-mono text-[11px] leading-relaxed p-3.5 space-y-1.5 border border-slate-800"
+              >
+                {filteredLogs.length === 0 ? (
+                  <div className="h-full flex items-center justify-center text-slate-500 text-xs">
+                    Belum ada aktivitas tercatat.
+                  </div>
                 ) : (
-                  logs.map((log) => (
-                    <div key={log.id} className="flex items-start gap-2 leading-relaxed border-b border-slate-900/60 pb-1 last:border-none">
-                      <span className="text-slate-500 shrink-0 select-none">[{log.time}]</span>
-                      <span className={
-                        log.type === "success" ? "text-emerald-400 font-semibold" :
-                          log.type === "warn" ? "text-amber-400 font-semibold" :
-                            log.type === "error" ? "text-red-400 font-semibold" : "text-slate-300"
-                      }>
+                  filteredLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex items-start gap-2 border-b border-slate-900 pb-1.5 last:border-none last:pb-0 break-words"
+                    >
+                      <span className="text-slate-500 shrink-0 select-none">
+                        {log.time}
+                      </span>
+                      <span
+                        className={`min-w-0 break-words ${
+                          log.type === "success"
+                            ? "text-emerald-400"
+                            : log.type === "warn"
+                            ? "text-amber-400"
+                            : log.type === "error"
+                            ? "text-red-400"
+                            : "text-slate-300"
+                        }`}
+                      >
                         {log.text}
                       </span>
                     </div>

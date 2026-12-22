@@ -47,6 +47,7 @@ export interface DigitalProduct {
   ratingCount: number;
   images: ProductImage[];
   files: ProductFile[];
+  licenseKeys?: string[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -170,6 +171,11 @@ export async function getProductsByShop(shopId: string): Promise<DigitalProduct[
         [productIds]
       );
 
+      const keyRes = await query(
+        `SELECT product_id as "productId", license_key as "licenseKey" FROM product_license_keys WHERE product_id = ANY($1::varchar[]) AND is_used = FALSE ORDER BY id ASC`,
+        [productIds]
+      );
+
       return products.map((p) => ({
         ...p,
         price: Number(p.price),
@@ -177,6 +183,9 @@ export async function getProductsByShop(shopId: string): Promise<DigitalProduct[
         ratingAvg: Number(p.ratingAvg),
         images: imgRes.rows.filter((img) => img.productId === p.id),
         files: fileRes.rows.filter((f) => f.productId === p.id),
+        licenseKeys: keyRes.rows
+          .filter((k) => k.productId === p.id)
+          .map((k) => k.licenseKey),
       }));
     };
 
@@ -232,6 +241,11 @@ export async function getProductById(id: string): Promise<DigitalProduct | null>
     [actualId]
   );
 
+  const keyRes = await query(
+    `SELECT license_key as "licenseKey" FROM product_license_keys WHERE product_id = $1 AND is_used = FALSE ORDER BY id ASC`,
+    [actualId]
+  );
+
   return {
     ...product,
     price: Number(product.price),
@@ -239,6 +253,7 @@ export async function getProductById(id: string): Promise<DigitalProduct | null>
     ratingAvg: Number(product.ratingAvg),
     images: imgRes.rows,
     files: fileRes.rows,
+    licenseKeys: keyRes.rows.map((k) => k.licenseKey),
   };
 }
 
@@ -510,13 +525,18 @@ export async function updateProduct(input: UpdateProductInput): Promise<DigitalP
     }
 
     if (input.stockType === "SINGLE_USE" && input.licenseKeys !== undefined) {
-      await client.query("DELETE FROM product_license_keys WHERE product_id = $1", [id]);
-      for (const key of input.licenseKeys) {
+      await client.query("DELETE FROM product_license_keys WHERE product_id = $1 AND is_used = FALSE", [id]);
+      const cleanKeys = input.licenseKeys.map((k) => k.trim()).filter(Boolean);
+      for (const key of cleanKeys) {
         await client.query(
           "INSERT INTO product_license_keys (product_id, license_key) VALUES ($1, $2)",
           [id, key]
         );
       }
+      await client.query(
+        "UPDATE products SET stock_count = $1 WHERE id = $2 AND shop_id = $3",
+        [cleanKeys.length, id, shopId]
+      );
     }
 
     await client.query("COMMIT");

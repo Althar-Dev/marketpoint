@@ -1,25 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useEffect, useRef } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { useState, useEffect, useRef, memo } from "react";
 import {
   Search,
   ShoppingBag,
+  ShoppingCart,
   ChevronDown,
   Bell,
-  MessageCircle,
+  MessageCircleMore,
   User as UserIcon,
   LogOut,
   Store,
   XCircle,
   Star,
-  ArrowLeft
+  ArrowLeft,
+  Heart,
+  ChevronRight,
+  Sun,
+  Moon
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { useUserBalance } from "@/hooks/use-user-balance";
 import { doc, collection, getDocs } from "firebase/firestore";
 import {
   DropdownMenu,
@@ -30,6 +36,79 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+const SEARCH_PLACEHOLDER_SUFFIXES = [
+  "di MarketPointID",
+  "CapCut",
+  "Pulsa",
+  "Game",
+  "Paket Data",
+  "Canva Pro",
+  "Netflix",
+  "Token PLN",
+  "Source Code",
+];
+
+const AnimatedSearchPlaceholder = memo(function AnimatedSearchPlaceholder({
+  visible,
+  showCursor = true,
+  className,
+}: {
+  visible: boolean;
+  showCursor?: boolean;
+  className?: string;
+}) {
+  const [phraseIndex, setPhraseIndex] = useState(0);
+  const [charIndex, setCharIndex] = useState(SEARCH_PLACEHOLDER_SUFFIXES[0].length);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+
+    const currentWord = SEARCH_PLACEHOLDER_SUFFIXES[phraseIndex];
+
+    // Selesai mengetik satu kata -> jeda sebentar sebelum menghapus
+    if (!isDeleting && charIndex === currentWord.length) {
+      const pauseTimer = setTimeout(() => setIsDeleting(true), 2000);
+      return () => clearTimeout(pauseTimer);
+    }
+
+    // Selesai menghapus -> lanjut ke kata berikutnya
+    if (isDeleting && charIndex === 0) {
+      const nextTimer = setTimeout(() => {
+        setIsDeleting(false);
+        setPhraseIndex((prev) => (prev + 1) % SEARCH_PLACEHOLDER_SUFFIXES.length);
+      }, 280);
+      return () => clearTimeout(nextTimer);
+    }
+
+    const tickSpeed = isDeleting ? 40 : 75;
+    const timer = setTimeout(() => {
+      setCharIndex((prev) => prev + (isDeleting ? -1 : 1));
+    }, tickSpeed);
+
+    return () => clearTimeout(timer);
+  }, [visible, phraseIndex, charIndex, isDeleting]);
+
+  if (!visible) return null;
+
+  const displayedSuffix = SEARCH_PLACEHOLDER_SUFFIXES[phraseIndex].slice(0, charIndex);
+
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none select-none flex items-center text-xs md:text-sm font-medium text-muted-foreground truncate",
+        className
+      )}
+    >
+      <span className="truncate">Cari {displayedSuffix}</span>
+      {showCursor && (
+        <span className="ml-[1px] inline-block h-3.5 md:h-4 w-[1.5px] shrink-0 bg-muted-foreground/60 animate-pulse" />
+      )}
+    </span>
+  );
+});
 
 function getProductThumbnail(p: any): string {
   if (!p) return "";
@@ -47,16 +126,78 @@ function getProductThumbnail(p: any): string {
 
 export function MarketHeader() {
   const router = useRouter();
+  const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
+  const [hideSubHeader, setHideSubHeader] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const { user, loading } = useUser();
+
+  useEffect(() => {
+    let rafId = 0;
+    const checkScroll = () => {
+      rafId = 0;
+      const triggerEl = document.querySelector<HTMLElement>('[data-sticky-tabs-trigger="true"]');
+      if (triggerEl) {
+        const shouldHide = triggerEl.getBoundingClientRect().top <= 104;
+        setHideSubHeader((prev) => (prev === shouldHide ? prev : shouldHide));
+      } else {
+        setHideSubHeader((prev) => (prev ? false : prev));
+      }
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(checkScroll);
+      }
+    };
+
+    checkScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("theme");
+      const initial: "light" | "dark" = saved === "dark" ? "dark" : "light";
+      setTheme(initial);
+      document.documentElement.classList.toggle("dark", initial === "dark");
+      document.documentElement.classList.toggle("light", initial !== "dark");
+    } catch {}
+  }, []);
+
+  const handleSetTheme = (next: "light" | "dark") => {
+    setTheme(next);
+    try {
+      localStorage.setItem("theme", next);
+      document.documentElement.classList.toggle("dark", next === "dark");
+      document.documentElement.classList.toggle("light", next !== "dark");
+    } catch {}
+  };
   const auth = useAuth();
   const db = useFirestore();
+  const { balance: pgBalance } = useUserBalance();
 
   const userDocRef = useMemoFirebase(() => {
     if (!user) return null;
     return doc(db, "users", user.uid);
   }, [db, user]);
   const { data: userData } = useDoc(userDocRef);
+
+  const walletRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return doc(db, "users", user.uid, "wallet", "info");
+  }, [db, user]);
+  const { data: walletData } = useDoc(walletRef);
+
+  const displayBalance =
+    typeof pgBalance === "number" ? pgBalance : Number(walletData?.balance || 0);
+  const displayMCoins = Number(walletData?.mcoins ?? walletData?.coins ?? 0);
 
   const shopDocRef = useMemoFirebase(() => {
     if (!user) return null;
@@ -73,6 +214,7 @@ export function MarketHeader() {
 
   const rawPhoto = userData?.photoURL || user?.photoURL;
   const photoURL = rawPhoto === "/assets/avatar/duck.png" ? "/assets/avatar/duck.png" : (rawPhoto || undefined);
+  const fullDisplayName = userData?.displayName || userData?.name || user?.displayName || user?.email?.split("@")[0] || "User MarketPointID";
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isFocused, setIsFocused] = useState(false);
@@ -253,30 +395,21 @@ export function MarketHeader() {
   };
 
   return (
+    <>
     <header className={cn(
-      "fixed top-0 left-0 right-0 z-50 transition-all duration-300 h-16 flex items-center",
-      "bg-background border-b border-border shadow-sm"
+      "fixed top-0 left-0 right-0 z-50 transition-all duration-300 flex flex-col justify-center",
+      "bg-background border-b border-slate-200/70"
     )}>
-      <div className="max-w-screen-2xl mx-auto px-4 md:px-6 flex items-center gap-4 md:gap-8 w-full">
+      <div className="max-w-screen-2xl mx-auto px-4 md:px-6 h-16 flex items-center gap-4 md:gap-8 w-full">
         <Link href="/" className="flex items-center gap-2 group shrink-0">
           <img
             src="/assets/img/logo.png"
             alt="MarketPointID Logo"
             className="h-8 md:h-10 w-auto object-contain transition-transform group-hover:scale-105"
           />
-          <div className="hidden sm:flex items-center gap-1.5 select-none leading-none">
-            <div className="flex flex-col justify-center leading-none">
-              <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground/70 leading-none mb-0.5">
-                Market
-              </span>
-              <span className="font-headline font-bold text-base md:text-[17px] tracking-tight text-foreground leading-none">
-                Point
-              </span>
-            </div>
-            <span className="font-headline font-black text-2xl md:text-3xl text-[#00AA5B] tracking-tight leading-none">
-              ID
-            </span>
-          </div>
+          <span className="hidden sm:inline-flex items-baseline font-headline font-bold text-lg md:text-xl tracking-tight text-foreground select-none leading-none">
+            MarketPoint<span className="text-[#00AA5B]">ID</span>
+          </span>
         </Link>
 
 
@@ -312,8 +445,13 @@ export function MarketHeader() {
                   setIsMobileOverlayOpen(true);
                 }
               }}
-              placeholder="Cari di MarketPointID"
-              className="h-10 pl-10 pr-9 rounded-md border-border focus-visible:ring-1 focus-visible:ring-[#00AA5B] focus-visible:ring-offset-0 focus-visible:border-[#00AA5B] focus:border-[#00AA5B] transition-all text-xs font-medium"
+              aria-label="Cari di MarketPointID"
+              className="h-10 pl-10 pr-9 rounded-md border-border focus-visible:ring-1 focus-visible:ring-[#00AA5B] focus-visible:ring-offset-0 focus-visible:border-[#00AA5B] focus:border-[#00AA5B] transition-all text-xs md:text-sm font-medium"
+            />
+            <AnimatedSearchPlaceholder
+              visible={!searchQuery}
+              showCursor={!isFocused}
+              className="absolute left-10 right-9 top-1/2 -translate-y-1/2"
             />
             {searchQuery && (
               <button
@@ -482,14 +620,21 @@ export function MarketHeader() {
               {/* Mobile Input Container matching Image 1 */}
               <div className="flex-1 flex items-center gap-2 border border-border focus-within:border-[#00AA5B] rounded-full px-3.5 py-1.5 bg-white transition-all">
                 <Search className="w-4 h-4 text-muted-foreground/80 shrink-0" />
-                <input
-                  autoFocus
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari..."
-                  className="flex-1 bg-transparent text-xs font-medium text-foreground focus:outline-none placeholder:text-muted-foreground/60"
-                />
+                <div className="relative flex-1 flex items-center min-w-0">
+                  <input
+                    autoFocus
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    aria-label="Cari di MarketPointID"
+                    className="w-full bg-transparent text-xs font-medium text-foreground focus:outline-none"
+                  />
+                  <AnimatedSearchPlaceholder
+                    visible={!searchQuery}
+                    showCursor={false}
+                    className="absolute inset-0 text-muted-foreground/60"
+                  />
+                </div>
                 {searchQuery && (
                   <button
                     type="button"
@@ -641,103 +786,337 @@ export function MarketHeader() {
         )}
 
         {/* Action Area */}
-        <div className="flex items-center gap-1 sm:gap-4 shrink-0">
-          <div className="hidden md:flex items-center gap-1">
-            {/* Keranjang belanja - di-hidden sementara */}
-            <Button size="icon" variant="ghost" className="hidden rounded-xl h-9 w-9 text-muted-foreground">
-              <ShoppingBag className="w-4.5 h-4.5" />
-            </Button>
-            <Button size="icon" variant="ghost" className="rounded-xl h-9 w-9 text-muted-foreground">
-              <Bell className="w-4.5 h-4.5" />
-            </Button>
-            <Button size="icon" variant="ghost" className="rounded-xl h-9 w-9 text-muted-foreground">
-              <MessageCircle className="w-4.5 h-4.5" />
-            </Button>
-          </div>
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {user && (
+            <div className="hidden md:flex items-center gap-1">
+              <Button
+                asChild
+                size="icon"
+                variant="ghost"
+                className="rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5"
+              >
+                <Link href="/checkout" aria-label="Keranjang">
+                  <ShoppingCart className="w-5 h-5" />
+                </Link>
+              </Button>
+              <Button size="icon" variant="ghost" className="rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5" aria-label="Notifikasi">
+                <Bell className="w-5 h-5" />
+              </Button>
+              <Button size="icon" variant="ghost" className="rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5" aria-label="Chat">
+                <MessageCircleMore className="w-5 h-5" />
+              </Button>
+              <span className="h-5 w-px bg-slate-200 ml-1.5 mr-0.5" aria-hidden="true" />
+            </div>
+          )}
 
           {/* Toko Button (Desktop Only - Only if user has a shop) */}
           {user && hasShop && (
             <Button
               asChild
               variant="ghost"
-              className="hidden md:flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-bold text-foreground hover:text-[#00AA5B] hover:bg-[#00AA5B]/10 transition-colors"
+              className="hidden md:flex items-center gap-2 h-10 px-2.5 rounded-xl text-[13.5px] font-semibold text-slate-800 hover:text-slate-900 hover:bg-slate-100 transition-colors"
             >
               <Link href="/my-shop">
-                <Store className="w-4 h-4 text-[#00AA5B] shrink-0" />
-                <span className="truncate max-w-[100px] lg:max-w-[130px]">
+                <Avatar className="h-7 w-7 rounded-lg border border-slate-200/80 shrink-0">
+                  {(shopData?.logoUrl || shopData?.logo || shopData?.photoURL || shopData?.image) && (
+                    <AvatarImage
+                      src={shopData?.logoUrl || shopData?.logo || shopData?.photoURL || shopData?.image}
+                      alt={shopData?.name || shopData?.shopName || "Toko Saya"}
+                      className="object-cover"
+                    />
+                  )}
+                  <AvatarFallback className="rounded-lg bg-[#00AA5B]/10 text-[#00AA5B]">
+                    <Store className="w-3.5 h-3.5" />
+                  </AvatarFallback>
+                </Avatar>
+                <span className="truncate max-w-[110px] lg:max-w-[140px]">
                   {shopData?.name || shopData?.shopName || "Toko Saya"}
                 </span>
               </Link>
             </Button>
           )}
 
-          <div className="flex items-center">
+          <div className="flex items-center gap-2">
             {loading ? (
               <div className="h-9 w-9 rounded-full bg-muted animate-pulse" />
             ) : user ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button className="flex items-center outline-none group cursor-pointer">
-                    <Avatar className="h-8 w-8 rounded-full border border-border transition-transform group-hover:scale-105">
+              <>
+                {/* Mobile Logged-in Actions: Keranjang & Chat */}
+                <div className="flex md:hidden items-center gap-0.5">
+                  <Button
+                    asChild
+                    size="icon"
+                    variant="ghost"
+                    className="rounded-xl h-9 w-9 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5"
+                  >
+                    <Link href="/checkout" aria-label="Keranjang">
+                      <ShoppingCart className="w-5 h-5" />
+                    </Link>
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="rounded-xl h-9 w-9 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5"
+                    aria-label="Chat"
+                  >
+                    <MessageCircleMore className="w-5 h-5" />
+                  </Button>
+                </div>
+
+                {/* Desktop Logged-in Profile Dropdown */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button className="hidden md:flex items-center gap-2 outline-none group cursor-pointer rounded-xl px-2.5 py-1.5 hover:bg-slate-100 transition-colors">
+                      <Avatar className="h-8 w-8 rounded-lg border border-slate-200/80 shrink-0">
+                        <AvatarImage
+                          src={photoURL}
+                          alt={fullDisplayName}
+                          referrerPolicy="no-referrer"
+                        />
+                        <AvatarFallback className="rounded-lg bg-[#00AA5B] text-white text-[10px] font-bold">
+                          {fullDisplayName.substring(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="text-[13.5px] font-semibold text-slate-800 truncate max-w-[140px]">
+                        {fullDisplayName}
+                      </span>
+                    </button>
+                  </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-64 mt-2 rounded-xl border border-slate-200 bg-white p-0 shadow-[0_10px_30px_rgba(15,23,42,0.12)] overflow-hidden"
+                >
+                  {/* Profile Header */}
+                  <Link
+                    href="/profile"
+                    className="flex items-center gap-2.5 px-3.5 py-3 hover:bg-slate-50 transition-colors group"
+                  >
+                    <Avatar className="h-9 w-9 rounded-lg border border-slate-200 shrink-0">
                       <AvatarImage
                         src={photoURL}
-                        alt={user.displayName || "User"}
+                        alt={fullDisplayName}
                         referrerPolicy="no-referrer"
                       />
-                      <AvatarFallback className="bg-[#00AA5B] text-white text-[10px] font-bold">
-                        {user.displayName?.substring(0, 2).toUpperCase() || user.email?.substring(0, 2).toUpperCase() || "MP"}
+                      <AvatarFallback className="rounded-lg bg-[#00AA5B] text-white text-xs font-bold">
+                        {fullDisplayName.substring(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 mt-2 rounded-xl border-border p-2">
-                  <DropdownMenuLabel className="px-2 py-1.5">
-                    <div className="flex flex-col space-y-0.5">
-                      <p className="text-xs font-bold text-foreground truncate">{user.displayName || "User MarketPointID"}</p>
-                      <p className="text-[10px] font-medium text-muted-foreground truncate">{user.email}</p>
+                    <div className="flex flex-col min-w-0 flex-1">
+                      <p className="text-[13px] font-bold text-slate-900 truncate leading-tight group-hover:text-[#00AA5B] transition-colors">
+                        {fullDisplayName}
+                      </p>
+                      <p className="text-[11px] font-medium text-slate-500 truncate mt-0.5 leading-tight">
+                        {user.email}
+                      </p>
                     </div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild className="rounded-lg py-2 cursor-pointer focus:bg-muted">
-                    <Link href="/profile" className="flex items-center gap-2 text-xs font-bold">
-                      <UserIcon className="w-3.5 h-3.5 opacity-50" />
-                      Profil Saya
+                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#00AA5B] shrink-0 transition-colors" />
+                  </Link>
+
+                  {/* Saldo & MCoin Real-Time Strip */}
+                  <div className="px-3 pb-3">
+                    <Link
+                      href="/wallet"
+                      className="grid grid-cols-2 divide-x divide-slate-200 rounded-lg bg-slate-50 border border-slate-200/90 hover:border-[#00AA5B]/40 hover:bg-[#00AA5B]/[0.03] transition-colors py-1.5"
+                    >
+                      <div className="px-2.5 flex items-center gap-2 min-w-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src="/assets/icon/wallets.png"
+                          alt="Saldo"
+                          className="w-4 h-4 object-contain shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-medium text-slate-500 leading-none">Saldo</p>
+                          <p className="text-[11.5px] font-bold text-slate-900 truncate mt-0.5 leading-tight">
+                            Rp {displayBalance.toLocaleString("id-ID")}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="px-2.5 flex items-center gap-2 min-w-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src="/assets/icon/mcoins.png"
+                          alt="MCoin"
+                          className="w-4 h-4 object-contain shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-medium text-slate-500 leading-none">MCoin</p>
+                          <p className="text-[11.5px] font-bold text-slate-900 truncate mt-0.5 leading-tight">
+                            {displayMCoins.toLocaleString("id-ID")}
+                          </p>
+                        </div>
+                      </div>
                     </Link>
-                  </DropdownMenuItem>
-                  {hasShop ? (
-                    <DropdownMenuItem asChild className="rounded-lg py-2 cursor-pointer focus:bg-muted">
-                      <Link href="/my-shop" className="flex items-center gap-2 text-xs font-bold">
-                        <Store className="w-3.5 h-3.5 text-[#00AA5B]" />
-                        Toko Saya
+                  </div>
+
+                  <div className="border-t border-slate-200" />
+
+                  {/* Menu Items */}
+                  <div className="p-1.5">
+                    <DropdownMenuItem asChild className="rounded-lg px-2.5 py-2 cursor-pointer focus:bg-slate-100">
+                      <Link href="/profile" className="flex items-center justify-between w-full">
+                        <div className="flex items-center gap-2.5">
+                          <UserIcon className="w-4 h-4 text-slate-500 shrink-0" />
+                          <span className="text-[13px] font-medium text-slate-700">Profil Saya</span>
+                        </div>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                       </Link>
                     </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem asChild className="rounded-lg py-2 cursor-pointer focus:bg-muted">
-                      <Link href="/my-shop/setup" className="flex items-center gap-2 text-xs font-bold">
-                        <Store className="w-3.5 h-3.5 text-[#00AA5B]" />
-                        Buka Toko
+
+                    <DropdownMenuItem asChild className="rounded-lg px-2.5 py-2 cursor-pointer focus:bg-slate-100">
+                      <Link href="/wishlist" className="flex items-center justify-between w-full">
+                        <div className="flex items-center gap-2.5">
+                          <Heart className="w-4 h-4 text-rose-500 shrink-0" />
+                          <span className="text-[13px] font-medium text-slate-700">Wishlist</span>
+                        </div>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                       </Link>
                     </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    onClick={handleLogout}
-                    className="rounded-lg py-2 cursor-pointer focus:bg-destructive/5 text-destructive focus:text-destructive"
-                  >
-                    <div className="flex items-center gap-2 text-xs font-bold">
-                      <LogOut className="w-3.5 h-3.5 opacity-50" />
-                      Keluar
-                    </div>
-                  </DropdownMenuItem>
+
+                    {hasShop ? (
+                      <DropdownMenuItem asChild className="rounded-lg px-2.5 py-2 cursor-pointer focus:bg-slate-100">
+                        <Link href="/my-shop" className="flex items-center justify-between w-full">
+                          <div className="flex items-center gap-2.5">
+                            <Store className="w-4 h-4 text-[#00AA5B] shrink-0" />
+                            <span className="text-[13px] font-medium text-slate-700">Toko Saya</span>
+                          </div>
+                          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                        </Link>
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem asChild className="rounded-lg px-2.5 py-2 cursor-pointer focus:bg-slate-100">
+                        <Link href="/my-shop/setup" className="flex items-center justify-between w-full">
+                          <div className="flex items-center gap-2.5">
+                            <Store className="w-4 h-4 text-[#00AA5B] shrink-0" />
+                            <span className="text-[13px] font-medium text-slate-700">Buka Toko</span>
+                          </div>
+                          <span className="text-[10px] font-bold text-[#00AA5B] bg-[#00AA5B]/10 px-1.5 py-0.5 rounded">
+                            Gratis
+                          </span>
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                  </div>
+
+                  <div className="border-t border-slate-200" />
+
+                  <div className="p-1.5">
+                    <DropdownMenuItem
+                      onClick={handleLogout}
+                      className="rounded-lg px-2.5 py-2 cursor-pointer focus:bg-rose-50 text-rose-600 focus:text-rose-600"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <LogOut className="w-4 h-4 text-rose-500 shrink-0" />
+                        <span className="text-[13px] font-semibold">Keluar</span>
+                      </div>
+                    </DropdownMenuItem>
+                  </div>
                 </DropdownMenuContent>
               </DropdownMenu>
+              </>
             ) : (
-              <Button asChild size="sm" className="h-9 px-5 rounded-lg font-bold text-[10px] uppercase tracking-widest shadow-lg bg-[#00AA5B] shadow-[#00AA5B]/10 hover:bg-[#00AA5B]/90 transition-all">
-                <Link href="/login">Masuk</Link>
-              </Button>
+              <>
+                <Button
+                  asChild
+                  size="icon"
+                  variant="ghost"
+                  className="hidden md:inline-flex rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5"
+                >
+                  <Link href="/checkout" aria-label="Keranjang">
+                    <ShoppingCart className="w-5 h-5" />
+                  </Link>
+                </Button>
+                <span className="hidden md:block h-5 w-px bg-slate-200 mx-0.5" aria-hidden="true" />
+                <Button
+                  asChild
+                  size="sm"
+                  className="h-9 px-4 md:px-5 rounded-lg text-xs md:text-[13px] font-bold text-[#00AA5B] bg-white border border-[#00AA5B] hover:bg-[#00AA5B]/5 transition-colors shadow-none"
+                >
+                  <Link href="/login">Masuk</Link>
+                </Button>
+                <Button
+                  asChild
+                  size="sm"
+                  className="hidden md:inline-flex h-9 px-5 rounded-lg text-[13px] font-bold text-white bg-[#00AA5B] hover:bg-[#00944F] transition-colors shadow-none"
+                >
+                  <Link href="/register">Daftar</Link>
+                </Button>
+              </>
             )}
           </div>
         </div>
       </div>
+
+      {/* Desktop Sub-Header Bar */}
+      <div
+        className={cn(
+          "hidden md:flex items-center w-full bg-background overflow-hidden transition-all duration-200 ease-out",
+          hideSubHeader ? "max-h-0 opacity-0 pointer-events-none" : "max-h-10 h-10 opacity-100"
+        )}
+      >
+        <div className="max-w-screen-2xl mx-auto px-6 w-full flex items-center justify-between gap-4">
+          <nav className="flex items-center gap-6" aria-label="Navigasi cepat">
+            {[
+              { label: "Deals", href: "/deals" },
+              { label: "Official", href: "/official" },
+              { label: "Transaksi", href: "/transactions" },
+              { label: "Bantuan", href: "/support" },
+            ].map((item) => {
+              const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "text-[13px] transition-colors",
+                    isActive
+                      ? "font-semibold text-[#00AA5B]"
+                      : "font-medium text-slate-600 hover:text-[#00AA5B] dark:text-zinc-400 dark:hover:text-[#00AA5B]"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Theme Toggle (Terang / Gelap) */}
+          <div
+            role="group"
+            aria-label="Pilih tema"
+            className="inline-flex items-center rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => handleSetTheme("light")}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[9px] text-xs transition-all cursor-pointer",
+                theme === "light"
+                  ? "bg-[#00AA5B]/[0.08] text-[#00AA5B] border !border-[#00AA5B] font-semibold"
+                  : "text-slate-600 dark:text-zinc-400 border border-transparent hover:text-slate-900 dark:hover:text-zinc-200 font-medium"
+              )}
+            >
+              <Sun className="w-3.5 h-3.5" />
+              <span>Terang</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSetTheme("dark")}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[9px] text-xs transition-all cursor-pointer",
+                theme === "dark"
+                  ? "bg-[#00AA5B]/[0.12] text-[#00AA5B] border !border-[#00AA5B] font-semibold"
+                  : "text-slate-600 dark:text-zinc-400 border border-transparent hover:text-slate-900 dark:hover:text-zinc-200 font-medium"
+              )}
+            >
+              <Moon className="w-3.5 h-3.5" />
+              <span>Gelap</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </header>
+    <div className="hidden md:block h-10 shrink-0" aria-hidden="true" />
+    </>
   );
 }

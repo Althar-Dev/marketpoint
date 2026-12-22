@@ -63,6 +63,9 @@ import Link from "next/link";
 import { getProductActiveFlashSale, formatCountdown } from "@/lib/flash-sale";
 import { PromoPriceBadge } from "@/components/promo-price-badge";
 import { ProductCard } from "@/components/product-card";
+import { ProductGrid } from "@/components/product-grid";
+import { MobileHomeQuickBar } from "@/components/mobile-home-quick-bar";
+import { MobileFlashSaleSection } from "@/components/mobile-flash-sale-section";
 
 const BANNERS = [
   { id: "banner-main", imageUrl: "/assets/banner/banner.png", title: "Main Promo" },
@@ -84,14 +87,14 @@ const QUICK_CHIPS = [
 ];
 
 const MOBILE_MENU_ITEMS = [
-  { label: "Pulsa & Data", icon: "/assets/icons/pulsadata.png", href: "/topup?cat=pulsa" },
-  { label: "Game", icon: "/assets/icons/game.png", href: "/topup?cat=game" },
-  { label: "Voucher", icon: "/assets/icons/voucher.png", href: "/topup?cat=voucher" },
-  { label: "E-Wallet", icon: "/assets/icons/ewallet.png", href: "/topup?cat=ewallet" },
-  { label: "Listrik", icon: "/assets/icons/listrik.png", href: "/topup?cat=pln" },
-  { label: "Air PDAM", icon: "/assets/icons/pdam.png", href: "/topup?cat=pdam" },
-  { label: "TV Kabel", icon: "/assets/icons/tv.png", href: "/topup?q=TV" },
-  { label: "Streaming", icon: "/assets/icons/stream.png", href: "/topup?q=Streaming" },
+  { label: "Pulsa & Data", icon: "/assets/icons/mobile/pulsa.png", href: "/topup?cat=pulsa" },
+  { label: "Game", icon: "/assets/icons/mobile/game.png", href: "/topup?cat=game" },
+  { label: "Voucher", icon: "/assets/icons/mobile/voucher.png", href: "/topup?cat=voucher" },
+  { label: "E-Wallet", icon: "/assets/icons/mobile/ewallet.png", href: "/topup?cat=ewallet" },
+  { label: "Listrik", icon: "/assets/icons/mobile/listrik.png", href: "/topup?cat=pln" },
+  { label: "Air PDAM", icon: "/assets/icons/mobile/pdam.png", href: "/topup?cat=pdam" },
+  { label: "TV Kabel", icon: "/assets/icons/mobile/tv.png", href: "/topup?q=TV" },
+  { label: "Streaming", icon: "/assets/icons/mobile/stream.png", href: "/topup?q=Streaming" },
 ];
 
 const BASE_TABS = [
@@ -100,60 +103,51 @@ const BASE_TABS = [
   { id: "official", label: "Official" },
 ];
 
+function FlashSaleCountdown({ endTimeMs }: { endTimeMs: number }) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <span className="font-black text-amber-300 font-mono text-sm ml-1">
+      {formatCountdown(Math.max(0, Math.floor((endTimeMs - now) / 1000)))}
+    </span>
+  );
+}
+
 export default function MarketPage() {
   const [activeTab, setActiveTab] = useState("foryou");
   const [mounted, setMounted] = useState(false);
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
 
-  const mobileMenuRef = useRef<HTMLDivElement>(null);
-  const [canScrollMobileLeft, setCanScrollMobileLeft] = useState(false);
-  const [canScrollMobileRight, setCanScrollMobileRight] = useState(true);
-
-  const checkMobileMenuScroll = () => {
-    if (!mobileMenuRef.current) return;
-    const { scrollLeft, scrollWidth, clientWidth } = mobileMenuRef.current;
-    setCanScrollMobileLeft(scrollLeft > 8);
-    setCanScrollMobileRight(scrollLeft + clientWidth < scrollWidth - 8);
-  };
-
-  const scrollMobileMenu = (direction: "left" | "right") => {
-    if (!mobileMenuRef.current) return;
-    const scrollAmount = direction === "left" ? -180 : 180;
-    mobileMenuRef.current.scrollBy({ left: scrollAmount, behavior: "smooth" });
-  };
-
-  const tabsContainerRef = useRef<HTMLDivElement>(null);
-  const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
-  const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
-
-  const checkTabsScroll = useCallback(() => {
-    if (!tabsContainerRef.current) return;
-    const { scrollLeft, scrollWidth, clientWidth } = tabsContainerRef.current;
-    setCanScrollTabsLeft(scrollLeft > 6);
-    setCanScrollTabsRight(scrollLeft + clientWidth < scrollWidth - 6);
-  }, []);
-
-  const scrollTabs = (direction: "left" | "right") => {
-    if (!tabsContainerRef.current) return;
-    const scrollAmount = direction === "left" ? -240 : 240;
-    tabsContainerRef.current.scrollBy({ left: scrollAmount, behavior: "smooth" });
-  };
-
-  useEffect(() => {
-    checkMobileMenuScroll();
-    window.addEventListener("resize", checkMobileMenuScroll);
-    return () => window.removeEventListener("resize", checkMobileMenuScroll);
-  }, []);
+  const autoplayPlugin = useRef(
+    Autoplay({
+      delay: 4000,
+      stopOnInteraction: false,
+    })
+  );
+  const autoplayPlugins = useMemo(() => [autoplayPlugin.current], []);
+  const carouselOpts = useMemo(
+    () => ({
+      loop: true,
+      align: "center" as const,
+    }),
+    []
+  );
 
   const db = useFirestore();
   const [products, setProducts] = useState<any[]>([]);
   const [dbCategories, setDbCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
-  const [nowTime, setNowTime] = useState<number>(Date.now());
+  const [nowTime, setNowTime] = useState<number>(() => Date.now());
 
+  // Refresh flash-sale eligibility every 30s instead of every 1s to avoid full-page re-renders
   useEffect(() => {
-    const timer = setInterval(() => setNowTime(Date.now()), 1000);
+    const timer = setInterval(() => setNowTime(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
 
@@ -217,11 +211,13 @@ export default function MarketPage() {
               return {
                 ...p,
                 shopName: realName || fallbackName,
+                shopSlug: shop?.slug || p.shopSlug || p.shopId,
                 shopLogoUrl: shop?.logoUrl || shop?.logo || shop?.avatar || shop?.photoUrl || p.shopLogoUrl || "",
                 shopIsVerified: Boolean(shop?.verified || shop?.isVerified || shop?.is_verified || shop?.subscription?.planId === "pro" || shop?.subscription?.planId === "prime" || shop?.subscription?.planId === "admin" || p.shopIsVerified),
                 shopIsOfficial: Boolean(shop?.official || shop?.isOfficial || shop?.is_official || shop?.subscription?.planId === "prime" || shop?.subscription?.planId === "admin" || shop?.slug === "marketpoint" || p.shopSlug === "marketpoint" || p.shopIsOfficial),
                 shopCity: rawCity,
                 shopFlashSales: Array.isArray(shop?.flashSales) ? shop.flashSales : [],
+                shopVouchers: Array.isArray(shop?.vouchers) ? shop.vouchers : [],
               };
             });
           }
@@ -264,19 +260,6 @@ export default function MarketPage() {
     return [...BASE_TABS, ...dynamicTabs];
   }, [dbCategories]);
 
-  useEffect(() => {
-    checkTabsScroll();
-    const el = tabsContainerRef.current;
-    if (el) {
-      el.addEventListener("scroll", checkTabsScroll);
-    }
-    window.addEventListener("resize", checkTabsScroll);
-    return () => {
-      if (el) el.removeEventListener("scroll", checkTabsScroll);
-      window.removeEventListener("resize", checkTabsScroll);
-    };
-  }, [checkTabsScroll, marketTabs]);
-
   const filteredProducts = useMemo(() => {
     if (activeTab === "deals") {
       if (activeFlashSales.length > 0) {
@@ -302,10 +285,12 @@ export default function MarketPage() {
 
   useEffect(() => {
     if (!api) return;
-    setCurrent(api.selectedScrollSnap());
-    api.on("select", () => {
-      setCurrent(api.selectedScrollSnap());
-    });
+    const onSelect = () => setCurrent(api.selectedScrollSnap());
+    onSelect();
+    api.on("select", onSelect);
+    return () => {
+      api.off("select", onSelect);
+    };
   }, [api]);
 
   if (!mounted) return null;
@@ -316,84 +301,69 @@ export default function MarketPage() {
 
       <main className="flex-1 w-full pt-16 pb-20 lg:pb-0">
         {/* Banner Carousel */}
-        <section className="py-2 md:py-4 w-full overflow-hidden bg-white">
-          <Carousel
-            setApi={setApi}
-            plugins={[
-              Autoplay({
-                delay: 4000,
-              }),
-            ]}
-            opts={{
-              loop: true,
-              align: "center",
-            }}
-            className="w-full"
-          >
-            <CarouselContent className="-ml-2 md:-ml-4">
-              {BANNERS.map((banner, index) => (
-                <CarouselItem key={banner.id} className="pl-2 md:pl-4 basis-[92%] sm:basis-[75%] md:basis-[70%] lg:basis-[65%]">
-                  <div className={cn(
-                    "relative aspect-[3/1] w-full rounded-xl sm:rounded-2xl md:rounded-[1.5rem] overflow-hidden bg-muted shadow-sm border border-border group transition-all duration-500",
-                    current === index ? "opacity-100 scale-100" : "opacity-40 scale-[0.97]"
-                  )}>
-                    <Image
-                      src={banner.imageUrl}
-                      alt={banner.title}
-                      fill
-                      className="object-cover transition-transform duration-700 group-hover:scale-105"
-                      priority={index === 0}
-                    />
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors cursor-pointer"></div>
-                  </div>
-                </CarouselItem>
-              ))}
-            </CarouselContent>
-          </Carousel>
+        <section className="py-0 md:py-4 md:px-12 lg:px-20 max-w-screen-2xl mx-auto w-full bg-white">
+          <div className="relative w-full md:rounded-2xl overflow-hidden">
+            <Carousel
+              setApi={setApi}
+              plugins={autoplayPlugins}
+              opts={carouselOpts}
+              className="w-full"
+            >
+              <CarouselContent className="ml-0 md:-ml-4">
+                {BANNERS.map((banner, index) => (
+                  <CarouselItem key={banner.id} className="pl-0 md:pl-4 basis-full md:basis-[70%] lg:basis-[65%]">
+                    <div className={cn(
+                      "relative aspect-[3/1] w-full rounded-none md:rounded-[1.5rem] overflow-hidden bg-muted shadow-none md:shadow-sm border-0 md:border md:border-border group transition-all duration-500",
+                      current === index ? "opacity-100 scale-100" : "opacity-100 md:opacity-40 scale-100 md:scale-[0.97]"
+                    )}>
+                      <Image
+                        src={banner.imageUrl}
+                        alt={banner.title}
+                        fill
+                        className="object-cover transition-transform duration-700 group-hover:scale-105"
+                        priority={index === 0}
+                      />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors cursor-pointer"></div>
+                    </div>
+                  </CarouselItem>
+                ))}
+              </CarouselContent>
+            </Carousel>
 
-          <div className="flex justify-center gap-1.5 mt-3">
-            {BANNERS.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => api?.scrollTo(i)}
-                className={cn(
-                  "h-1.5 transition-all duration-300 rounded-full",
-                  current === i ? "w-5 bg-[#00AA5B]" : "w-1.5 bg-muted-foreground/20 hover:bg-muted-foreground/40"
-                )}
-              />
-            ))}
+            <div className="absolute bottom-2.5 md:bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2 py-1 rounded-full bg-black/20 backdrop-blur-[2px]">
+              {BANNERS.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => api?.scrollTo(i)}
+                  aria-label={`Banner ${i + 1}`}
+                  className={cn(
+                    "h-1.5 transition-all duration-300 rounded-full",
+                    current === i ? "w-5 bg-white shadow-sm" : "w-1.5 bg-white/55 hover:bg-white/80"
+                  )}
+                />
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* Mobile Menu Row (Directly to /topup hub) */}
-        <section className="md:hidden relative py-3 w-full bg-white border-b border-border/40 overflow-hidden group">
-          {canScrollMobileLeft && (
-            <button
-              onClick={() => scrollMobileMenu("left")}
-              className="absolute left-1 top-[40px] -translate-y-1/2 z-20 w-7 h-7 rounded-full bg-white/95 border border-border shadow-md flex items-center justify-center text-foreground hover:text-[#00AA5B] active:scale-95 transition-all"
-              aria-label="Scroll Left"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-          )}
+        {/* Mobile Quick Bar: Saldo & MCoin, Wishlist, Toko / Buka Toko */}
+        <MobileHomeQuickBar />
 
-          <div
-            ref={mobileMenuRef}
-            onScroll={checkMobileMenuScroll}
-            className="flex items-center gap-2.5 overflow-x-auto no-scrollbar px-3.5 pb-0.5 scroll-smooth"
-          >
+        {/* Mobile Menu Row (Directly to /topup hub) */}
+        <section className="md:hidden relative py-3 w-full bg-white overflow-hidden">
+          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar px-3.5 pb-0.5 scroll-smooth">
             {MOBILE_MENU_ITEMS.map((item, idx) => (
               <Link
                 key={idx}
                 href={item.href || "/topup"}
                 className="flex flex-col items-center gap-1.5 group/item transition-transform active:scale-95 py-1 shrink-0 w-[68px]"
               >
-                <div className="w-11 h-11 relative flex items-center justify-center bg-muted/20 rounded-xl p-1.5 border border-border/40 shadow-2xs group-hover/item:bg-[#00AA5B]/10 transition-colors">
+                <div className="w-11 h-11 relative flex items-center justify-center">
                   <Image
                     src={item.icon}
                     alt={item.label}
-                    width={32}
-                    height={32}
+                    width={42}
+                    height={42}
                     className="object-contain"
                   />
                 </div>
@@ -404,33 +374,29 @@ export default function MarketPage() {
             ))}
             <div className="w-4 shrink-0 h-1" />
           </div>
-
-          {canScrollMobileRight && (
-            <button
-              onClick={() => scrollMobileMenu("right")}
-              className="absolute right-1 top-[40px] -translate-y-1/2 z-20 w-7 h-7 rounded-full bg-white/95 border border-border shadow-md flex items-center justify-center text-foreground hover:text-[#00AA5B] active:scale-95 transition-all"
-              aria-label="Scroll Right"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          )}
         </section>
+
+        {/* Mobile Flash Sale Promo Card */}
+        <MobileFlashSaleSection
+          items={activeFlashSales}
+          soonestEndMs={soonestFlashSaleEnd}
+        />
 
         {/* Section: Popular Category & Top Up Widget */}
         <section className="hidden md:flex px-4 md:px-12 lg:px-20 py-4 max-w-screen-2xl mx-auto w-full">
-          <Card className="border-border shadow-sm rounded-2xl p-4 md:p-6 bg-white overflow-hidden">
+          <Card className="border-0 shadow-[0_2px_16px_rgba(15,23,42,0.08)] rounded-2xl p-4 md:p-6 bg-white overflow-hidden w-full">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start mb-6">
 
               {/* Banner Kategori Populer */}
-              <div className="flex lg:col-span-6 flex-col space-y-4">
+              <div className="flex lg:col-span-6 flex-col space-y-3">
                 <h2 className="text-xl font-bold tracking-tight">Kategori Populer</h2>
-                <div className="relative h-[160px] md:h-[180px] rounded-2xl overflow-hidden bg-[#00AA5B] group cursor-pointer border border-border shadow-inner">
-                  <div className="absolute inset-0 p-6 md:p-8 flex flex-col justify-center space-y-4 z-10 text-white">
-                    <div className="space-y-1">
-                      <p className="text-lg md:text-xl font-bold leading-tight">Yuk, belanja di MarketPoint</p>
+                <div className="relative h-[126px] md:h-[136px] rounded-2xl overflow-hidden bg-[#00AA5B] group cursor-pointer border border-border shadow-inner">
+                  <div className="absolute inset-0 p-4 md:p-5 flex flex-col justify-center space-y-2.5 z-10 text-white">
+                    <div className="space-y-0.5">
+                      <p className="text-base md:text-lg font-bold leading-tight">Yuk, belanja di MarketPoint</p>
                       <p className="text-[10px] md:text-xs opacity-90 font-medium max-w-[200px]">Infrastruktur lengkap untuk bisnis digital</p>
                     </div>
-                    <Button variant="outline" className="w-fit bg-transparent border-white text-white hover:bg-white/10 font-bold rounded-xl h-10 px-6 text-xs transition-all">
+                    <Button variant="outline" className="w-fit bg-transparent border-white text-white hover:bg-white/10 font-bold rounded-xl h-8 px-4 text-xs transition-all">
                       Cek Sekarang
                     </Button>
                   </div>
@@ -448,7 +414,7 @@ export default function MarketPage() {
                 </div>
               </div>
 
-              <div className="lg:col-span-6 flex flex-col space-y-4">
+              <div className="lg:col-span-6 flex flex-col space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-xl font-bold tracking-tight">Top Up & Tagihan</h2>
                   <Link href="/topup" className="text-xs font-bold text-[#00AA5B] hover:underline flex items-center gap-1">
@@ -460,21 +426,21 @@ export default function MarketPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-1 px-1">
+            <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 px-0.5">
               {QUICK_CHIPS.map((chip, idx) => (
                 <Link
                   key={idx}
                   href={chip.href || "/topup"}
-                  className="flex items-center gap-2.5 px-3.5 h-11 rounded-xl border border-border bg-white hover:border-[#00AA5B]/30 hover:bg-[#00AA5B]/5 transition-all shrink-0 group shadow-2xs"
+                  className="flex items-center gap-2 px-2.5 h-9 rounded-xl border border-border bg-white hover:border-[#00AA5B]/30 hover:bg-[#00AA5B]/5 transition-all shrink-0 group shadow-2xs"
                 >
                   <Image
                     src={chip.icon}
                     alt={chip.label}
-                    width={22}
-                    height={22}
-                    className="w-5 h-5 object-contain transition-transform group-hover:scale-110"
+                    width={24}
+                    height={24}
+                    className="w-6 h-6 object-contain transition-transform group-hover:scale-110"
                   />
-                  <span className="text-[11px] font-bold text-muted-foreground group-hover:text-primary whitespace-nowrap">{chip.label}</span>
+                  <span className="text-xs font-semibold text-foreground/80 group-hover:text-primary whitespace-nowrap">{chip.label}</span>
                 </Link>
               ))}
             </div>
@@ -487,26 +453,12 @@ export default function MarketPage() {
         </div>
 
         {/* Section: Trending Products */}
-        <section className="px-4 md:px-12 lg:px-20 max-w-screen-2xl mx-auto w-full">
-          <div className="relative flex items-center bg-white sticky top-[64px] z-30">
-            {canScrollTabsLeft && (
-              <div className="absolute left-0 top-0 bottom-0 z-10 flex items-center pr-2 bg-gradient-to-r from-white via-white/95 to-transparent">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => scrollTabs("left")}
-                  className="w-8 h-8 rounded-full border border-border bg-white shadow-sm hover:bg-muted"
-                >
-                  <ChevronLeft className="w-4 h-4 text-foreground" />
-                </Button>
-              </div>
-            )}
-
-            <div
-              ref={tabsContainerRef}
-              onScroll={checkTabsScroll}
-              className="flex-1 overflow-x-auto no-scrollbar flex items-center gap-6 md:gap-8 scroll-smooth"
-            >
+        <section
+          data-sticky-tabs-trigger="true"
+          className="px-4 md:px-12 lg:px-20 max-w-screen-2xl mx-auto w-full"
+        >
+          <div className="sticky top-[64px] z-30 -mx-4 px-4 md:mx-0 md:px-0 bg-white flex items-center">
+            <div className="flex-1 overflow-x-auto no-scrollbar flex items-center gap-6 md:gap-8 scroll-smooth">
               {marketTabs.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -551,19 +503,6 @@ export default function MarketPage() {
                 );
               })}
             </div>
-
-            {canScrollTabsRight && (
-              <div className="pl-3 shrink-0 flex items-center z-10">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => scrollTabs("right")}
-                  className="w-8 h-8 rounded-full border border-border bg-white shadow-sm hover:bg-muted"
-                >
-                  <ChevronRight className="w-4 h-4 text-foreground" />
-                </Button>
-              </div>
-            )}
           </div>
 
           {/* Flash Sale Banner in Deals Tab */}
@@ -595,7 +534,7 @@ export default function MarketPage() {
                 <div className="flex items-center gap-2 bg-black/35 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/10 shrink-0 z-10">
                   <Clock className="w-4 h-4 text-amber-300" />
                   <div className="text-xs font-bold text-white/90">
-                    Berakhir: <span className="font-black text-amber-300 font-mono text-sm ml-1">{formatCountdown(Math.max(0, Math.floor((soonestFlashSaleEnd - nowTime) / 1000)))}</span>
+                    Berakhir: <FlashSaleCountdown endTimeMs={soonestFlashSaleEnd} />
                   </div>
                 </div>
               )}
@@ -607,22 +546,24 @@ export default function MarketPage() {
           )}
 
           {/* Product Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3 md:gap-4 pt-4 pb-16">
+          <div className="pt-4 pb-16">
             {isLoadingProducts ? (
-              Array.from({ length: 6 }).map((_, idx) => (
-                <Card key={idx} className="border-border/80 shadow-2xs rounded-xl overflow-hidden bg-card flex flex-col border-[1px]">
-                  <CardContent className="p-0 flex flex-col h-full">
-                    <Skeleton className="aspect-square w-full rounded-none" />
-                    <div className="p-2 sm:p-2.5 space-y-1.5">
-                      <Skeleton className="h-3 w-3/4 rounded-md" />
-                      <Skeleton className="h-3.5 w-1/2 rounded-md" />
-                      <Skeleton className="h-2.5 w-1/3 rounded-md" />
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3 md:gap-4">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <Card key={idx} className="border-0 shadow-none rounded-xl overflow-hidden bg-card flex flex-col">
+                    <CardContent className="p-0 flex flex-col h-full">
+                      <Skeleton className="aspect-square w-full rounded-xl" />
+                      <div className="p-2 sm:p-2.5 space-y-1.5">
+                        <Skeleton className="h-3 w-3/4 rounded-md" />
+                        <Skeleton className="h-3.5 w-1/2 rounded-md" />
+                        <Skeleton className="h-2.5 w-1/3 rounded-md" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
             ) : filteredProducts.length === 0 ? (
-              <div className="col-span-full py-12 flex flex-col items-center justify-center text-center space-y-3 bg-muted/10 rounded-2xl border border-dashed border-border p-8">
+              <div className="py-12 flex flex-col items-center justify-center text-center space-y-3 bg-muted/10 rounded-2xl border border-dashed border-border p-8">
                 <ShoppingBag className="w-10 h-10 text-muted-foreground/50" />
                 <div className="space-y-1">
                   <h3 className="text-sm font-bold text-foreground">Belum Ada Produk Ditampilkan</h3>
@@ -643,9 +584,7 @@ export default function MarketPage() {
                 </Link>
               </div>
             ) : (
-              filteredProducts.map((product: any) => (
-                <ProductCard key={product.id} product={product} nowTime={nowTime} />
-              ))
+              <ProductGrid products={filteredProducts} nowTime={nowTime} />
             )}
           </div>
         </section>

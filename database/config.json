@@ -1,9 +1,10 @@
 {
   "botName": "MarketPointID",
   "otpExpiryMinutes": 5,
-  "otpCooldownSeconds": 6,
+  "otpCooldownSeconds": 15,
   "communityLink": "https://chat.whatsapp.com/DkdmJDYp3fr080QP3G4Xju",
   "communityJid": "120363410398124742@g.us",
   "checkCommunity": true,
+  "useNativeButtons": false,
   "sessionDir": "bot-session"
 }

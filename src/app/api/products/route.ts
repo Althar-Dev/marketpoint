@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import {
   getProductsByShop,
   createProduct,
@@ -10,32 +9,50 @@ import {
   getAllActiveProducts,
 } from "@/lib/database/product";
 import { extractBearerToken, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
+import { deleteR2ObjectsByUrls } from "@/lib/r2-cleanup";
 
-const r2Client = new S3Client({
-  region: "auto",
-  endpoint: process.env.R2_ENDPOINT || "",
-  credentials: {
-    accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
-    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
-  },
-});
+/**
+ * Collect every R2-hosted asset URL associated with a product (images, files, variant files/images).
+ */
+function collectProductAssetUrls(product: any): string[] {
+  if (!product || typeof product !== "object") return [];
+  const urls: string[] = [];
 
-async function deleteR2Image(imageUrl: string) {
-  try {
-    if (!imageUrl || imageUrl.includes("picsum.photos") || imageUrl.includes("placeholder") || !imageUrl.includes("http")) return;
-    const url = new URL(imageUrl);
-    const key = url.pathname.startsWith("/") ? url.pathname.substring(1) : url.pathname;
-    if (!key) return;
-
-    await r2Client.send(
-      new DeleteObjectCommand({
-        Bucket: process.env.R2_BUCKET_NAME,
-        Key: key,
-      })
-    );
-  } catch (err) {
-    console.warn(`[R2 DELETE WARN] Failed to delete image ${imageUrl}:`, err);
+  if (Array.isArray(product.images)) {
+    for (const img of product.images) {
+      if (typeof img === "string") urls.push(img);
+      else if (img?.imageUrl) urls.push(img.imageUrl);
+    }
   }
+
+  if (Array.isArray(product.files)) {
+    for (const f of product.files) {
+      if (typeof f === "string") urls.push(f);
+      else if (f?.fileUrl) urls.push(f.fileUrl);
+    }
+  }
+
+  const attrs = product.attributes;
+  if (attrs && typeof attrs === "object") {
+    if (Array.isArray(attrs.variants)) {
+      for (const v of attrs.variants) {
+        if (!v || typeof v !== "object") continue;
+        if (v.fileUrl) urls.push(v.fileUrl);
+        if (v.downloadUrl) urls.push(v.downloadUrl);
+        if (v.imageUrl) urls.push(v.imageUrl);
+      }
+    }
+    if (Array.isArray(attrs.previewImages)) {
+      for (const p of attrs.previewImages) {
+        if (typeof p === "string") urls.push(p);
+        else if (p?.imageUrl) urls.push(p.imageUrl);
+      }
+    }
+  }
+
+  return Array.from(
+    new Set(urls.filter((u): u is string => typeof u === "string" && u.trim().length > 0))
+  );
 }
 
 export async function GET(req: Request) {
@@ -77,7 +94,7 @@ export async function GET(req: Request) {
         if (auth.valid && auth.uid) {
           if (shopId) {
             const access = await verifyShopAuthorization(auth.uid, shopId, "products", token);
-            isOwner = Boolean(access.authorized && (access.isOwner || access.isAdmin));
+            isOwner = Boolean(access.authorized);
           } else if (auth.isAdmin) {
             isOwner = true;
           }
@@ -93,6 +110,7 @@ export async function GET(req: Request) {
       const safe = {
         ...p,
         files: [], // Do not expose files array to public visitors
+        licenseKeys: [], // Never expose unused license keys / account credentials to public visitors
       };
 
       if (safe.attributes && typeof safe.attributes === "object") {
@@ -350,6 +368,16 @@ export async function PUT(req: Request) {
       }
     }
 
+    // Snapshot existing asset URLs before updating so removed/replaced R2 files can be cleaned up
+    const existingProduct = await getProductById(id);
+    if (!existingProduct || existingProduct.shopId !== shopId) {
+      return NextResponse.json(
+        { success: false, error: "Produk tidak ditemukan atau tidak milik toko ini." },
+        { status: 404 }
+      );
+    }
+    const oldAssetUrls = collectProductAssetUrls(existingProduct);
+
     const updated = await updateProduct({
       id,
       shopId,
@@ -374,10 +402,19 @@ export async function PUT(req: Request) {
       );
     }
 
+    // Delete any old R2 images/files that were removed or replaced during this edit
+    const newAssetUrlSet = new Set(collectProductAssetUrls(updated));
+    const removedAssetUrls = oldAssetUrls.filter((url) => !newAssetUrlSet.has(url));
+    let deletedOldAssetsCount = 0;
+    if (removedAssetUrls.length > 0) {
+      deletedOldAssetsCount = await deleteR2ObjectsByUrls(removedAssetUrls);
+    }
+
     return NextResponse.json({
       success: true,
       message: "Produk digital berhasil diperbarui.",
       product: updated,
+      deletedOldAssetsCount,
     });
   } catch (error: any) {
     console.error("[API PRODUCTS PUT ERROR]", error);
@@ -438,18 +475,14 @@ export async function DELETE(req: Request) {
       );
     }
 
-    // Delete associated product images from Cloudflare R2 bucket
-    if (deletedProduct.images && deletedProduct.images.length > 0) {
-      for (const img of deletedProduct.images) {
-        if (img.imageUrl) {
-          await deleteR2Image(img.imageUrl);
-        }
-      }
-    }
+    // Delete ALL associated product assets (images, digital files, variant files/images) from Cloudflare R2
+    const allAssetUrls = collectProductAssetUrls(deletedProduct);
+    const deletedAssetsCount = await deleteR2ObjectsByUrls(allAssetUrls);
 
     return NextResponse.json({
       success: true,
-      message: "Produk dan gambar R2 berhasil dihapus.",
+      message: "Produk beserta seluruh gambar, file, dan data terkait berhasil dihapus permanen.",
+      deletedAssetsCount,
     });
   } catch (error: any) {
     console.error("[API PRODUCTS DELETE ERROR]", error);
