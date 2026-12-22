@@ -1,16 +1,23 @@
-import type {NextConfig} from 'next';
+import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   /* config options here */
+  serverExternalPackages: ['eltherpro', 'ws', 'bufferutil', 'utf-8-validate', 'pino'],
   experimental: {
     webpackMemoryOptimizations: true,
   },
-  webpack: (config, { dev }) => {
-    if (dev && config.cache && typeof config.cache === 'object') {
-      config.cache = {
-        ...config.cache,
-        maxMemoryGenerations: 1,
-      };
+  webpack: (config, { dev, isServer }) => {
+    if (dev) {
+      // Prevent bloated .next/cache/*.pack.gz Gunzip ArrayBuffer allocation crashes on 8GB RAM Windows
+      config.cache = false;
+    }
+    if (isServer) {
+      const prevExternals = Array.isArray(config.externals)
+        ? config.externals
+        : config.externals
+        ? [config.externals]
+        : [];
+      config.externals = [...prevExternals, 'bufferutil', 'utf-8-validate', 'ws', 'eltherpro'];
     }
     return config;
   },

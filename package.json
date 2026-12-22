@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node --max-old-space-size=4096 node_modules/next/dist/bin/next dev --experimental-https -p 9002",
+    "dev": "node --max-old-space-size=2048 node_modules/next/dist/bin/next dev --experimental-https -p 9002",
     "clean": "node -e \"const fs = require('fs'); try { fs.rmSync('.next/cache', { recursive: true, force: true }); console.log('Cleaned .next/cache'); } catch(e) { console.log(e.message); }\"",
     "genkit:dev": "genkit start -- tsx src/ai/dev.ts",
     "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
@@ -44,7 +44,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
     "dotenv": "^16.5.0",
-    "eltherpro": "^0.0.4",
+    "eltherpro": "^0.0.5",
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
     "firebase": "^11.9.1",

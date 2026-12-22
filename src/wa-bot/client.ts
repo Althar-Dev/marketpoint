@@ -41,6 +41,7 @@ declare global {
   var waCurrentState: BotState | undefined;
   var waBotLogs: BotLogEntry[] | undefined;
   var waIsExplicitDisconnect: boolean | undefined;
+  var waPairingReady: boolean | undefined;
 }
 
 let socketInstance: any = globalThis.waSocketInstance || null;
@@ -49,6 +50,12 @@ let currentState: BotState = globalThis.waCurrentState || {
 };
 let botLogs: BotLogEntry[] = globalThis.waBotLogs || [];
 let isExplicitDisconnect: boolean = globalThis.waIsExplicitDisconnect || false;
+let isPairingReady: boolean = globalThis.waPairingReady || false;
+
+const setPairingReady = (val: boolean) => {
+  isPairingReady = val;
+  globalThis.waPairingReady = val;
+};
 
 export function appendBotLog(text: string, type: "info" | "success" | "warn" | "error" = "info"): BotLogEntry {
   const now = new Date();
@@ -109,12 +116,19 @@ export async function initWASocket(): Promise<any> {
   }
 
   if (!socketInstance) {
+    setPairingReady(false);
     updateState({ status: "CONNECTING" });
     appendBotLog("Memulai koneksi ke server WhatsApp Socket...", "info");
 
     try {
       const { state, saveCreds } = await useMultiFileAuthState(WA_CONFIG.SESSION_DIR);
-      const { version } = await fetchLatestBaileysVersion();
+      let version: [number, number, number] = [2, 3000, 1060042243];
+      try {
+        const latest = await fetchLatestBaileysVersion();
+        if (latest?.version) version = latest.version;
+      } catch (vErr: any) {
+        appendBotLog(`Gagal fetch versi WA terbaru, memakai fallback: ${vErr?.message || "unknown"}`, "warn");
+      }
 
       const sock = makeWASocket({
         version,
@@ -122,6 +136,9 @@ export async function initWASocket(): Promise<any> {
         logger,
         printQRInTerminal: false, // Nonaktifkan QR Code
         browser: ["Ubuntu", "Chrome", "20.0.04"],
+        connectTimeoutMs: 25000,
+        defaultQueryTimeoutMs: 25000,
+        keepAliveIntervalMs: 25000,
       });
 
       setSocketInstance(sock);
@@ -131,11 +148,16 @@ export async function initWASocket(): Promise<any> {
       sock.ev.on("connection.update", (update: any) => {
         if (isExplicitDisconnect) return;
 
-        const { connection, lastDisconnect } = update;
+        const { connection, lastDisconnect, qr } = update;
+
+        if (qr) {
+          setPairingReady(true);
+        }
 
         if (connection === "connecting") {
           appendBotLog("Menghubungkan ke WhatsApp Web Socket...", "info");
         } else if (connection === "close") {
+          setPairingReady(false);
           const statusCode = (lastDisconnect?.error as any)?.output?.statusCode;
           // Auto-reconnect if not explicitly disconnected and not logged out / unauthorized
           const shouldReconnect =
@@ -151,7 +173,9 @@ export async function initWASocket(): Promise<any> {
 
           appendBotLog(`Koneksi terputus. Status Code: ${statusCode}. Reconnect: ${shouldReconnect}`, "warn");
 
-          setSocketInstance(null);
+          if (socketInstance === sock) {
+            setSocketInstance(null);
+          }
 
           // If logged out from phone or unauthorized (401), clear invalid session files automatically
           if (statusCode === DisconnectReason.loggedOut || statusCode === 401) {
@@ -167,6 +191,7 @@ export async function initWASocket(): Promise<any> {
             setTimeout(() => initWASocket(), 5000);
           }
         } else if (connection === "open") {
+          setPairingReady(true);
           const userJid = sock.user?.id || "";
           updateState({
             status: "CONNECTED",
@@ -264,6 +289,89 @@ export async function ensureConnectedSocket(maxWaitMs = 10000): Promise<any> {
 }
 
 /**
+ * Wait until an unregistered socket has completed Noise handshake & is ready to request pairing code
+ */
+async function waitUntilPairingReady(sock: any, timeoutMs = 15000): Promise<void> {
+  if (isPairingReady) return;
+
+  return new Promise<void>((resolve, reject) => {
+    let settled = false;
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (sock?.ev) {
+        sock.ev.off("connection.update", onUpdate);
+      }
+    };
+
+    const onUpdate = (update: any) => {
+      if (settled) return;
+      if (update.qr || update.connection === "open") {
+        settled = true;
+        cleanup();
+        // Give Noise/stream a brief moment to settle before sending iq md link_code_companion_reg
+        setTimeout(resolve, 250);
+      } else if (update.connection === "close") {
+        settled = true;
+        cleanup();
+        reject(update.lastDisconnect?.error || new Error("Koneksi WhatsApp tertutup sebelum siap pairing."));
+      }
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error("Timeout menunggu koneksi WhatsApp Web Socket siap untuk pairing."));
+    }, timeoutMs);
+
+    sock.ev.on("connection.update", onUpdate);
+  });
+}
+
+/**
+ * Tear down an unregistered/stale socket & clean partial creds so a fresh pairing attempt succeeds
+ */
+async function cleanupUnregisteredSession() {
+  setIsExplicitDisconnect(true);
+  setPairingReady(false);
+
+  if (socketInstance) {
+    try {
+      if (socketInstance.ev) {
+        socketInstance.ev.removeAllListeners("creds.update");
+        socketInstance.ev.removeAllListeners("connection.update");
+        socketInstance.ev.removeAllListeners("messages.upsert");
+      }
+      socketInstance.end(undefined);
+    } catch (_) {}
+    setSocketInstance(null);
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  if (fs.existsSync(WA_CONFIG.SESSION_DIR)) {
+    try {
+      const credsPath = path.join(WA_CONFIG.SESSION_DIR, "creds.json");
+      let isRegistered = false;
+      if (fs.existsSync(credsPath)) {
+        const raw = JSON.parse(fs.readFileSync(credsPath, "utf-8"));
+        isRegistered = Boolean(raw?.registered);
+      }
+      if (!isRegistered) {
+        fs.rmSync(WA_CONFIG.SESSION_DIR, { recursive: true, force: true });
+      }
+    } catch (_) {
+      try {
+        fs.rmSync(WA_CONFIG.SESSION_DIR, { recursive: true, force: true });
+      } catch (__) {}
+    }
+  }
+
+  setIsExplicitDisconnect(false);
+}
+
+/**
  * Request Pairing Code for target WhatsApp phone number
  */
 export async function requestBotPairingCode(phone: string): Promise<{ success: boolean; pairingCode?: string; message: string }> {
@@ -273,32 +381,58 @@ export async function requestBotPairingCode(phone: string): Promise<{ success: b
       return { success: false, message: "Nomor WhatsApp tidak valid." };
     }
 
-    appendBotLog(`Meminta kode pairing untuk nomor ${formattedPhone}...`, "info");
-    const sock = await initWASocket();
-
-    if (sock.authState?.creds?.registered) {
+    if (currentState.status === "CONNECTED" && socketInstance?.authState?.creds?.registered) {
       appendBotLog(`Bot WhatsApp sudah terdaftar & terhubung.`, "warn");
       return { success: false, message: "Bot WhatsApp sudah terdaftar & terhubung." };
     }
 
-    // Delay sebentar sebelum meminta pairing code agar socket siap
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    appendBotLog(`Meminta kode pairing untuk nomor ${formattedPhone}...`, "info");
 
-    const pairingCode = await sock.requestPairingCode(formattedPhone, "STARVALE");
+    let lastErr: any = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        // Always clean stale unregistered socket/creds (prevents login attempt with leftover creds.me)
+        await cleanupUnregisteredSession();
 
-    updateState({
-      status: "PAIRING_CODE",
-      pairingCode,
-      phone: formattedPhone,
-    });
+        const sock = await initWASocket();
+        if (!sock) {
+          throw new Error("Gagal membuat koneksi socket WhatsApp.");
+        }
 
-    appendBotLog(`Kode Pairing Diterima: ${pairingCode} (${formattedPhone})`, "success");
+        if (sock.authState?.creds?.registered) {
+          appendBotLog(`Bot WhatsApp sudah terdaftar & terhubung.`, "warn");
+          return { success: false, message: "Bot WhatsApp sudah terdaftar & terhubung." };
+        }
 
-    return {
-      success: true,
-      pairingCode,
-      message: `Kode pairing berhasil didapatkan: ${pairingCode}`,
-    };
+        // Wait until WebSocket + Noise handshake completes (QR event emitted by WA server)
+        await waitUntilPairingReady(sock, 15000);
+
+        const pairingCode = await sock.requestPairingCode(formattedPhone, "STARVALE");
+
+        updateState({
+          status: "PAIRING_CODE",
+          pairingCode,
+          phone: formattedPhone,
+          error: undefined,
+        });
+
+        appendBotLog(`Kode Pairing Diterima: ${pairingCode} (${formattedPhone})`, "success");
+
+        return {
+          success: true,
+          pairingCode,
+          message: `Kode pairing berhasil didapatkan: ${pairingCode}`,
+        };
+      } catch (attemptErr: any) {
+        lastErr = attemptErr;
+        appendBotLog(`Percobaan pairing #${attempt} gagal: ${attemptErr?.message || "Connection Closed"}`, "warn");
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 800));
+        }
+      }
+    }
+
+    throw lastErr || new Error("Gagal meminta kode pairing WhatsApp.");
   } catch (error: any) {
     console.error("[WA PAIRING CODE ERROR]", error);
     appendBotLog(`Gagal meminta kode pairing: ${error.message}`, "error");
