@@ -13,6 +13,7 @@ export interface WABotConfigJSON {
   communityLink: string;
   communityJid: string;
   checkCommunity: boolean;
+  useNativeButtons?: boolean;
   sessionDir: string;
 }
 
@@ -25,6 +26,7 @@ const DEFAULT_CONFIG: WABotConfigJSON = {
   communityLink: "https://chat.whatsapp.com/DkdmJDYp3fr080QP3G4Xju",
   communityJid: "",
   checkCommunity: true,
+  useNativeButtons: true,
   sessionDir: "bot-session",
 };
 
@@ -107,5 +109,9 @@ export const WA_CONFIG = {
   get CHECK_COMMUNITY() {
     const cfg = getBotConfig();
     return cfg.checkCommunity !== false;
+  },
+  get USE_NATIVE_BUTTONS() {
+    const cfg = getBotConfig();
+    return cfg.useNativeButtons === true;
   },
 };
