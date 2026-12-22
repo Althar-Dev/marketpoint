@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     } else if (type === 'badge') folder = 'gallery/badge';
     else if (type === 'icon') folder = 'gallery/icon';
     else if (type === 'background') folder = 'gallery/background';
-    else if (type === 'banner') folder = 'gallery/banner';
+    else if (type === 'banner' || type === 'shop-banner') folder = 'banner';
     else if (type === 'avatar') folder = 'avatar';
     else if (type === 'logo') folder = 'logo';
     else if (type === 'products' || type === 'product') folder = 'products';

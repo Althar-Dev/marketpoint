@@ -6,7 +6,55 @@ import { MerchantSidebar } from "@/components/merchant-sidebar";
 import { MerchantHeader } from "@/components/merchant-header";
 import { useUser } from "@/firebase";
 import { useRouter, usePathname } from "next/navigation";
-import { MerchantProvider } from "@/context/merchant-context";
+import { MerchantProvider, useMerchantShop } from "@/context/merchant-context";
+import { Loader2 } from "lucide-react";
+
+function MerchantAccessShell({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { shopId, shop, availableShops, loading } = useMerchantShop();
+
+  const isSetupPage = pathname === "/my-shop/setup";
+  const hasShopAccess = Boolean(shopId || shop || availableShops.length > 0);
+
+  React.useEffect(() => {
+    if (isSetupPage || loading) return;
+    if (!hasShopAccess) {
+      router.replace("/my-shop/setup");
+    }
+  }, [isSetupPage, loading, hasShopAccess, router]);
+
+  // Render setup page cleanly without MerchantSidebar and MerchantHeader
+  if (isSetupPage) {
+    return <div className="min-h-screen w-full bg-[#F8FAFC]">{children}</div>;
+  }
+
+  // Block rendering any /my-shop/* sub-page while checking access or redirecting to setup
+  if (loading || !hasShopAccess) {
+    return (
+      <div className="min-h-screen w-full bg-[#F8FAFC] flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <Loader2 className="w-7 h-7 text-[#00AA5B] animate-spin" />
+        <p className="text-xs font-medium text-slate-500">
+          {loading ? "Memeriksa akses toko..." : "Anda belum memiliki akses toko. Mengalihkan ke pendaftaran toko..."}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <SidebarProvider defaultOpen={true}>
+      <div className="flex min-h-screen w-full bg-[#F8FAFC]">
+        <MerchantSidebar />
+        <SidebarInset className="flex flex-col min-w-0 flex-1 bg-[#F8FAFC]">
+          <MerchantHeader />
+          <div className="flex-1 overflow-y-auto no-scrollbar bg-[#F8FAFC]">
+            {children}
+          </div>
+        </SidebarInset>
+      </div>
+    </SidebarProvider>
+  );
+}
 
 export default function MerchantLayout({
   children,
@@ -15,7 +63,6 @@ export default function MerchantLayout({
 }) {
   const { user, loading } = useUser();
   const router = useRouter();
-  const pathname = usePathname();
 
   React.useEffect(() => {
     if (!loading && !user) {
@@ -29,28 +76,9 @@ export default function MerchantLayout({
 
   if (!user) return null;
 
-  // Render setup page cleanly without MerchantSidebar and MerchantHeader
-  if (pathname === "/my-shop/setup") {
-    return (
-      <MerchantProvider>
-        <div className="min-h-screen w-full bg-[#F8FAFC]">{children}</div>
-      </MerchantProvider>
-    );
-  }
-
   return (
     <MerchantProvider>
-      <SidebarProvider defaultOpen={true}>
-        <div className="flex min-h-screen w-full bg-[#F8FAFC]">
-          <MerchantSidebar />
-          <SidebarInset className="flex flex-col min-w-0 flex-1 bg-[#F8FAFC]">
-            <MerchantHeader />
-            <div className="flex-1 overflow-y-auto no-scrollbar bg-[#F8FAFC]">
-              {children}
-            </div>
-          </SidebarInset>
-        </div>
-      </SidebarProvider>
+      <MerchantAccessShell>{children}</MerchantAccessShell>
     </MerchantProvider>
   );
 }
