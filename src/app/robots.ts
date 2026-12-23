@@ -1,25 +1,26 @@
 import { MetadataRoute } from 'next';
+import { SITE_URL } from '@/lib/seo';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://marketpoint.id';
-
   return {
     rules: [
       {
         userAgent: '*',
         allow: [
           '/',
-          '/about',
-          '/search',
-          '/deals',
           '/topup',
+          '/promo',
+          '/login',
+          '/about',
+          '/support',
           '/terms',
           '/privacy',
-          '/support',
+          '/deals',
+          '/official',
+          '/search',
           '/blog',
           '/seller-edu',
-          '/login',
-          '/promo',
+          '/documentations',
           '/products/*',
         ],
         disallow: [
@@ -29,11 +30,11 @@ export default function robots(): MetadataRoute.Robots {
           '/checkout/',
           '/wallet/',
           '/settings/',
-          '/login',
-          '/register',
+          '/transactions/',
         ],
       },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   };
 }

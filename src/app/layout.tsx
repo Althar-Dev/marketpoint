@@ -8,8 +8,14 @@ import { MarketBottomNav } from "@/components/market-bottom-nav";
 import { MaintenanceGuard } from "@/components/maintenance-guard";
 import { DeviceSessionTracker } from "@/components/device-session-tracker";
 import { ThemeSync } from "@/components/theme-sync";
+import {
+  SITE_URL,
+  SITE_NAME,
+  DEFAULT_OG_IMAGE_URL,
+  DEFAULT_OG_IMAGES,
+} from "@/lib/seo";
 
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://marketpoint.id';
+const siteUrl = SITE_URL;
 
 export const viewport: Viewport = {
   themeColor: '#00AA5B',
@@ -21,11 +27,29 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'MarketPointID',
+    default: 'MarketPointID - Marketplace Produk Digital Terpercaya di Indonesia',
     template: '%s | MarketPointID',
   },
   description: 'Platform marketplace produk digital terpercaya di Indonesia. Beli software original, lisensi lifetime, source code aplikasi, hosting VPS, dan voucher digital dengan transaksi instan dan aman.',
-  applicationName: 'MarketPointID',
+  applicationName: SITE_NAME,
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: 'default',
+  },
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [
+      { url: '/assets/img/logo-16.png', sizes: '16x16', type: 'image/png' },
+      { url: '/assets/img/logo-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/assets/img/search-icon-48.png', sizes: '48x48', type: 'image/png' },
+      { url: '/assets/img/search-icon-96.png', sizes: '96x96', type: 'image/png' },
+      { url: '/assets/img/search-icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/assets/img/apple-icon-180.png', sizes: '180x180', type: 'image/png' },
+    ],
+  },
   authors: [{ name: 'Alhadi Adriano (AltharDev) - StarVale Technology Solution', url: siteUrl }],
   generator: 'Next.js',
   keywords: [
@@ -56,30 +80,22 @@ export const metadata: Metadata = {
     telephone: false,
   },
   alternates: {
-    canonical: '/',
+    canonical: `${siteUrl}/`,
   },
   openGraph: {
     title: 'MarketPointID - Marketplace Produk Digital, Lisensi & Source Code Terpercaya',
     description: 'Beli software original, source code, hosting, dan aset digital terpercaya dengan garansi dan transaksi instan.',
-    url: siteUrl,
-    siteName: 'MarketPointID',
+    url: `${siteUrl}/`,
+    siteName: SITE_NAME,
     locale: 'id_ID',
     type: 'website',
-    images: [
-      {
-        url: '/assets/img/icon.png',
-        width: 256,
-        height: 256,
-        type: 'image/png',
-        alt: 'MarketPointID Digital Marketplace',
-      },
-    ],
+    images: DEFAULT_OG_IMAGES,
   },
   twitter: {
     card: 'summary',
     title: 'MarketPointID - Marketplace Produk Digital Terpercaya',
     description: 'Jual beli produk digital, lisensi resmi, source code, dan hosting aman terpercaya di Indonesia.',
-    images: ['/assets/img/icon.png'],
+    images: [DEFAULT_OG_IMAGE_URL],
   },
   robots: {
     index: true,
@@ -113,89 +129,100 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // JSON-LD Schema.org Structured Data
-  const jsonLd = [
+  // JSON-LD Schema.org Structured Data (@graph resmi untuk Google Site Name, Organization Logo & Sitelinks)
+  const sitelinks = [
     {
-      '@context': 'https://schema.org',
-      '@type': 'Organization',
-      name: 'MarketPointID',
-      url: siteUrl,
-      logo: `${siteUrl}/assets/img/logo.png`,
-      image: `${siteUrl}/assets/img/icon.png`,
-      description: 'Platform marketplace produk digital terpercaya di Indonesia.',
+      name: 'Top Up & Tagihan',
+      url: `${siteUrl}/topup`,
+      description: 'Layanan top up game murah, pulsa, token PLN, dan tagihan digital instan.',
     },
     {
-      '@context': 'https://schema.org',
-      '@type': 'WebSite',
-      name: 'MarketPointID',
-      url: siteUrl,
-      description: 'Marketplace produk digital, lisensi resmi, dan source code terpercaya di Indonesia.',
-      primaryImageOfPage: {
-        '@type': 'ImageObject',
-        url: `${siteUrl}/assets/img/icon.png`,
-      },
-      potentialAction: {
-        '@type': 'SearchAction',
-        target: `${siteUrl}/search?q={search_term_string}`,
-        'query-input': 'required name=search_term_string',
-      },
+      name: 'Promo & Voucher',
+      url: `${siteUrl}/promo`,
+      description: 'Pusat promo hemat, kupon diskon, dan voucher penawaran spesial.',
     },
     {
-      '@context': 'https://schema.org',
-      '@type': 'ItemList',
-      itemListElement: [
-        {
-          '@type': 'SiteNavigationElement',
-          position: 1,
-          name: 'Top Up & Tagihan',
-          url: `${siteUrl}/topup`,
-          description: 'Layanan top up game murah, pulsa, token PLN, dan tagihan digital instan.',
-        },
-        {
-          '@type': 'SiteNavigationElement',
-          position: 2,
-          name: 'Promo & Voucher',
-          url: `${siteUrl}/promo`,
-          description: 'Pusat promo hemat, kupon diskon, dan voucher penawaran spesial.',
-        },
-        {
-          '@type': 'SiteNavigationElement',
-          position: 3,
-          name: 'Login MarketPointID',
-          url: `${siteUrl}/login`,
-          description: 'Masuk ke akun MarketPointID untuk mengakses dashboard toko dan transaksi digital.',
-        },
-        {
-          '@type': 'SiteNavigationElement',
-          position: 4,
-          name: 'About MarketPointID',
-          url: `${siteUrl}/about`,
-          description: 'Mengenal MarketPointID lebih dekat, platform produk digital terpercaya StarVale.',
-        },
-        {
-          '@type': 'SiteNavigationElement',
-          position: 5,
-          name: 'Contact Support',
-          url: `${siteUrl}/support`,
-          description: 'Pusat bantuan resmi MarketPointID Care dan layanan pelanggan 24/7.',
-        },
-        {
-          '@type': 'SiteNavigationElement',
-          position: 6,
-          name: 'Terms Of Service',
-          url: `${siteUrl}/terms`,
-          description: 'Syarat dan ketentuan layanan, aturan merchant, dan proteksi transaksi.',
-        },
-        {
-          '@type': 'SiteNavigationElement',
-          position: 7,
-          name: 'Privacy Policy',
-          url: `${siteUrl}/privacy`,
-          description: 'Kebijakan privasi dan perlindungan data pribadi pengguna MarketPointID.',
-        },
-      ],
+      name: 'Login MarketPointID',
+      url: `${siteUrl}/login`,
+      description: 'Masuk ke akun MarketPointID untuk mengakses dashboard toko dan transaksi digital.',
+    },
+    {
+      name: 'About MarketPointID',
+      url: `${siteUrl}/about`,
+      description: 'Mengenal MarketPointID lebih dekat, platform produk digital terpercaya StarVale.',
+    },
+    {
+      name: 'Contact Support',
+      url: `${siteUrl}/support`,
+      description: 'Pusat bantuan resmi MarketPointID Care dan layanan pelanggan 24/7.',
+    },
+    {
+      name: 'Terms Of Service',
+      url: `${siteUrl}/terms`,
+      description: 'Syarat dan ketentuan layanan, aturan merchant, dan proteksi transaksi.',
+    },
+    {
+      name: 'Privacy Policy',
+      url: `${siteUrl}/privacy`,
+      description: 'Kebijakan privasi dan perlindungan data pribadi pengguna MarketPointID.',
     },
   ];
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${siteUrl}/#website`,
+        name: SITE_NAME,
+        alternateName: ['MarketPoint', 'MarketPoint ID', 'marketpoint.id'],
+        url: `${siteUrl}/`,
+        inLanguage: 'id-ID',
+        description: 'Marketplace produk digital, lisensi resmi, dan source code terpercaya di Indonesia.',
+        publisher: {
+          '@id': `${siteUrl}/#organization`,
+        },
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: {
+            '@type': 'EntryPoint',
+            urlTemplate: `${siteUrl}/search?q={search_term_string}`,
+          },
+          'query-input': 'required name=search_term_string',
+        },
+      },
+      {
+        '@type': 'Organization',
+        '@id': `${siteUrl}/#organization`,
+        name: SITE_NAME,
+        alternateName: 'MarketPoint',
+        url: `${siteUrl}/`,
+        logo: {
+          '@type': 'ImageObject',
+          '@id': `${siteUrl}/#logo`,
+          url: `${siteUrl}/assets/img/search-icon-192.png`,
+          contentUrl: `${siteUrl}/assets/img/search-icon-192.png`,
+          width: 192,
+          height: 192,
+          caption: SITE_NAME,
+        },
+        image: {
+          '@type': 'ImageObject',
+          url: DEFAULT_OG_IMAGE_URL,
+          width: 800,
+          height: 800,
+        },
+        description: 'Platform marketplace produk digital terpercaya di Indonesia.',
+      },
+      ...sitelinks.map((item, idx) => ({
+        '@type': 'SiteNavigationElement',
+        '@id': `${siteUrl}/#nav-${idx + 1}`,
+        name: item.name,
+        description: item.description,
+        url: item.url,
+      })),
+    ],
+  };
 
   return (
     <html lang="id-ID" className={`${plusJakartaSans.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>

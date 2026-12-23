@@ -8,23 +8,25 @@ import { cn } from "@/lib/utils";
 export function MarketFooter() {
   const footerLinks = {
     beli: [
-      { label: "Digital Produk", href: "/" },
       { label: "Top Up & Tagihan", href: "/topup" },
-      { label: "MarketPointID API", href: "/docs" },
+      { label: "Promo & Voucher", href: "/promo" },
+      { label: "MarketPoint Deals", href: "/deals" },
+      { label: "MarketPointID API", href: "/documentations" },
     ],
     jual: [
+      { label: "Login MarketPointID", href: "/login" },
       { label: "Buka Toko", href: "/register" },
       { label: "Pusat Edukasi Seller", href: "/seller-edu" },
     ],
     bantuan: [
-      { label: "MarketPointID Care", href: "/support" },
-      { label: "Syarat & Ketentuan", href: "/terms" },
-      { label: "Kebijakan Privasi", href: "/privacy" },
+      { label: "Contact Support", href: "/support" },
+      { label: "Terms Of Service", href: "/terms" },
+      { label: "Privacy Policy", href: "/privacy" },
     ],
     market: [
-      { label: "Tentang Kami", href: "/about" },
+      { label: "About MarketPointID", href: "/about" },
+      { label: "Official Store", href: "/official" },
       { label: "Blog", href: "/blog" },
-      { label: "Promo", href: "/promo" },
     ],
   };
 
@@ -55,7 +57,7 @@ export function MarketFooter() {
   return (
     <footer className="bg-white border-t border-border pt-16 pb-8 px-4 md:px-12 lg:px-20 w-full">
       <div className="max-w-screen-2xl mx-auto">
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-10 mb-16">
+        <nav aria-label="Navigasi Utama MarketPointID" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-10 mb-16">
           {/* Column 1: Beli */}
           <div className="space-y-4">
             <h4 className="font-bold text-sm text-foreground">Beli</h4>
@@ -137,7 +139,7 @@ export function MarketFooter() {
               </div>
             </div>
           </div>
-        </div>
+        </nav>
 
         {/* Security & Payment Partners Marquee */}
         <div className="py-12 border-t border-border flex flex-col items-center gap-8 overflow-hidden">
@@ -181,8 +183,8 @@ export function MarketFooter() {
             <p className="text-[10px] text-muted-foreground font-medium">© 2026 <strong>MarketPointID</strong>. All Rights Reserved.</p>
           </div>
           <div className="flex items-center gap-6 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/50">
-            <Link href="/terms-of-service" className="hover:text-[#00AA5B]">Syarat & Ketentuan</Link>
-            <Link href="/privacy-policy" className="hover:text-[#00AA5B]">Kebijakan Privasi</Link>
+            <Link href="/terms" className="hover:text-[#00AA5B]">Terms Of Service</Link>
+            <Link href="/privacy" className="hover:text-[#00AA5B]">Privacy Policy</Link>
           </div>
         </div>
       </div>
