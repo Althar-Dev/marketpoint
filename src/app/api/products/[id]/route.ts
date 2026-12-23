@@ -30,7 +30,7 @@ export async function GET(
         if (Array.isArray(safeAttrs.variants)) {
           safeAttrs.variants = safeAttrs.variants.map((v: any) => {
             if (!v || typeof v !== "object") return v;
-            const { fileUrl, downloadUrl, filePath, key, ...cleanVariant } = v;
+            const { fileUrl, downloadUrl, filePath, key, licenseKeys, licenseKeysText, ...cleanVariant } = v;
             return cleanVariant;
           });
         }

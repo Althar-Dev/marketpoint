@@ -53,7 +53,8 @@ export async function POST(req: Request) {
         );
       }
 
-      const isPaid = tx.status === "PAID" || tx.status === "SETTLED" || tx.status === "SUCCESS";
+      const txStatus = String(tx.status || "").toUpperCase();
+      const isPaid = txStatus === "PAID" || txStatus === "SETTLED" || txStatus === "SUCCESS";
       if (!isPaid) {
         return NextResponse.json(
           {
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
       }
 
       // Prevent hijacking digital license delivery to an arbitrary attacker email
-      const txBuyerEmail = String(tx.buyer_email || "").trim().toLowerCase();
+      const txBuyerEmail = String(tx.buyerEmail || "").trim().toLowerCase();
       if (txBuyerEmail && txBuyerEmail !== safeRecipientEmail) {
         return NextResponse.json(
           {

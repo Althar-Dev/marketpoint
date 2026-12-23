@@ -160,6 +160,23 @@ export default function ProductDetailPage() {
   }, []);
 
   const imageSliderRef = useRef<HTMLDivElement>(null);
+  const desktopSidebarRef = useRef<HTMLDivElement>(null);
+  const [isSidebarSticky, setIsSidebarSticky] = useState(false);
+
+  useEffect(() => {
+    const checkSticky = () => {
+      if (!desktopSidebarRef.current) return;
+      const top = desktopSidebarRef.current.getBoundingClientRect().top;
+      setIsSidebarSticky(top <= 98);
+    };
+    checkSticky();
+    window.addEventListener("scroll", checkSticky, { passive: true });
+    window.addEventListener("resize", checkSticky, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", checkSticky);
+      window.removeEventListener("resize", checkSticky);
+    };
+  }, []);
 
   const handleImageScroll = () => {
     if (imageSliderRef.current) {
@@ -281,12 +298,12 @@ export default function ProductDetailPage() {
     const endMs = base.endTimeMs;
     const pgSessionSold = Array.isArray(product.soldTransactions)
       ? product.soldTransactions.reduce((acc: number, t: any) => {
-          const ts = new Date(t.createdAt).getTime();
-          if (!isNaN(ts) && ts >= startMs && ts <= endMs) {
-            return acc + Math.max(1, Number(t.quantity || 1));
-          }
-          return acc;
-        }, 0)
+        const ts = new Date(t.createdAt).getTime();
+        if (!isNaN(ts) && ts >= startMs && ts <= endMs) {
+          return acc + Math.max(1, Number(t.quantity || 1));
+        }
+        return acc;
+      }, 0)
       : 0;
 
     const realSold = Math.min(base.quota || 0, Math.max(base.sold || 0, pgSessionSold));
@@ -481,7 +498,7 @@ export default function ProductDetailPage() {
       setTimeout(() => {
         setCopiedVoucherCode((prev) => (prev === code ? null : prev));
       }, 2500);
-    } catch {}
+    } catch { }
   };
 
   // Sinkronkan title tab browser secara real-time saat produk & nama toko sudah termuat
@@ -631,7 +648,11 @@ export default function ProductDetailPage() {
   const discountPercent = activeFlashSale
     ? activeFlashSale.discountPercentage
     : (hasDiscount && originalPrice > 0 ? Math.round(((originalPrice - currentPrice) / originalPrice) * 100) : 0);
-  const stockCount = Number(product.stockCount || 0);
+  const variantStockCount =
+    selectedVariant && (selectedVariant.stockCount !== undefined || selectedVariant.stock !== undefined)
+      ? Number(selectedVariant.stockCount ?? selectedVariant.stock ?? 0)
+      : null;
+  const stockCount = variantStockCount !== null ? variantStockCount : Number(product.stockCount || 0);
   const isOutOfStock = product.stockType !== "REUSABLE" && stockCount <= 0;
   const isOwnProduct = Boolean(
     user?.uid && (
@@ -667,84 +688,154 @@ export default function ProductDetailPage() {
 
         {/* Column 1: Image Gallery & Shop Info (Desktop) */}
         <div className="lg:col-span-4 space-y-3 lg:sticky lg:top-24">
-          <div className="relative aspect-square -mx-3.5 sm:mx-0 sm:w-full rounded-none sm:rounded-2xl overflow-hidden bg-slate-50 border-b sm:border border-slate-200/80 group">
-            {/* Slideable Image Container for Mobile & Desktop */}
-            <div
-              ref={imageSliderRef}
-              onScroll={handleImageScroll}
-              className="flex w-full h-full overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth"
-            >
-              {images.map((img: any, idx: number) => (
-                <div key={idx} className="relative aspect-square w-full h-full flex-shrink-0 snap-center">
-                  <Image
-                    src={img.imageUrl || "https://picsum.photos/seed/placeholder/800/800"}
-                    alt={`${product.title} ${idx + 1}`}
-                    fill
-                    className="object-cover"
-                    priority={idx === 0}
-                  />
+          <div>
+            <div className={cn(
+              "relative aspect-square -mx-3.5 sm:mx-0 sm:w-full rounded-none sm:rounded-2xl overflow-hidden bg-slate-50 sm:border border-slate-300/90 dark:border-neutral-700 group",
+              activeFlashSale ? "border-b-0" : "border-b"
+            )}>
+              {/* Slideable Image Container for Mobile & Desktop */}
+              <div
+                ref={imageSliderRef}
+                onScroll={handleImageScroll}
+                className="flex w-full h-full overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth"
+              >
+                {images.map((img: any, idx: number) => (
+                  <div key={idx} className="relative aspect-square w-full h-full flex-shrink-0 snap-center">
+                    <Image
+                      src={img.imageUrl || "https://picsum.photos/seed/placeholder/800/800"}
+                      alt={`${product.title} ${idx + 1}`}
+                      fill
+                      className="object-cover"
+                      priority={idx === 0}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Discount / Flash Sale Ribbon Badge */}
+              {hasDiscount && (
+                <div
+                  style={{ borderRadius: "0px 10px 10px 0px" }}
+                  className={cn(
+                    "absolute top-3 left-0 text-white text-[11px] font-extrabold pl-2.5 pr-3 py-1.5 z-10 flex items-center gap-1.5 leading-none tracking-tight",
+                    activeFlashSale
+                      ? "bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF6B35] shadow-[0_4px_14px_rgba(255,56,92,0.45)]"
+                      : "bg-[#FF405C] shadow-[0_4px_12px_rgba(255,64,92,0.38)]"
+                  )}
+                >
+                  {activeFlashSale && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src="/assets/icon/bolt.gif"
+                      alt="Flash Sale"
+                      className="w-3.5 h-3.5 object-contain shrink-0"
+                    />
+                  )}
+                  <span>Hemat {discountPercent}%</span>
                 </div>
-              ))}
+              )}
+
+              {/* Image Counter Badge (1 / 3) */}
+              {images.length > 1 && (
+                <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-xs text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full z-10 pointer-events-none tabular-nums">
+                  {activeImage + 1} / {images.length}
+                </div>
+              )}
+
+              {/* Previous & Next Chevron Buttons (Desktop Only) */}
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => scrollToImage(Math.max(0, activeImage - 1))}
+                    disabled={activeImage === 0}
+                    aria-label="Previous Image"
+                    className={cn(
+                      "absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-800 hidden lg:flex items-center justify-center shadow-md backdrop-blur-xs transition-opacity z-10 cursor-pointer",
+                      activeImage === 0 ? "opacity-0 pointer-events-none" : "opacity-0 group-hover:opacity-100"
+                    )}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToImage(Math.min(images.length - 1, activeImage + 1))}
+                    disabled={activeImage === images.length - 1}
+                    aria-label="Next Image"
+                    className={cn(
+                      "absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-800 hidden lg:flex items-center justify-center shadow-md backdrop-blur-xs transition-opacity z-10 cursor-pointer",
+                      activeImage === images.length - 1 ? "opacity-0 pointer-events-none" : "opacity-0 group-hover:opacity-100"
+                    )}
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </>
+              )}
             </div>
 
-            {/* Discount / Flash Sale Ribbon Badge */}
-            {hasDiscount && (
-              <div
-                style={{ borderRadius: "0px 10px 10px 0px" }}
-                className={cn(
-                  "absolute top-3 left-0 text-white text-[11px] font-extrabold pl-2.5 pr-3 py-1.5 z-10 flex items-center gap-1.5 leading-none tracking-tight",
-                  activeFlashSale
-                    ? "bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF6B35] shadow-[0_4px_14px_rgba(255,56,92,0.45)]"
-                    : "bg-[#FF405C] shadow-[0_4px_12px_rgba(255,64,92,0.38)]"
-                )}
-              >
-                {activeFlashSale && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src="/assets/icon/bolt.gif"
-                    alt="Flash Sale"
-                    className="w-3.5 h-3.5 object-contain shrink-0"
-                  />
-                )}
-                <span>Hemat {discountPercent}%</span>
-              </div>
-            )}
+            {/* Mobile Flash Sale Banner (Full-bleed, no rounded corners, directly below image) */}
+            {activeFlashSale && (
+              <div className="lg:hidden relative overflow-hidden -mx-3.5 sm:mx-0 sm:w-full rounded-none bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] px-3.5 py-2.5 text-white">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-amber-300/25 blur-2xl"
+                />
+                <div className="relative z-10 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center font-black italic text-[14px] tracking-wide leading-none uppercase drop-shadow-xs">
+                      <span>F</span>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/assets/icon/bolt.gif"
+                        alt="L"
+                        className="w-3.5 h-3.5 -mx-0.5 object-contain shrink-0"
+                      />
+                      <span>ASH</span>
+                      <span className="ml-1 font-extrabold not-italic text-amber-200">SALE</span>
+                    </span>
 
-            {/* Image Counter Badge (1 / 3) */}
-            {images.length > 1 && (
-              <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-xs text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full z-10 pointer-events-none tabular-nums">
-                {activeImage + 1} / {images.length}
-              </div>
-            )}
+                    <div className="inline-flex items-center gap-1.5 bg-black/25 backdrop-blur-sm border border-white/15 px-2.5 py-0.5 rounded-full">
+                      <Clock className="w-3 h-3 text-amber-200 shrink-0" />
+                      <span className="text-[10px] text-white/85 font-medium">
+                        Berakhir dalam
+                      </span>
+                      <span className="font-mono text-white font-bold text-[11px] tabular-nums tracking-tight">
+                        {formatCountdown(Math.max(0, Math.floor((activeFlashSale.endTimeMs - nowTime) / 1000)))}
+                      </span>
+                    </div>
+                  </div>
 
-            {/* Previous & Next Chevron Buttons (Desktop Only) */}
-            {images.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => scrollToImage(Math.max(0, activeImage - 1))}
-                  disabled={activeImage === 0}
-                  aria-label="Previous Image"
-                  className={cn(
-                    "absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-800 hidden lg:flex items-center justify-center shadow-md backdrop-blur-xs transition-opacity z-10 cursor-pointer",
-                    activeImage === 0 ? "opacity-0 pointer-events-none" : "opacity-0 group-hover:opacity-100"
-                  )}
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollToImage(Math.min(images.length - 1, activeImage + 1))}
-                  disabled={activeImage === images.length - 1}
-                  aria-label="Next Image"
-                  className={cn(
-                    "absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-800 hidden lg:flex items-center justify-center shadow-md backdrop-blur-xs transition-opacity z-10 cursor-pointer",
-                    activeImage === images.length - 1 ? "opacity-0 pointer-events-none" : "opacity-0 group-hover:opacity-100"
-                  )}
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </>
+                  <div className="space-y-1">
+                    <div className="w-full bg-black/20 rounded-full h-1.5 overflow-hidden p-[1px]">
+                      <div
+                        className="bg-gradient-to-r from-amber-200 via-white to-white h-full rounded-full transition-all duration-500"
+                        style={{
+                          width: `${activeFlashSale.sold > 0
+                            ? Math.max(8, Math.min(100, Math.round((activeFlashSale.sold / (activeFlashSale.quota || 1)) * 100)))
+                            : 4
+                            }%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-semibold">
+                      <span className="inline-flex items-center gap-1 text-white/95">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src="/assets/icon/fire.gif"
+                          alt=""
+                          className="w-3.5 h-3.5 object-contain shrink-0"
+                        />
+                        {activeFlashSale.remainingQuota <= 5
+                          ? `Segera habis! Sisa ${activeFlashSale.remainingQuota}`
+                          : `Tersedia ${activeFlashSale.remainingQuota} kuota`}
+                      </span>
+                      <span className="text-white/90 tabular-nums">
+                        Terjual {activeFlashSale.sold}/{activeFlashSale.quota}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
           </div>
 
@@ -770,12 +861,12 @@ export default function ProductDetailPage() {
           )}
 
           {/* Shop Info Card - Desktop Only */}
-          <div className="hidden lg:flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-slate-200/80">
+          <div className="hidden lg:flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-slate-300/90 dark:border-neutral-700">
             <Link
               href={`/${shop?.slug || product?.shopSlug || "marketpoint"}`}
               className="flex items-center gap-3 min-w-0 group flex-1"
             >
-              <Avatar className="h-10 w-10 rounded-xl border border-slate-200/80 shrink-0">
+              <Avatar className="h-10 w-10 rounded-xl border border-slate-300/90 dark:border-neutral-700 shrink-0">
                 <AvatarImage src={shop?.logoUrl} className="object-cover" />
                 <AvatarFallback className="rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold">
                   {shop?.name?.substring(0, 1) || "T"}
@@ -803,8 +894,8 @@ export default function ProductDetailPage() {
                         shopRatingAvg > 0
                           ? shopRatingAvg
                           : reviewStats.totalReviews > 0 && reviewStats.ratingAvg > 0
-                          ? reviewStats.ratingAvg
-                          : Number(shop?.ratingAvg || shop?.rating || 0);
+                            ? reviewStats.ratingAvg
+                            : Number(shop?.ratingAvg || shop?.rating || 0);
                       return effectiveRating > 0 ? effectiveRating.toFixed(1) : "0.0";
                     })()}
                   </span>
@@ -837,15 +928,52 @@ export default function ProductDetailPage() {
         <div className="lg:col-span-5 min-w-0 space-y-5">
           {/* Top Title, Rating & Price Block */}
           <div className="space-y-3 min-w-0">
-            {/* Category & Availability Pills */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#00AA5B] text-[11px] font-semibold">
-                {product.categoryName || "Produk Digital"}
-              </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold">
-                <Zap className="w-3 h-3 text-[#00AA5B]" />
-                {product.stockType === "REUSABLE" ? "Pengiriman Instan" : `Stok ${stockCount}`}
-              </span>
+            {/* Mobile Pricing (above product title) */}
+            <div className="sm:hidden">
+              {activeFlashSale ? (
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="inline-flex items-center gap-1 text-[#FF385C]">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      className="w-4 h-4 shrink-0 self-center"
+                      aria-hidden="true"
+                    >
+                      <path d="M21 5H3a1 1 0 0 0-1 1v4a2 2 0 0 1 0 4v4a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-4a2 2 0 0 1 0-4V6a1 1 0 0 0-1-1ZM9.5 9a1.25 1.25 0 1 1 0 2.5A1.25 1.25 0 0 1 9.5 9Zm5 6a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm.53-5.97-5 6a.75.75 0 1 1-1.15-.96l5-6a.75.75 0 1 1 1.15.96Z" />
+                    </svg>
+                    <span className="text-[13px] font-extrabold leading-none">Rp</span>
+                    <span className="text-[20px] font-extrabold tracking-tight leading-none tabular-nums">
+                      {currentPrice.toLocaleString("id-ID")}
+                    </span>
+                  </span>
+                  {hasDiscount && (
+                    <>
+                      <span className="text-[12px] font-medium text-slate-500 dark:text-neutral-400 line-through tabular-nums">
+                        Rp{originalPrice.toLocaleString("id-ID")}
+                      </span>
+                      <span className="text-[12px] font-extrabold text-[#FF385C] tabular-nums">
+                        {discountPercent}%
+                      </span>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="text-[20px] font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                    Rp{currentPrice.toLocaleString("id-ID")}
+                  </span>
+                  {hasDiscount && (
+                    <>
+                      <span className="text-xs text-slate-400 line-through tabular-nums">
+                        Rp{originalPrice.toLocaleString("id-ID")}
+                      </span>
+                      <span className="text-xs font-extrabold text-[#FF385C] tabular-nums">
+                        {discountPercent}%
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
 
             <h1 className="text-lg sm:text-xl lg:text-[22px] font-bold tracking-tight text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
@@ -853,7 +981,7 @@ export default function ProductDetailPage() {
             </h1>
 
             {/* Rating & Sold Row */}
-            <div className="flex items-center gap-2.5 text-xs sm:text-[13px] text-slate-600">
+            <div className="flex items-center gap-2.5 text-xs sm:text-[13px] text-slate-600 flex-wrap">
               <span className="font-medium">
                 Terjual <strong className="text-slate-900 font-semibold">{product.salesCount || 0}</strong>
               </span>
@@ -876,93 +1004,33 @@ export default function ProductDetailPage() {
                 </strong>
                 <span className="text-slate-500">({reviewStats.totalReviews} ulasan)</span>
               </div>
+              <span className="lg:hidden text-slate-300">•</span>
+              <span className="lg:hidden font-medium">
+                Stok{" "}
+                <strong
+                  className={cn(
+                    "font-semibold tabular-nums",
+                    isOutOfStock ? "text-rose-500" : "text-slate-900"
+                  )}
+                >
+                  {product.stockType === "REUSABLE" ? "Tersedia" : isOutOfStock ? "Habis" : stockCount}
+                </strong>
+              </span>
             </div>
 
-            {/* Flash Sale Banner if Active */}
-            {activeFlashSale && (
-              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] p-3.5 sm:p-4 text-white shadow-[0_6px_20px_-6px_rgba(255,56,92,0.45)]">
-                {/* Decorative subtle highlight glow */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-amber-300/25 blur-2xl"
-                />
-
-                <div className="relative z-10 space-y-2.5">
-                  {/* Top Row: Stylized F⚡ASH SALE + Countdown */}
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="inline-flex items-center gap-1.5">
-                      <span className="inline-flex items-center font-black italic text-[15px] sm:text-base tracking-wide leading-none uppercase drop-shadow-xs">
-                        <span>F</span>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src="/assets/icon/bolt.gif"
-                          alt="L"
-                          className="w-4 h-4 -mx-0.5 object-contain shrink-0"
-                        />
-                        <span>ASH</span>
-                        <span className="ml-1 font-extrabold not-italic text-amber-200">SALE</span>
-                      </span>
-                    </div>
-
-                    <div className="inline-flex items-center gap-1.5 bg-black/25 backdrop-blur-sm border border-white/15 px-2.5 py-1 rounded-full">
-                      <Clock className="w-3.5 h-3.5 text-amber-200 shrink-0" />
-                      <span className="text-[10.5px] text-white/85 font-medium hidden sm:inline">
-                        Berakhir dalam
-                      </span>
-                      <span className="font-mono text-white font-bold text-xs tabular-nums tracking-tight">
-                        {formatCountdown(Math.max(0, Math.floor((activeFlashSale.endTimeMs - nowTime) / 1000)))}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Quota Progress Bar */}
-                  <div className="space-y-1.5">
-                    <div className="w-full bg-black/20 rounded-full h-2 overflow-hidden p-[1px]">
-                      <div
-                        className="bg-gradient-to-r from-amber-200 via-white to-white h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${
-                            activeFlashSale.sold > 0
-                              ? Math.max(8, Math.min(100, Math.round((activeFlashSale.sold / (activeFlashSale.quota || 1)) * 100)))
-                              : 4
-                          }%`,
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] font-semibold">
-                      <span className="inline-flex items-center gap-1 text-white/95">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src="/assets/icon/fire.gif"
-                          alt=""
-                          className="w-3.5 h-3.5 object-contain shrink-0"
-                        />
-                        {activeFlashSale.remainingQuota <= 5
-                          ? `Segera habis! Sisa ${activeFlashSale.remainingQuota}`
-                          : `Tersedia ${activeFlashSale.remainingQuota} kuota`}
-                      </span>
-                      <span className="text-white/90 tabular-nums">
-                        Terjual {activeFlashSale.sold}/{activeFlashSale.quota}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Pricing Display */}
-            <div className="pt-1 space-y-1">
+            {/* Desktop Pricing (Classic 2-row style) */}
+            <div className="hidden sm:block pt-1 space-y-1">
               <div className="flex items-baseline gap-2">
-                <span className="text-[26px] sm:text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums">
+                <span className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
                   Rp{currentPrice.toLocaleString("id-ID")}
                 </span>
               </div>
               {hasDiscount && (
                 <div className="flex items-center gap-2">
-                  <span className="bg-[#FFEAEF] text-[#FF385C] font-bold text-xs px-1.5 py-0.5 rounded">
-                    -{discountPercent}%
+                  <span className="bg-[#FFEAEF] dark:bg-[#FF385C]/15 text-[#FF385C] font-bold text-xs px-1.5 py-0.5 rounded">
+                    {discountPercent}%
                   </span>
-                  <span className="text-xs sm:text-sm text-slate-400 line-through tabular-nums">
+                  <span className="text-sm text-slate-400 line-through tabular-nums">
                     Rp{originalPrice.toLocaleString("id-ID")}
                   </span>
                 </div>
@@ -1060,49 +1128,83 @@ export default function ProductDetailPage() {
 
           {/* Fitur Varian Produk Selector */}
           {product.attributes?.variants && product.attributes.variants.length > 0 && (
-            <div className="space-y-3 pt-4 border-t border-slate-200/45">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs sm:text-[13px] font-bold text-slate-900 flex items-center gap-1.5">
-                  <Layers className="w-4 h-4 text-[#00AA5B]" />
-                  <span>Pilih Varian</span>
-                </h3>
-                {selectedVariant?.name && (
-                  <span className="text-xs font-semibold text-[#00AA5B]">
-                    {selectedVariant.name}
-                  </span>
-                )}
+            <>
+              <div className="sm:hidden -mx-3.5 h-2 bg-[#F2F4F7] dark:bg-[#171717]" aria-hidden="true" />
+              <div className="space-y-3 sm:pt-4 sm:border-t sm:border-dashed sm:border-slate-300 dark:sm:border-neutral-700">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[15px] sm:text-base font-bold text-slate-900">
+                    Pilih Varian
+                  </h3>
+                  <div className="flex items-center gap-2 text-xs sm:text-[13px]">
+                    {selectedVariant?.name && (
+                      <span className="font-semibold text-[#00AA5B]">
+                        {selectedVariant.name}
+                      </span>
+                    )}
+                    <span className="lg:hidden text-slate-300">•</span>
+                    <span className="lg:hidden font-medium text-slate-500">
+                      Stok:{" "}
+                      <strong
+                        className={cn(
+                          "font-semibold tabular-nums",
+                          isOutOfStock ? "text-rose-500" : "text-slate-900"
+                        )}
+                      >
+                        {product.stockType === "REUSABLE" ? "Tersedia" : isOutOfStock ? "Habis" : stockCount}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {product.attributes.variants.map((v: any, idx: number) => {
+                    const isSelected = selectedVariant?.name === v.name || (!selectedVariant && idx === 0);
+                    const vStock =
+                      v.stockCount !== undefined || v.stock !== undefined
+                        ? Number(v.stockCount ?? v.stock ?? 0)
+                        : null;
+                    const isVariantSoldOut = product.stockType !== "REUSABLE" && vStock !== null && vStock <= 0;
+                    return (
+                      <button
+                        key={v.id || idx}
+                        type="button"
+                        onClick={() => {
+                          setSelectedVariant(v);
+                          if (product.stockType !== "REUSABLE" && vStock !== null && vStock > 0 && quantity > vStock) {
+                            setQuantity(vStock);
+                          } else if (product.stockType !== "REUSABLE" && vStock !== null && vStock <= 0) {
+                            setQuantity(1);
+                          }
+                        }}
+                        className={cn(
+                          "px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer",
+                          isSelected
+                            ? "border-[#00AA5B] bg-[#00AA5B]/[0.08] text-[#00AA5B]"
+                            : isVariantSoldOut
+                              ? "border-slate-300/90 dark:border-neutral-700 bg-slate-50 text-slate-400 hover:border-slate-300"
+                              : "border-slate-200 bg-white hover:border-slate-300 text-slate-700 hover:bg-slate-50"
+                        )}
+                      >
+                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{v.name}</span>
+                        {isVariantSoldOut && (
+                          <span className="text-[10px] font-bold text-rose-500">(Habis)</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {product.attributes.variants.map((v: any, idx: number) => {
-                  const isSelected = selectedVariant?.name === v.name || (!selectedVariant && idx === 0);
-                  return (
-                    <button
-                      key={v.id || idx}
-                      type="button"
-                      onClick={() => setSelectedVariant(v)}
-                      className={cn(
-                        "px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer",
-                        isSelected
-                          ? "border-[#00AA5B] bg-[#00AA5B]/[0.08] text-[#00AA5B]"
-                          : "border-slate-200 bg-white hover:border-slate-300 text-slate-700 hover:bg-slate-50"
-                      )}
-                    >
-                      {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                      <span>{v.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            </>
           )}
 
           {/* Shop Info Card - Mobile Only (Clean placement above description) */}
-          <div className="lg:hidden flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80">
+          <div className="sm:hidden -mx-3.5 h-2 bg-[#F2F4F7] dark:bg-[#171717]" aria-hidden="true" />
+          <div className="lg:hidden flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/80 border border-slate-300/90 dark:border-neutral-700">
             <Link
               href={`/${shop?.slug || product?.shopSlug || "marketpoint"}`}
               className="flex items-center gap-3 min-w-0 flex-1"
             >
-              <Avatar className="h-10 w-10 rounded-xl border border-slate-200/80 shrink-0">
+              <Avatar className="h-10 w-10 rounded-xl border border-slate-300/90 dark:border-neutral-700 shrink-0">
                 <AvatarImage src={shop?.logoUrl} className="object-cover" />
                 <AvatarFallback className="rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold">
                   {shop?.name?.substring(0, 1) || "T"}
@@ -1130,8 +1232,8 @@ export default function ProductDetailPage() {
                         shopRatingAvg > 0
                           ? shopRatingAvg
                           : reviewStats.totalReviews > 0 && reviewStats.ratingAvg > 0
-                          ? reviewStats.ratingAvg
-                          : Number(shop?.ratingAvg || shop?.rating || 0);
+                            ? reviewStats.ratingAvg
+                            : Number(shop?.ratingAvg || shop?.rating || 0);
                       return effectiveRating > 0 ? effectiveRating.toFixed(1) : "0.0";
                     })()}
                   </span>
@@ -1160,13 +1262,14 @@ export default function ProductDetailPage() {
           </div>
 
           {/* Deskripsi & Ulasan Sections */}
-          <div className="space-y-6 pt-4 border-t border-slate-200/45">
+          <div className="sm:hidden -mx-3.5 h-2 bg-[#F2F4F7] dark:bg-[#171717]" aria-hidden="true" />
+          <div className="space-y-6 sm:pt-4 sm:border-t sm:border-dashed sm:border-slate-300 dark:sm:border-neutral-700">
             {/* Deskripsi Produk */}
             <div className="space-y-2.5">
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-[15px] sm:text-base font-bold text-slate-900">
                 Deskripsi Produk
               </h3>
-              <div className="prose prose-sm max-w-none text-slate-700 text-[13px] sm:text-sm font-normal leading-relaxed">
+              <div className="prose max-w-none text-slate-700 text-sm sm:text-[15px] font-normal leading-relaxed">
                 {product.description ? (
                   <div
                     className="whitespace-pre-line break-words leading-relaxed"
@@ -1175,11 +1278,11 @@ export default function ProductDetailPage() {
                 ) : product.shortDescription ? (
                   <p className="whitespace-pre-line break-words leading-relaxed">{product.shortDescription}</p>
                 ) : (
-                  <p className="text-slate-400 italic text-xs">Tidak ada deskripsi rinci untuk produk ini.</p>
+                  <p className="text-slate-400 italic text-sm">Tidak ada deskripsi rinci untuk produk ini.</p>
                 )}
 
                 {product.demoUrl && (
-                  <div className="pt-3 mt-3 border-t border-slate-100">
+                  <div className="pt-3 mt-3 border-t border-dashed border-slate-300 dark:border-neutral-700">
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
                       Link Demo / Preview
                     </p>
@@ -1198,13 +1301,14 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Ulasan Pembeli Section */}
-            <div className="pt-5 border-t border-slate-200/45 space-y-4">
-              <h3 className="text-sm font-bold text-slate-900">
+            <div className="sm:hidden -mx-3.5 h-2 bg-[#F2F4F7] dark:bg-[#171717]" aria-hidden="true" />
+            <div className="sm:pt-5 sm:border-t sm:border-dashed sm:border-slate-300 dark:sm:border-neutral-700 space-y-4">
+              <h3 className="text-[15px] sm:text-base font-bold text-slate-900">
                 Ulasan Pembeli ({reviewStats.totalReviews})
               </h3>
 
               {/* Rating Summary Breakdown Card */}
-              <Card className="border-border/80 border shadow-xs rounded-2xl bg-white p-4 sm:p-5 overflow-hidden space-y-4">
+              <Card className="border-slate-300/90 dark:border-neutral-700 border shadow-xs rounded-2xl bg-white p-4 sm:p-5 overflow-hidden space-y-4">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
                   {/* Left Column: Big Rating & Satisfaction */}
                   <div className="space-y-1 shrink-0">
@@ -1329,7 +1433,7 @@ export default function ProductDetailPage() {
                 </div>
 
                 {/* Card Footer Badge */}
-                <div className="pt-3 border-t border-border/50 flex items-center justify-center gap-2 text-[10px] text-muted-foreground font-medium">
+                <div className="pt-3 border-t border-dashed border-slate-300 dark:border-neutral-700 flex items-center justify-center gap-2 text-[10px] text-muted-foreground font-medium">
                   <span className="h-px bg-border/60 flex-1" />
                   <span className="flex items-center gap-1 font-semibold text-muted-foreground">
                     <CheckCircle2 className="w-3 h-3 text-[#00AA5B]" /> Rating & Ulasan Terverifikasi Pembeli
@@ -1393,9 +1497,28 @@ export default function ProductDetailPage() {
 
                 <div className="space-y-3.5">
                   {loadingReviews ? (
-                    <div className="text-center py-10 space-y-2">
-                      <Loader2 className="w-5 h-5 animate-spin text-[#00AA5B] mx-auto" />
-                      <p className="text-xs font-medium text-muted-foreground">Memuat ulasan...</p>
+                    <div className="space-y-3">
+                      {[1, 2, 3].map((i) => (
+                        <div
+                          key={i}
+                          className="p-4 rounded-2xl bg-white dark:bg-[#141414] border border-slate-300/90 dark:border-neutral-700 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                              <Skeleton className="w-9 h-9 rounded-full shrink-0" />
+                              <div className="space-y-1.5">
+                                <Skeleton className="h-3.5 w-28 rounded-md" />
+                                <Skeleton className="h-3 w-20 rounded-md" />
+                              </div>
+                            </div>
+                            <Skeleton className="h-3.5 w-20 rounded-md" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Skeleton className="h-3.5 w-full rounded-md" />
+                            <Skeleton className="h-3.5 w-4/5 rounded-md" />
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   ) : realReviews.length === 0 ? (
                     <div className="text-center py-10 px-4 rounded-2xl bg-white border border-border/70 space-y-2 shadow-2xs">
@@ -1513,7 +1636,7 @@ export default function ProductDetailPage() {
                   };
 
                   return (
-                    <div className="flex items-center justify-center pt-4 border-t border-border/40 text-xs">
+                    <div className="flex items-center justify-center pt-4 border-t border-dashed border-slate-300 dark:border-neutral-700 text-xs">
                       <div className="flex items-center justify-center gap-1 sm:gap-2 text-muted-foreground font-semibold flex-wrap">
                         <button
                           type="button"
@@ -1565,14 +1688,81 @@ export default function ProductDetailPage() {
         </div>
 
         {/* Column 3: Sticky Atur Jumlah & Ringkasan Card (Desktop Only) */}
-        <div className="hidden lg:block lg:col-span-3 lg:sticky lg:top-24 space-y-3">
-          <div className="border border-slate-200/90 bg-white rounded-2xl p-4 space-y-4">
+        <div ref={desktopSidebarRef} className="hidden lg:block lg:col-span-3 lg:sticky lg:top-24 space-y-3">
+          {/* Desktop Flash Sale Banner above Atur jumlah dan catatan */}
+          {activeFlashSale && (
+            <div
+              className={cn(
+                "relative overflow-hidden bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] p-3.5 text-white shadow-[0_6px_20px_-6px_rgba(255,56,92,0.45)] transition-[border-radius] duration-150",
+                isSidebarSticky ? "rounded-t-none rounded-b-2xl" : "rounded-2xl"
+              )}
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-amber-300/25 blur-2xl"
+              />
+              <div className="relative z-10 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center font-black italic text-sm tracking-wide leading-none uppercase drop-shadow-xs shrink-0">
+                    <span>F</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/assets/icon/bolt.gif"
+                      alt="L"
+                      className="w-3.5 h-3.5 -mx-0.5 object-contain shrink-0"
+                    />
+                    <span>ASH</span>
+                    <span className="ml-1 font-extrabold not-italic text-amber-200">SALE</span>
+                  </span>
+
+                  <div className="inline-flex items-center gap-1 bg-black/25 backdrop-blur-sm border border-white/15 px-2 py-0.5 rounded-full shrink-0">
+                    <Clock className="w-3 h-3 text-amber-200 shrink-0" />
+                    <span className="font-mono text-white font-bold text-[11px] tabular-nums tracking-tight">
+                      {formatCountdown(Math.max(0, Math.floor((activeFlashSale.endTimeMs - nowTime) / 1000)))}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="w-full bg-black/20 rounded-full h-2 overflow-hidden p-[1px]">
+                    <div
+                      className="bg-gradient-to-r from-amber-200 via-white to-white h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${activeFlashSale.sold > 0
+                          ? Math.max(8, Math.min(100, Math.round((activeFlashSale.sold / (activeFlashSale.quota || 1)) * 100)))
+                          : 4
+                          }%`,
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <span className="inline-flex items-center gap-1 text-white/95">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/assets/icon/fire.gif"
+                        alt=""
+                        className="w-3.5 h-3.5 object-contain shrink-0"
+                      />
+                      {activeFlashSale.remainingQuota <= 5
+                        ? `Sisa ${activeFlashSale.remainingQuota}`
+                        : `Tersedia ${activeFlashSale.remainingQuota} kuota`}
+                    </span>
+                    <span className="text-white/90 tabular-nums">
+                      Terjual {activeFlashSale.sold}/{activeFlashSale.quota}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="border border-slate-300 dark:border-neutral-700 bg-white dark:bg-[#141414] rounded-2xl p-4 space-y-4">
             <h3 className="text-[13.5px] font-bold text-slate-900">
               Atur jumlah dan catatan
             </h3>
 
             {selectedVariant?.name && (
-              <div className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-2.5 py-2 border border-slate-100">
+              <div className="flex items-center justify-between text-xs bg-slate-50 dark:bg-neutral-900 rounded-lg px-2.5 py-2 border border-slate-200 dark:border-neutral-700">
                 <span className="text-slate-500">Varian</span>
                 <span className="font-semibold text-slate-800 truncate max-w-[140px]">
                   {selectedVariant.name}
@@ -1582,7 +1772,7 @@ export default function ProductDetailPage() {
 
             {/* Atur Jumlah Selector */}
             <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center border border-slate-200 rounded-lg p-0.5 bg-white">
+              <div className="inline-flex items-center border border-slate-300 dark:border-neutral-700 rounded-lg p-0.5 bg-white dark:bg-[#141414]">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -1614,7 +1804,7 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Price & Subtotal Section */}
-            <div className="pt-3 border-t border-slate-100">
+            <div className="pt-3 border-t border-dashed border-slate-300 dark:border-neutral-700">
               <div className="flex items-end justify-between">
                 <span className="text-xs font-medium text-slate-500 pb-0.5">Subtotal</span>
                 <div className="text-right">
@@ -1660,7 +1850,7 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Chat | Wishlist | Share Bar */}
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-around text-xs font-semibold text-slate-700">
+            <div className="pt-3 border-t border-dashed border-slate-300 dark:border-neutral-700 flex items-center justify-around text-xs font-semibold text-slate-700">
               <button
                 type="button"
                 onClick={handleContactSeller}
@@ -1670,7 +1860,7 @@ export default function ProductDetailPage() {
                 <span>Chat</span>
               </button>
 
-              <span className="h-3.5 w-px bg-slate-200" aria-hidden="true" />
+              <span className="h-3.5 w-px bg-slate-300 dark:bg-neutral-700" aria-hidden="true" />
 
               <button
                 type="button"
@@ -1684,7 +1874,7 @@ export default function ProductDetailPage() {
                 <span>Wishlist</span>
               </button>
 
-              <span className="h-3.5 w-px bg-slate-200" aria-hidden="true" />
+              <span className="h-3.5 w-px bg-slate-300 dark:bg-neutral-700" aria-hidden="true" />
 
               <button
                 type="button"
@@ -1702,7 +1892,9 @@ export default function ProductDetailPage() {
 
       {/* Lainnya di Toko Ini Section */}
       {otherShopProducts.length > 0 && (
-        <section className="mt-10 pt-8 border-t border-slate-200/45 space-y-4">
+        <>
+          <div className="sm:hidden mt-6 -mx-3.5 h-2 bg-[#F2F4F7] dark:bg-[#171717]" aria-hidden="true" />
+          <section className="mt-6 sm:mt-10 sm:pt-8 sm:border-t sm:border-dashed sm:border-slate-300 dark:sm:border-neutral-700 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Store className="w-5 h-5 text-[#00AA5B]" />
@@ -1735,7 +1927,8 @@ export default function ProductDetailPage() {
             }))}
             nowTime={Date.now()}
           />
-        </section>
+          </section>
+        </>
       )}
 
       {/* Floating Action Bar - Mobile Only */}
@@ -1807,7 +2000,7 @@ export default function ProductDetailPage() {
           <SheetHeader className="text-left border-b border-slate-100 pb-3">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="relative h-14 w-14 rounded-xl overflow-hidden border border-slate-200/80 shrink-0 bg-slate-50">
+                <div className="relative h-14 w-14 rounded-xl overflow-hidden border border-slate-300/90 dark:border-neutral-700 shrink-0 bg-slate-50">
                   <Image
                     src={images[0]?.imageUrl || "https://picsum.photos/seed/placeholder/200/200"}
                     alt={product.title}
@@ -1864,7 +2057,7 @@ export default function ProductDetailPage() {
           )}
 
           {/* Atur Jumlah Selector */}
-          <div className="space-y-2 pt-2 border-t border-border/50">
+          <div className="space-y-2 pt-2 border-t border-dashed border-slate-300 dark:border-neutral-700">
             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Atur Jumlah</p>
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center border border-border rounded-xl p-1 bg-muted/20">
@@ -1895,7 +2088,7 @@ export default function ProductDetailPage() {
           </div>
 
           {/* Price & Subtotal Section */}
-          <div className="pt-3 border-t border-border/50 space-y-1">
+          <div className="pt-3 border-t border-dashed border-slate-300 dark:border-neutral-700 space-y-1">
             <div className="flex items-end justify-between">
               <span className="text-xs font-medium text-muted-foreground pb-0.5">Subtotal</span>
               <div className="text-right">

@@ -40,13 +40,9 @@ const EMAIL_HEAD_STYLES = `
         text-align: center !important;
         box-sizing: border-box !important;
       }
-      .detail-label, .detail-val {
-        display: block !important;
-        width: 100% !important;
-        text-align: left !important;
-      }
-      .detail-label { padding-bottom: 2px !important; }
-      .detail-val { padding-top: 0 !important; padding-bottom: 12px !important; }
+      .detail-box { padding: 4px 14px !important; }
+      .detail-label { font-size: 12px !important; padding-right: 10px !important; }
+      .detail-val { font-size: 12.5px !important; }
     }
   </style>`;
 
@@ -253,33 +249,38 @@ export function renderNewDeviceAlertEmailHtml({
     </p>
 
     <!-- Rounded Detail Card -->
-    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; margin: 0 0 20px 0; font-size: 13px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; border-collapse: separate; margin: 0 0 20px 0; font-size: 13px;">
       <tr>
-        <td style="padding: 6px 18px;">
+        <td style="background-color: #f3f4f6; padding: 9px 18px; border-bottom: 1px solid #e5e7eb; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280;">
+          Rincian Login
+        </td>
+      </tr>
+      <tr>
+        <td class="detail-box" style="padding: 4px 18px;">
           <table width="100%" cellpadding="0" cellspacing="0" border="0">
             <tr>
-              <td class="detail-label" style="padding: 10px 0; color: #6b7280; width: 42%; border-bottom: 1px solid #e5e7eb;">Perangkat</td>
-              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; border-bottom: 1px solid #e5e7eb;">${deviceName}</td>
+              <td class="detail-label" style="padding: 11px 12px 11px 0; color: #6b7280; vertical-align: top; white-space: nowrap; border-bottom: 1px solid #e5e7eb;">Perangkat</td>
+              <td class="detail-val" align="right" style="padding: 11px 0; color: #111827; font-weight: 600; vertical-align: top; word-break: break-word; border-bottom: 1px solid #e5e7eb;">${deviceName}</td>
             </tr>
             <tr>
-              <td class="detail-label" style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Browser / Sistem</td>
-              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; border-bottom: 1px solid #e5e7eb;">${browser} · ${os}</td>
+              <td class="detail-label" style="padding: 11px 12px 11px 0; color: #6b7280; vertical-align: top; white-space: nowrap; border-bottom: 1px solid #e5e7eb;">Browser / Sistem</td>
+              <td class="detail-val" align="right" style="padding: 11px 0; color: #111827; font-weight: 600; vertical-align: top; word-break: break-word; border-bottom: 1px solid #e5e7eb;">${browser} · ${os}</td>
             </tr>
             <tr>
-              <td class="detail-label" style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Perkiraan Lokasi</td>
-              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; border-bottom: 1px solid #e5e7eb;">${location}</td>
+              <td class="detail-label" style="padding: 11px 12px 11px 0; color: #6b7280; vertical-align: top; white-space: nowrap; border-bottom: 1px solid #e5e7eb;">Perkiraan Lokasi</td>
+              <td class="detail-val" align="right" style="padding: 11px 0; color: #111827; font-weight: 600; vertical-align: top; word-break: break-word; border-bottom: 1px solid #e5e7eb;">${location}</td>
             </tr>
             ${
               ipAddress
                 ? `<tr>
-                    <td class="detail-label" style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Alamat IP</td>
-                    <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; font-family: ${MONO_STACK}; border-bottom: 1px solid #e5e7eb;">${ipAddress}</td>
+                    <td class="detail-label" style="padding: 11px 12px 11px 0; color: #6b7280; vertical-align: top; white-space: nowrap; border-bottom: 1px solid #e5e7eb;">Alamat IP</td>
+                    <td class="detail-val" align="right" style="padding: 11px 0; color: #111827; font-weight: 600; font-family: ${MONO_STACK}; vertical-align: top; word-break: break-all; border-bottom: 1px solid #e5e7eb;">${ipAddress}</td>
                   </tr>`
                 : ""
             }
             <tr>
-              <td class="detail-label" style="padding: 10px 0; color: #6b7280;">Waktu Login</td>
-              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600;">${activityTimeStr}</td>
+              <td class="detail-label" style="padding: 11px 12px 11px 0; color: #6b7280; vertical-align: top; white-space: nowrap;">Waktu Login</td>
+              <td class="detail-val" align="right" style="padding: 11px 0; color: #111827; font-weight: 600; vertical-align: top;">${activityTimeStr}</td>
             </tr>
           </table>
         </td>
@@ -389,21 +390,26 @@ export function renderSecurityAlertEmailHtml({
     </p>
 
     <!-- Rounded Detail Card -->
-    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; margin: 0 0 20px 0; font-size: 13px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; border-collapse: separate; margin: 0 0 20px 0; font-size: 13px;">
       <tr>
-        <td style="padding: 6px 18px;">
+        <td style="background-color: #f3f4f6; padding: 9px 18px; border-bottom: 1px solid #e5e7eb; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280;">
+          Rincian Aktivitas
+        </td>
+      </tr>
+      <tr>
+        <td class="detail-box" style="padding: 4px 18px;">
           <table width="100%" cellpadding="0" cellspacing="0" border="0">
             <tr>
-              <td class="detail-label" style="padding: 10px 0; color: #6b7280; width: 40%; border-bottom: 1px solid #e5e7eb;">Jenis Aktivitas</td>
-              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; border-bottom: 1px solid #e5e7eb;">${detailVal}</td>
+              <td class="detail-label" style="padding: 11px 12px 11px 0; color: #6b7280; vertical-align: top; white-space: nowrap; border-bottom: 1px solid #e5e7eb;">Jenis Aktivitas</td>
+              <td class="detail-val" align="right" style="padding: 11px 0; color: #111827; font-weight: 600; vertical-align: top; word-break: break-word; border-bottom: 1px solid #e5e7eb;">${detailVal}</td>
             </tr>
             <tr>
-              <td class="detail-label" style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Akun Email</td>
-              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; word-break: break-all; border-bottom: 1px solid #e5e7eb;">${email}</td>
+              <td class="detail-label" style="padding: 11px 12px 11px 0; color: #6b7280; vertical-align: top; white-space: nowrap; border-bottom: 1px solid #e5e7eb;">Akun Email</td>
+              <td class="detail-val" align="right" style="padding: 11px 0; color: #111827; font-weight: 600; vertical-align: top; word-break: break-all; border-bottom: 1px solid #e5e7eb;">${email}</td>
             </tr>
             <tr>
-              <td class="detail-label" style="padding: 10px 0; color: #6b7280;">Waktu Perubahan</td>
-              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600;">${activityTimeStr}</td>
+              <td class="detail-label" style="padding: 11px 12px 11px 0; color: #6b7280; vertical-align: top; white-space: nowrap;">Waktu Perubahan</td>
+              <td class="detail-val" align="right" style="padding: 11px 0; color: #111827; font-weight: 600; vertical-align: top;">${activityTimeStr}</td>
             </tr>
           </table>
         </td>

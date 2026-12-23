@@ -59,6 +59,9 @@ interface ProductVariantItem {
   name: string;
   price: number;
   fileUrl?: string;
+  stockCount?: number;
+  licenseKeys?: string[];
+  licenseKeysText?: string;
 }
 
 interface ProductItem {
@@ -139,17 +142,19 @@ export default function MerchantProductsPage() {
   const handleAddVariant = () => {
     setFormVariants((prev) => [
       ...prev,
-      { id: Math.random().toString(36).substring(7), name: "", price: 0, fileUrl: "" },
+      { id: Math.random().toString(36).substring(7), name: "", price: 0, fileUrl: "", licenseKeysText: "" },
     ]);
   };
 
-  const handleUpdateVariant = (index: number, field: "name" | "price" | "fileUrl", value: any) => {
+  const handleUpdateVariant = (index: number, field: "name" | "price" | "fileUrl" | "licenseKeysText", value: any) => {
     setFormVariants((prev) => {
       const updated = [...prev];
       if (field === "price") {
         updated[index] = { ...updated[index], price: Number(value) || 0 };
       } else if (field === "fileUrl") {
         updated[index] = { ...updated[index], fileUrl: String(value || "") };
+      } else if (field === "licenseKeysText") {
+        updated[index] = { ...updated[index], licenseKeysText: String(value || "") };
       } else {
         updated[index] = { ...updated[index], name: String(value || "") };
       }
@@ -316,12 +321,21 @@ export default function MerchantProductsPage() {
     }
 
     if (prod.attributes?.variants && Array.isArray(prod.attributes.variants) && prod.attributes.variants.length > 0) {
+      const hasPerVariantKeys = prod.attributes.variants.some(
+        (v: any) => Array.isArray(v.licenseKeys) && v.licenseKeys.length > 0
+      );
       setFormVariants(
-        prod.attributes.variants.map((v: any) => ({
+        prod.attributes.variants.map((v: any, idx: number) => ({
           id: v.id || Math.random().toString(36).substring(7),
           name: v.name || "Default",
           price: Number(v.price) || 0,
           fileUrl: v.fileUrl || "",
+          stockCount: v.stockCount !== undefined ? Number(v.stockCount) : undefined,
+          licenseKeysText: Array.isArray(v.licenseKeys)
+            ? v.licenseKeys.join("\n")
+            : (!hasPerVariantKeys && idx === 0 && Array.isArray(prod.licenseKeys)
+                ? prod.licenseKeys.join("\n")
+                : ""),
         }))
       );
     } else {
@@ -331,6 +345,8 @@ export default function MerchantProductsPage() {
           name: "Default",
           price: Number(prod.price) || 0,
           fileUrl: prod.files?.[0]?.fileUrl || "",
+          stockCount: prod.stockCount,
+          licenseKeysText: Array.isArray(prod.licenseKeys) ? prod.licenseKeys.join("\n") : "",
         },
       ]);
     }
@@ -362,11 +378,14 @@ export default function MerchantProductsPage() {
     }
 
     if (formStockType === "SINGLE_USE" && !editingProduct) {
-      const singleUseLines = formLicenseKeysText
-        .split("\n")
-        .map((l) => l.trim())
-        .filter((l) => l.length > 0);
-      if (singleUseLines.length === 0) return false;
+      const totalVariantLines = formVariants.reduce((sum, v) => {
+        const lines = (v.licenseKeysText || "")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0);
+        return sum + lines.length;
+      }, 0);
+      if (totalVariantLines === 0) return false;
     }
 
     return true;
@@ -377,7 +396,6 @@ export default function MerchantProductsPage() {
     formImages,
     formVariants,
     formStockType,
-    formLicenseKeysText,
     editingProduct,
   ]);
 
@@ -451,28 +469,33 @@ export default function MerchantProductsPage() {
       }
     }
 
-    const singleUseLines = formLicenseKeysText
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
+    const validVariants = formVariants
+      .filter((v) => v.name.trim().length > 0 && v.price >= 0)
+      .map((v) => {
+        const variantLines = (v.licenseKeysText || "")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0);
+        return {
+          id: v.id,
+          name: v.name.trim(),
+          price: Number(v.price),
+          fileUrl: (v.fileUrl || "").trim(),
+          stockCount: formStockType === "SINGLE_USE" ? variantLines.length : 9999,
+          ...(formStockType === "SINGLE_USE" ? { licenseKeys: variantLines } : {}),
+        };
+      });
+
+    const singleUseLines = validVariants.flatMap((v) => v.licenseKeys || []);
 
     if (formStockType === "SINGLE_USE" && singleUseLines.length === 0 && !editingProduct) {
       toast({
         variant: "destructive",
         title: "Stok Akun Wajib Diisi",
-        description: "Masukkan setidaknya 1 baris akun/lisensi di kolom Single Use.",
+        description: "Masukkan setidaknya 1 baris akun/lisensi pada salah satu varian.",
       });
       return;
     }
-
-    const validVariants = formVariants
-      .filter((v) => v.name.trim().length > 0 && v.price >= 0)
-      .map((v) => ({
-        id: v.id,
-        name: v.name.trim(),
-        price: Number(v.price),
-        fileUrl: (v.fileUrl || "").trim(),
-      }));
 
     if (validVariants.length === 0) {
       toast({
@@ -1334,31 +1357,32 @@ export default function MerchantProductsPage() {
                           </p>
                         </div>
                       )}
+                      {formStockType === "SINGLE_USE" && (
+                        <div className="space-y-1.5 pt-2 border-t border-border/50 dark:border-white/[0.06]">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-[11px] font-semibold text-muted-foreground">
+                              Daftar Akun / Lisensi Varian (1 Baris = 1 Stok)
+                            </Label>
+                            <Badge variant="outline" className="text-[10px] font-bold text-[#00AA5B] border-[#00AA5B]/30 tabular-nums">
+                              {(variant.licenseKeysText || "").split("\n").map((l) => l.trim()).filter(Boolean).length} Stok
+                            </Badge>
+                          </div>
+                          <Textarea
+                            placeholder={`user1@gmail.com:pass123\nuser2@gmail.com:pass456\nLICENSE-KEY-ABC-123`}
+                            value={variant.licenseKeysText || ""}
+                            onChange={(e) => handleUpdateVariant(idx, "licenseKeysText", e.target.value)}
+                            className="min-h-[84px] rounded-xl text-xs font-mono bg-white dark:bg-[#141414] border-border/70 dark:border-white/[0.08] resize-y"
+                          />
+                          <p className="text-[10px] text-muted-foreground">
+                            Setiap baris akun/lisensi khusus untuk varian ini dan diberikan eksklusif ke 1 pembeli.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
               )}
             </div>
-
-            {formStockType === "SINGLE_USE" && (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-foreground">Daftar Akun / Lisensi (1 Baris = 1 Stok)</Label>
-                  <Badge variant="outline" className="text-[10px] font-bold text-[#00AA5B] border-[#00AA5B]/30 tabular-nums">
-                    {formLicenseKeysText.split("\n").map((l) => l.trim()).filter(Boolean).length} Stok
-                  </Badge>
-                </div>
-                <Textarea
-                  placeholder={`user1@gmail.com:pass123\nuser2@gmail.com:pass456\nLICENSE-KEY-ABC-123`}
-                  value={formLicenseKeysText}
-                  onChange={(e) => setFormLicenseKeysText(e.target.value)}
-                  className="min-h-[100px] rounded-xl text-xs font-mono bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08] resize-y"
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Setiap baris akun/lisensi akan diberikan secara eksklusif ke 1 pembeli saja.
-                </p>
-              </div>
-            )}
           </div>
 
           <div className="p-3.5 sm:p-4 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-t border-border/60 dark:border-white/[0.06] shrink-0 flex justify-end gap-2">

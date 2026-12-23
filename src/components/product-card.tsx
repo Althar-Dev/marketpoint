@@ -334,30 +334,40 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
 
             {/* Price */}
             <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-baseline gap-1 flex-wrap">
                 {isFlashSale ? (
                   <>
-                    {/* Mobile: Plain colored flash sale price + Diskon badge */}
-                    <span className="sm:hidden text-[13px] font-extrabold text-[#FF385C] leading-tight">
-                      Rp {price.toLocaleString("id-ID")}
+                    {/* Mobile: Inline coral ticket icon + compact price + strikethrough + % */}
+                    <span className="sm:hidden inline-flex items-baseline gap-0.5 text-[#FF385C]">
+                      <CouponPriceIcon className="w-3 h-3 shrink-0 self-center mr-0.5" />
+                      <span className="text-[10px] font-extrabold leading-none">Rp</span>
+                      <span className="text-[12.5px] font-extrabold leading-tight tabular-nums">
+                        {price.toLocaleString("id-ID")}
+                      </span>
                     </span>
-                    <span className="sm:hidden inline-flex items-center gap-1 px-1.5 py-[2px] rounded bg-[#FFE4E8] text-[#FF385C] text-[9.5px] font-bold leading-tight">
-                      <CouponPriceIcon className="w-3 h-3" />
-                      <span>Diskon</span>
-                    </span>
+                    {originalPrice && originalPrice > price && (
+                      <>
+                        <span className="sm:hidden text-[9.5px] font-medium text-muted-foreground line-through tabular-nums leading-none">
+                          Rp{originalPrice.toLocaleString("id-ID")}
+                        </span>
+                        <span className="sm:hidden text-[9.5px] font-extrabold text-[#FF385C] tabular-nums leading-none">
+                          {Math.round(((originalPrice - price) / originalPrice) * 100)}%
+                        </span>
+                      </>
+                    )}
                     {/* Desktop: PromoPriceBadge */}
                     <div className="hidden sm:inline-flex">
                       <PromoPriceBadge price={price} size="sm" className="sm:text-[13px]" />
                     </div>
                   </>
                 ) : (
-                  <span className="text-[13px] sm:text-[13.5px] font-bold text-[#000000] leading-tight">
+                  <span className="text-[12px] sm:text-[13.5px] font-bold text-[#000000] leading-tight tabular-nums">
                     Rp {price.toLocaleString("id-ID")}
                   </span>
                 )}
               </div>
               {!isFlashSale && originalPrice && originalPrice > price && (
-                <p className="text-[9px] sm:text-[10px] text-muted-foreground line-through opacity-60 leading-none">
+                <p className="text-[9px] sm:text-[10px] text-muted-foreground line-through opacity-60 leading-none tabular-nums">
                   Rp {originalPrice.toLocaleString("id-ID")}
                 </p>
               )}
