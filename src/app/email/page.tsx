@@ -267,6 +267,7 @@ export default function EmailManagementPage() {
   const [isSendingInlineReply, setIsSendingInlineReply] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Data States (Bersih tanpa mock/placeholder)
@@ -1044,6 +1045,27 @@ export default function EmailManagementPage() {
   };
 
   // Tandai Semua Email di Folder Aktif Sebagai Sudah Dibaca
+  const handleToggleSingleRead = async (email: EmailItem, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const nextUnread = !email.isUnread;
+    setEmails((prev) =>
+      prev.map((item) => (item.id === email.id ? { ...item, isUnread: nextUnread } : item))
+    );
+    if (selectedEmail?.id === email.id) {
+      setSelectedEmail((prev) => (prev ? { ...prev, isUnread: nextUnread } : prev));
+    }
+    try {
+      await fetch("/api/mail", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: nextUnread ? "mark_unread" : "mark_read",
+          id: email.id,
+        }),
+      });
+    } catch {}
+  };
+
   const handleMarkAllAsRead = async () => {
     setEmails((prev) =>
       prev.map((e) => (e.folder === activeFolder ? { ...e, isUnread: false } : e))
@@ -1472,9 +1494,62 @@ export default function EmailManagementPage() {
     return decodeQuotedPrintable(extracted);
   };
 
+  // Helper mendeteksi payload lampiran biner Base64 (mis. Laporan Agregat DMARC .zip / .gz dari Google)
+  const detectBase64ArchivePayload = (content: string = "") => {
+    const compact = content.replace(/\s+/g, "");
+    if (compact.length < 60) return null;
+    const isZip = compact.startsWith("UEsDB");
+    const isGzip = compact.startsWith("H4sIA");
+    if (!isZip && !isGzip) return null;
+    if (!/^[A-Za-z0-9+/=]+$/.test(compact)) return null;
+    const approxBytes = Math.floor((compact.length * 3) / 4);
+    const sizeKb = approxBytes >= 1024 ? `${(approxBytes / 1024).toFixed(1)} KB` : `${approxBytes} B`;
+    return {
+      ext: isZip ? "zip" : "gz",
+      mime: isZip ? "application/zip" : "application/gzip",
+      sizeKb,
+      cleanBase64: compact,
+    };
+  };
+
+  const handleDownloadBase64Archive = (cleanBase64: string, ext: string, mime: string, subject: string) => {
+    try {
+      const binaryStr = atob(cleanBase64);
+      const len = binaryStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const safeName = (subject || "lampiran-email")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 50);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${safeName || "dmarc-report"}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Gagal Mengunduh Lampiran",
+        description: "Format data lampiran Base64 tidak valid.",
+      });
+    }
+  };
+
   // Helper membuat cuplikan teks (snippet/preview) yang bersih, bebas dari CSS, tag HTML, dan MIME artifacts
   const getCleanEmailSnippet = (previewText: string = "", contentText: string = "", maxLen: number = 100) => {
     let raw = previewText || "";
+    const archiveCheck = detectBase64ArchivePayload(raw) || detectBase64ArchivePayload(contentText);
+    if (archiveCheck) {
+      return `Lampiran file arsip (.${archiveCheck.ext}, ${archiveCheck.sizeKb}) — Laporan DMARC / Lampiran Biner`;
+    }
     const hasArtifacts =
       !raw ||
       raw.includes("{color:") ||
@@ -1694,264 +1769,410 @@ export default function EmailManagementPage() {
   const trashCount = emails.filter((e) => e.folder === "trash").length;
 
   return (
-    <div className="flex flex-col h-full w-full bg-white font-body overflow-hidden">
-      <header className="h-14 border-b border-border bg-white px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4 shrink-0 z-40">
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <Button
-            variant="ghost"
-            size="icon"
+    <div className="flex flex-col h-full w-full bg-[#F6F8FC] dark:bg-[#0A0A0A] font-body overflow-hidden">
+      {/* ======================================================== */}
+      {/* 1. GMAIL-STYLE TOP HEADER (Desktop Bar + Mobile Pill)    */}
+      {/* ======================================================== */}
+      {/* Mobile Floating Search Pill Header (< lg) */}
+      <header className="lg:hidden px-3 pt-2.5 pb-1.5 bg-[#F6F8FC] dark:bg-[#0A0A0A] shrink-0 z-40">
+        <div className="h-12 px-2 rounded-full bg-white dark:bg-[#141414] border border-slate-200/80 dark:border-[#2A2A2A] shadow-[0_1px_4px_rgba(15,23,42,0.08)] flex items-center gap-1.5">
+          <button
+            type="button"
             onClick={() => setIsMobileSidebarOpen(true)}
-            className="lg:hidden h-9 w-9 rounded-xl text-foreground hover:bg-muted/60"
+            className="h-9 w-9 rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-100 active:scale-95 transition-all shrink-0 cursor-pointer"
             title="Buka Menu"
           >
             <Menu className="w-5 h-5" />
-          </Button>
+          </button>
 
-          <Link href="/" className="flex items-center gap-2 group">
+          <input
+            type="text"
+            placeholder="Telusuri di email"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="flex-1 min-w-0 bg-transparent text-[14px] font-normal text-slate-900 placeholder:text-slate-500 focus:outline-none px-1"
+          />
+
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="h-8 w-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 shrink-0 cursor-pointer"
+              title="Hapus pencarian"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="h-8 w-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 shrink-0 cursor-pointer"
+              title="Perbarui Email"
+            >
+              <RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin text-[#00AA5B]")} />
+            </button>
+          )}
+
+          <Link
+            href="/"
+            title="Kembali ke MarketPointID"
+            className="h-8 w-8 rounded-full bg-emerald-50 border border-emerald-200/70 flex items-center justify-center shrink-0 mr-0.5 overflow-hidden"
+          >
+            <img
+              src="/assets/img/logo.png"
+              alt="MarketPointID"
+              className="h-5 w-5 object-contain"
+            />
+          </Link>
+        </div>
+      </header>
+
+      {/* Desktop Gmail Header (>= lg) */}
+      <header className="hidden lg:flex h-16 px-4 items-center justify-between gap-4 bg-[#F6F8FC] dark:bg-[#0A0A0A] shrink-0 z-40">
+        {/* Left: Hamburger Collapse + Brand */}
+        <div className="flex items-center gap-3 w-60 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+            className="h-10 w-10 rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer shrink-0"
+            title={isSidebarCollapsed ? "Perluas Menu" : "Ciutkan Menu"}
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          <Link href="/" className="flex items-center gap-2.5 group min-w-0">
             <img
               src="/assets/img/logo.png"
               alt="MarketPointID Logo"
-              className="h-6 sm:h-7 w-auto transition-transform group-hover:scale-105"
+              className="h-7 w-auto object-contain transition-transform group-hover:scale-105 shrink-0"
             />
-            <div className="h-4 w-px bg-border hidden sm:block" />
-            <span className="text-[11px] sm:text-xs font-black tracking-tight text-foreground uppercase hidden sm:inline">
-              Mail Service
-            </span>
+            <div className="flex items-baseline gap-1 leading-none truncate">
+              <span className="font-headline font-bold text-[18px] tracking-tight text-slate-800">
+                MarketPoint<span className="text-[#00AA5B]">Mail</span>
+              </span>
+            </div>
           </Link>
         </div>
-        <div className="flex-1 max-w-xl mx-auto px-1 sm:px-2">
-          <div className="relative flex items-center w-full">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-            <Input
+
+        {/* Center: Gmail Wide Search Pill */}
+        <div className="flex-1 max-w-2xl">
+          <div className="relative flex items-center w-full h-11 rounded-full bg-[#EAF1FB]/90 dark:bg-[#1A1A1A] hover:bg-[#E2ECF9] focus-within:bg-white focus-within:shadow-[0_1px_6px_rgba(32,33,36,0.2)] border border-transparent focus-within:border-slate-200/80 transition-all">
+            <Search className="w-[18px] h-[18px] absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+            <input
               type="text"
-              placeholder="Cari dalam kotak masuk, pengirim, atau subjek..."
+              placeholder="Telusuri email, pengirim, atau subjek..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9.5 pl-10 pr-9 rounded-full bg-slate-100/80 border-transparent hover:bg-slate-100 focus:bg-white focus:border-[#00AA5B] focus:ring-2 focus:ring-[#00AA5B]/20 text-xs font-medium transition-all w-full"
+              className="w-full h-full bg-transparent pl-11 pr-10 text-[14px] font-normal text-slate-900 placeholder:text-slate-500 focus:outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-muted-foreground hover:text-foreground"
+                className="absolute right-3 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 cursor-pointer"
+                title="Hapus pencarian"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
         </div>
-        <div className="flex items-center shrink-0">
-          <Button
-            variant="ghost"
-            size="icon"
+
+        {/* Right: Quick Action Icons */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
             onClick={handleRefresh}
             title="Perbarui Email"
-            className="h-9 w-9 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/50"
+            className="h-10 w-10 rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer"
           >
-            <RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin text-[#00AA5B]")} />
-          </Button>
+            <RefreshCw className={cn("w-[18px] h-[18px]", isRefreshing && "animate-spin text-[#00AA5B]")} />
+          </button>
+          <button
+            type="button"
+            onClick={() => handleViewChange("settings")}
+            title="Pengaturan SMTP"
+            className={cn(
+              "h-10 w-10 rounded-full flex items-center justify-center transition-colors cursor-pointer",
+              viewMode === "settings"
+                ? "bg-[#D3F5E4] text-[#054A29]"
+                : "text-slate-600 hover:bg-slate-200/70"
+            )}
+          >
+            <Settings2 className="w-[18px] h-[18px]" />
+          </button>
+          <Link
+            href="/"
+            title="Kembali ke MarketPointID"
+            className="ml-1 h-9 px-3 rounded-full bg-white border border-slate-200/90 hover:bg-slate-50 flex items-center gap-2 text-xs font-semibold text-slate-700 transition-colors"
+          >
+            <span className="h-2 w-2 rounded-full bg-[#00AA5B]" />
+            <span>marketpoint.id</span>
+          </Link>
         </div>
       </header>
+
       <div className="flex flex-1 overflow-hidden h-full relative">
         {isMobileSidebarOpen && (
           <div
             onClick={() => setIsMobileSidebarOpen(false)}
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 lg:hidden animate-in fade-in duration-200"
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 lg:hidden animate-in fade-in duration-200"
           />
         )}
 
-        {/* SIDEBAR NAVIGATION (Desktop Static + Mobile Slide-Over) */}
-        <aside className={cn(
-          "w-64 border-r border-border bg-slate-50/70 flex flex-col shrink-0 h-full transition-transform duration-200 ease-out z-50",
-          "fixed inset-y-0 left-0 bg-white lg:bg-slate-50/70 lg:static lg:translate-x-0 shadow-xl lg:shadow-none",
-          isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-        )}>
-
-          {/* Header Mobile Drawer */}
-          <div className="lg:hidden p-4 border-b border-border flex items-center justify-between">
-            <span className="text-xs font-black text-slate-900 uppercase tracking-wider">Navigasi Email</span>
-            <Button
-              variant="ghost"
-              size="icon"
+        {/* ======================================================== */}
+        {/* 2. GMAIL SIDEBAR NAVIGATION (Desktop + Mobile Drawer)    */}
+        {/* ======================================================== */}
+        <aside
+          className={cn(
+            "flex flex-col shrink-0 h-full transition-all duration-200 ease-out z-50",
+            "fixed inset-y-0 left-0 w-[280px] bg-white lg:bg-[#F6F8FC] dark:bg-[#141414] lg:dark:bg-[#0A0A0A] lg:static shadow-2xl lg:shadow-none",
+            isSidebarCollapsed ? "lg:w-[72px]" : "lg:w-64",
+            isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          )}
+        >
+          {/* Mobile Drawer Header */}
+          <div className="lg:hidden px-5 py-4 border-b border-slate-200/80 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <img src="/assets/img/logo.png" alt="MarketPointID" className="h-6 w-auto object-contain" />
+              <span className="font-headline font-bold text-base tracking-tight text-slate-900">
+                MarketPoint<span className="text-[#00AA5B]">Mail</span>
+              </span>
+            </div>
+            <button
+              type="button"
               onClick={() => setIsMobileSidebarOpen(false)}
-              className="h-8 w-8 rounded-lg"
+              className="h-8 w-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 cursor-pointer"
             >
               <X className="w-4 h-4" />
-            </Button>
+            </button>
           </div>
 
-          {/* Action Button: Tulis Pesan */}
-          <div className="p-4 space-y-4">
-            <Button
+          {/* Gmail Compose FAB Button */}
+          <div className={cn("pt-3 pb-3", isSidebarCollapsed ? "lg:px-2 px-4" : "px-3 lg:pr-4")}>
+            <button
+              type="button"
               onClick={() => {
                 setIsComposeOpen(true);
                 setIsMobileSidebarOpen(false);
               }}
-              className="w-full bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white font-bold rounded-xl h-10 gap-2 shadow-sm transition-all active:scale-98"
+              title="Tulis Pesan Baru"
+              className={cn(
+                "flex items-center justify-center gap-3 rounded-2xl bg-[#D3F5E4] hover:bg-[#C2EED9] active:scale-[0.98] text-[#054A29] font-semibold text-sm transition-all cursor-pointer shadow-[0_1px_3px_rgba(15,23,42,0.12)] hover:shadow-[0_3px_8px_rgba(15,23,42,0.16)]",
+                isSidebarCollapsed ? "lg:h-12 lg:w-12 lg:mx-auto h-12 px-5" : "h-12 lg:h-[52px] px-5 w-auto"
+              )}
             >
-              <Plus className="w-4 h-4" /> Tulis Pesan
-            </Button>
+              <Pencil className="w-[18px] h-[18px] shrink-0" />
+              <span className={cn(isSidebarCollapsed && "lg:hidden")}>Tulis</span>
+            </button>
+          </div>
 
-            {/* Folder Links */}
-            <div className="space-y-1">
+          {/* Scrollable Sidebar Nav */}
+          <div className="flex-1 overflow-y-auto no-scrollbar pb-4">
+            {/* Primary Folders (Gmail rounded-r-full pills) */}
+            <nav className={cn("space-y-0.5", isSidebarCollapsed ? "lg:px-2 px-2" : "pr-3 pl-2 lg:pl-0")}>
               <button
+                type="button"
                 onClick={() => handleFolderChange("inbox")}
+                title="Kotak Masuk"
                 className={cn(
-                  "w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
+                  "w-full flex items-center justify-between h-9 transition-colors cursor-pointer text-[13.5px]",
+                  isSidebarCollapsed
+                    ? "lg:justify-center lg:px-0 lg:rounded-full px-4 rounded-full"
+                    : "pl-4 lg:pl-6 pr-3.5 rounded-full lg:rounded-l-none lg:rounded-r-full",
                   viewMode === "inbox" && activeFolder === "inbox"
-                    ? "bg-white text-[#00AA5B] shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:bg-slate-200/50"
+                    ? "bg-[#D3F5E4]/85 text-[#044927] font-bold"
+                    : "text-slate-700 hover:bg-slate-200/60 font-medium"
                 )}
               >
-                <div className="flex items-center gap-3">
-                  <Inbox className="w-4 h-4" /> Kotak Masuk
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Inbox className="w-[18px] h-[18px] shrink-0" />
+                  <span className={cn("truncate", isSidebarCollapsed && "lg:hidden")}>Kotak Masuk</span>
                 </div>
                 {unreadCount > 0 && (
-                  <Badge className="bg-[#00AA5B] text-white border-none text-[10px] font-bold px-1.5 py-0 h-4.5 rounded-full">
+                  <span className={cn("text-xs font-bold tabular-nums", isSidebarCollapsed && "lg:hidden")}>
                     {unreadCount}
-                  </Badge>
+                  </span>
                 )}
               </button>
 
               <button
+                type="button"
                 onClick={() => handleFolderChange("sent")}
+                title="Terkirim"
                 className={cn(
-                  "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
+                  "w-full flex items-center gap-3.5 h-9 transition-colors cursor-pointer text-[13.5px]",
+                  isSidebarCollapsed
+                    ? "lg:justify-center lg:px-0 lg:rounded-full px-4 rounded-full"
+                    : "pl-4 lg:pl-6 pr-3.5 rounded-full lg:rounded-l-none lg:rounded-r-full",
                   viewMode === "inbox" && activeFolder === "sent"
-                    ? "bg-white text-[#00AA5B] shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:bg-slate-200/50"
+                    ? "bg-[#D3F5E4]/85 text-[#044927] font-bold"
+                    : "text-slate-700 hover:bg-slate-200/60 font-medium"
                 )}
               >
-                <Send className="w-4 h-4" /> Terkirim
+                <Send className="w-[18px] h-[18px] shrink-0" />
+                <span className={cn("truncate", isSidebarCollapsed && "lg:hidden")}>Terkirim</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => handleFolderChange("drafts")}
+                title="Draft"
                 className={cn(
-                  "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
+                  "w-full flex items-center gap-3.5 h-9 transition-colors cursor-pointer text-[13.5px]",
+                  isSidebarCollapsed
+                    ? "lg:justify-center lg:px-0 lg:rounded-full px-4 rounded-full"
+                    : "pl-4 lg:pl-6 pr-3.5 rounded-full lg:rounded-l-none lg:rounded-r-full",
                   viewMode === "inbox" && activeFolder === "drafts"
-                    ? "bg-white text-[#00AA5B] shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:bg-slate-200/50"
+                    ? "bg-[#D3F5E4]/85 text-[#044927] font-bold"
+                    : "text-slate-700 hover:bg-slate-200/60 font-medium"
                 )}
               >
-                <FileText className="w-4 h-4" /> Draft
+                <FileText className="w-[18px] h-[18px] shrink-0" />
+                <span className={cn("truncate", isSidebarCollapsed && "lg:hidden")}>Draft</span>
               </button>
 
-              {/* Folder Sampah (Trash) */}
               <button
+                type="button"
                 onClick={() => handleFolderChange("trash")}
+                title="Sampah"
                 className={cn(
-                  "w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
+                  "w-full flex items-center justify-between h-9 transition-colors cursor-pointer text-[13.5px]",
+                  isSidebarCollapsed
+                    ? "lg:justify-center lg:px-0 lg:rounded-full px-4 rounded-full"
+                    : "pl-4 lg:pl-6 pr-3.5 rounded-full lg:rounded-l-none lg:rounded-r-full",
                   viewMode === "inbox" && activeFolder === "trash"
-                    ? "bg-white text-rose-600 shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:bg-slate-200/50"
+                    ? "bg-rose-100/90 text-rose-700 font-bold"
+                    : "text-slate-700 hover:bg-slate-200/60 font-medium"
                 )}
               >
-                <div className="flex items-center gap-3">
-                  <Trash2 className="w-4 h-4" /> Sampah
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Trash2 className="w-[18px] h-[18px] shrink-0" />
+                  <span className={cn("truncate", isSidebarCollapsed && "lg:hidden")}>Sampah</span>
                 </div>
                 {trashCount > 0 && (
-                  <span className="text-[10px] text-muted-foreground font-mono font-bold">
+                  <span className={cn("text-xs font-semibold text-slate-500 tabular-nums", isSidebarCollapsed && "lg:hidden")}>
                     {trashCount}
                   </span>
                 )}
               </button>
+            </nav>
+
+            {/* Section Divider: Engine & Delivery */}
+            <div className={cn("mt-5 pt-4 border-t border-slate-200/70", isSidebarCollapsed ? "lg:px-2 px-2" : "pr-3 pl-2 lg:pl-0")}>
+              <p
+                className={cn(
+                  "text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5",
+                  isSidebarCollapsed ? "lg:hidden px-4" : "pl-4 lg:pl-6"
+                )}
+              >
+                Layanan &amp; SMTP
+              </p>
+
+              <div className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => handleViewChange("delivery")}
+                  title="Log Auto-Delivery"
+                  className={cn(
+                    "w-full flex items-center justify-between h-9 transition-colors cursor-pointer text-[13px]",
+                    isSidebarCollapsed
+                      ? "lg:justify-center lg:px-0 lg:rounded-full px-4 rounded-full"
+                      : "pl-4 lg:pl-6 pr-3.5 rounded-full lg:rounded-l-none lg:rounded-r-full",
+                    viewMode === "delivery"
+                      ? "bg-[#D3F5E4]/85 text-[#044927] font-bold"
+                      : "text-slate-700 hover:bg-slate-200/60 font-medium"
+                  )}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <Zap className="w-[17px] h-[17px] text-amber-500 shrink-0" />
+                    <span className={cn("truncate", isSidebarCollapsed && "lg:hidden")}>Log Auto-Delivery</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleViewChange("preview")}
+                  title="Preview Template"
+                  className={cn(
+                    "w-full flex items-center gap-3.5 h-9 transition-colors cursor-pointer text-[13px]",
+                    isSidebarCollapsed
+                      ? "lg:justify-center lg:px-0 lg:rounded-full px-4 rounded-full"
+                      : "pl-4 lg:pl-6 pr-3.5 rounded-full lg:rounded-l-none lg:rounded-r-full",
+                    viewMode === "preview"
+                      ? "bg-[#D3F5E4]/85 text-[#044927] font-bold"
+                      : "text-slate-700 hover:bg-slate-200/60 font-medium"
+                  )}
+                >
+                  <Eye className="w-[17px] h-[17px] text-[#00AA5B] shrink-0" />
+                  <span className={cn("truncate", isSidebarCollapsed && "lg:hidden")}>Preview Template</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleViewChange("accounts")}
+                  title="Manajemen Akun"
+                  className={cn(
+                    "w-full flex items-center gap-3.5 h-9 transition-colors cursor-pointer text-[13px]",
+                    isSidebarCollapsed
+                      ? "lg:justify-center lg:px-0 lg:rounded-full px-4 rounded-full"
+                      : "pl-4 lg:pl-6 pr-3.5 rounded-full lg:rounded-l-none lg:rounded-r-full",
+                    viewMode === "accounts"
+                      ? "bg-[#D3F5E4]/85 text-[#044927] font-bold"
+                      : "text-slate-700 hover:bg-slate-200/60 font-medium"
+                  )}
+                >
+                  <UserPlus className="w-[17px] h-[17px] shrink-0" />
+                  <span className={cn("truncate", isSidebarCollapsed && "lg:hidden")}>Manajemen Akun</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleViewChange("settings")}
+                  title="Pengaturan SMTP"
+                  className={cn(
+                    "w-full flex items-center justify-between h-9 transition-colors cursor-pointer text-[13px]",
+                    isSidebarCollapsed
+                      ? "lg:justify-center lg:px-0 lg:rounded-full px-4 rounded-full"
+                      : "pl-4 lg:pl-6 pr-3.5 rounded-full lg:rounded-l-none lg:rounded-r-full",
+                    viewMode === "settings"
+                      ? "bg-[#D3F5E4]/85 text-[#044927] font-bold"
+                      : "text-slate-700 hover:bg-slate-200/60 font-medium"
+                  )}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <Sliders className="w-[17px] h-[17px] text-[#00AA5B] shrink-0" />
+                    <span className={cn("truncate", isSidebarCollapsed && "lg:hidden")}>Pengaturan SMTP</span>
+                  </div>
+                  <span
+                    className={cn(
+                      "text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700",
+                      isSidebarCollapsed && "lg:hidden"
+                    )}
+                  >
+                    {smtpForm.mode === "custom_smtp" ? "Relay" : "Direct"}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
 
-          <Separator className="bg-border/60" />
-
-          {/* Infrastructure & Delivery Section */}
-          <div className="p-4 space-y-3">
-            <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-widest px-1">
-              Engine & Delivery
-            </p>
-            <div className="space-y-1">
-              <button
-                onClick={() => handleViewChange("delivery")}
-                className={cn(
-                  "w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
-                  viewMode === "delivery"
-                    ? "bg-white text-[#00AA5B] shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:bg-slate-200/50"
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <Zap className="w-4 h-4 text-amber-500" /> Log Auto-Delivery
-                </div>
-                <span className="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded-md font-bold">Auto</span>
-              </button>
-
-              <button
-                onClick={() => handleViewChange("preview")}
-                className={cn(
-                  "w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
-                  viewMode === "preview"
-                    ? "bg-white text-[#00AA5B] shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:bg-slate-200/50"
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <Eye className="w-4 h-4 text-emerald-600" /> Preview Template
-                </div>
-                <span className="text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded-md font-bold">Live</span>
-              </button>
-
-              <button
-                onClick={() => handleViewChange("accounts")}
-                className={cn(
-                  "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
-                  viewMode === "accounts"
-                    ? "bg-white text-[#00AA5B] shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:bg-slate-200/50"
-                )}
-              >
-                <UserPlus className="w-4 h-4" /> Manajemen Akun
-              </button>
-
-              <button
-                onClick={() => handleViewChange("settings")}
-                className={cn(
-                  "w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all",
-                  viewMode === "settings"
-                    ? "bg-white text-[#00AA5B] shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:bg-slate-200/50"
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <Sliders className="w-4 h-4 text-emerald-600" /> Pengaturan SMTP
-                </div>
-                <span className="text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded-md font-bold">
-                  {smtpForm.mode === "custom_smtp" ? "Relay" : "Direct"}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Cloud Usage Card di Bawah (Real-time Cloudflare R2) */}
-          <div className="mt-auto p-4 space-y-3">
+          {/* Gmail-Style Compact Storage Meter */}
+          <div className={cn("mt-auto p-3", isSidebarCollapsed && "lg:px-2")}>
             <button
               type="button"
               onClick={() => setIsStorageDetailOpen(true)}
-              className="w-full text-left bg-white border border-border/80 rounded-2xl p-3.5 space-y-2.5 shadow-2xs hover:shadow-md hover:border-[#00AA5B]/40 transition-all cursor-pointer group active:scale-[0.99]"
-              title="Klik untuk rincian Cloud Storage (Cloudflare R2)"
+              className={cn(
+                "w-full text-left rounded-xl p-2.5 hover:bg-slate-200/60 transition-colors cursor-pointer group",
+                isSidebarCollapsed && "lg:flex lg:items-center lg:justify-center lg:p-2"
+              )}
+              title="Rincian Cloud Storage (Cloudflare R2)"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider group-hover:text-foreground transition-colors">
-                  Cloud Storage
-                </span>
-                <HardDrive className={cn("w-3.5 h-3.5 text-[#00AA5B] transition-transform group-hover:scale-110", isLoadingStorage && "animate-spin")} />
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[11px] font-black text-slate-900">
-                  <span>
-                    {storageStats ? `${storageStats.usedFormatted} / ${storageStats.limitFormatted}` : "53.4 MB / 30 GB"}
-                  </span>
-                  <span className="text-[#00AA5B]">
-                    {storageStats ? storageStats.percentageLabel : "0.2%"}
-                  </span>
-                </div>
-                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+              {isSidebarCollapsed ? (
+                <HardDrive className={cn("w-4.5 h-4.5 text-[#00AA5B] hidden lg:block", isLoadingStorage && "animate-spin")} />
+              ) : null}
+              <div className={cn("space-y-1.5", isSidebarCollapsed && "lg:hidden")}>
+                <div className="w-full bg-slate-200/90 h-1.5 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-[#00AA5B] rounded-full transition-all duration-500"
                     style={{
@@ -1959,15 +2180,23 @@ export default function EmailManagementPage() {
                     }}
                   />
                 </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-600">
+                  <span className="truncate font-medium">
+                    {storageStats ? `${storageStats.usedFormatted} dari ${storageStats.limitFormatted}` : "53.4 MB dari 30 GB"}
+                  </span>
+                  <span className="font-semibold text-[#00AA5B] shrink-0 ml-1">
+                    {storageStats ? storageStats.percentageLabel : "0.2%"}
+                  </span>
+                </div>
               </div>
             </button>
           </div>
         </aside>
 
         {/* ======================================================== */}
-        {/* 3. MAIN PANE CONTENT                                     */}
+        {/* 3. MAIN PANE CONTENT (Elevated Gmail White Canvas)       */}
         {/* ======================================================== */}
-        <main className="flex-1 flex flex-col min-w-0 bg-white h-full overflow-hidden">
+        <main className="flex-1 flex flex-col min-w-0 bg-white lg:rounded-2xl lg:mr-3 lg:mb-3 lg:border lg:border-slate-200/70 lg:shadow-[0_1px_2px_rgba(15,23,42,0.05)] h-full overflow-hidden">
 
           {/* VIEW MODE 1: LOG AUTO-DELIVERY PRODUK (RESPONSIF & COMPACT DENGAN AKSI) */}
           {viewMode === "delivery" ? (
@@ -2723,36 +2952,70 @@ export default function EmailManagementPage() {
               <EmailTemplatePreview />
             </div>
 
-            /* VIEW MODE 3: DETAIL EMAIL TERPILIH */
+            /* VIEW MODE 3: DETAIL EMAIL TERPILIH (GMAIL READING PANE) */
           ) : selectedEmail ? (
-            <div className="flex flex-col h-full animate-in fade-in duration-200 bg-white">
-              {/* Detail Header Action Bar (Clean & Fully Functional) */}
-              <div className="h-11 sm:h-12 px-2.5 sm:px-4 border-b border-slate-200/80 flex items-center justify-between bg-white shrink-0">
-                <div className="flex items-center gap-1 text-slate-600">
+            <div className="flex flex-col h-full animate-in fade-in duration-150 bg-white">
+              {/* Gmail Detail Top Action Toolbar */}
+              <div className="h-12 px-2 sm:px-4 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
+                <div className="flex items-center gap-0.5 sm:gap-1 text-slate-600">
                   <button
                     type="button"
                     onClick={() => setSelectedEmail(null)}
-                    title="Kembali ke kotak masuk"
-                    className="p-1.5 sm:p-2 rounded-full hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+                    title="Kembali"
+                    className="h-9 w-9 rounded-full flex items-center justify-center hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
                   >
-                    <ArrowLeft className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                    <ArrowLeft className="w-[18px] h-[18px]" />
                   </button>
+
+                  {selectedEmail.folder === "trash" && (
+                    <button
+                      type="button"
+                      onClick={() => handleRestoreEmail(selectedEmail)}
+                      title="Pulihkan ke Kotak Masuk"
+                      className="h-9 w-9 rounded-full flex items-center justify-center hover:bg-emerald-50 hover:text-[#00AA5B] transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-[17px] h-[17px]" />
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => handleDeleteEmail(selectedEmail)}
                     title={selectedEmail.folder === "trash" ? "Hapus Permanen" : "Hapus"}
-                    className="p-1.5 sm:p-2 rounded-full hover:bg-slate-100 hover:text-rose-600 transition-colors cursor-pointer"
+                    className="h-9 w-9 rounded-full flex items-center justify-center hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                    <Trash2 className="w-[17px] h-[17px]" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handleToggleSingleRead(selectedEmail, e)}
+                    title={selectedEmail.isUnread ? "Tandai Sudah Dibaca" : "Tandai Belum Dibaca"}
+                    className="h-9 w-9 rounded-full flex items-center justify-center hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+                  >
+                    {selectedEmail.isUnread ? (
+                      <MailOpen className="w-[17px] h-[17px]" />
+                    ) : (
+                      <Mail className="w-[17px] h-[17px]" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handlePrintEmail}
+                    title="Cetak Email"
+                    className="hidden sm:flex h-9 w-9 rounded-full items-center justify-center hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+                  >
+                    <Printer className="w-[17px] h-[17px]" />
                   </button>
                 </div>
 
                 {/* Right Pagination: 1 dari N < > */}
-                <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-slate-500 font-normal">
-                  <span className="hidden sm:inline">
+                <div className="flex items-center gap-1 sm:gap-2 text-xs text-slate-500 font-normal">
+                  <span className="tabular-nums">
                     {Math.max(1, filteredEmails.findIndex(e => e.id === selectedEmail.id) + 1)} dari {filteredEmails.length || 1}
                   </span>
-                  <div className="flex items-center gap-0.5">
+                  <div className="flex items-center">
                     <button
                       type="button"
                       disabled={filteredEmails.findIndex(e => e.id === selectedEmail.id) <= 0}
@@ -2760,10 +3023,10 @@ export default function EmailManagementPage() {
                         const idx = filteredEmails.findIndex(e => e.id === selectedEmail.id);
                         if (idx > 0) setSelectedEmail(filteredEmails[idx - 1]);
                       }}
-                      title="Lebih lama"
-                      className="p-1 rounded-full hover:bg-slate-100 disabled:opacity-30 text-slate-600 cursor-pointer"
+                      title="Lebih baru"
+                      className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-slate-100 disabled:opacity-30 text-slate-600 cursor-pointer"
                     >
-                      <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
@@ -2772,40 +3035,38 @@ export default function EmailManagementPage() {
                         const idx = filteredEmails.findIndex(e => e.id === selectedEmail.id);
                         if (idx < filteredEmails.length - 1) setSelectedEmail(filteredEmails[idx + 1]);
                       }}
-                      title="Lebih baru"
-                      className="p-1 rounded-full hover:bg-slate-100 disabled:opacity-30 text-slate-600 cursor-pointer"
+                      title="Lebih lama"
+                      className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-slate-100 disabled:opacity-30 text-slate-600 cursor-pointer"
                     >
-                      <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* Detail Message Body - Authentic Canvas (Responsive & Mobile Friendly) */}
-              <div className="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4 bg-white">
+              {/* Detail Message Body - Authentic Gmail Reading Canvas */}
+              <div className="flex-1 overflow-y-auto px-4 sm:px-7 lg:px-10 py-4 sm:py-5 bg-white">
                 <div className="w-full">
-                  {/* Subject Row */}
-                  <div className="pb-2.5 mb-3 flex items-start justify-between gap-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h1 className="text-sm sm:text-base lg:text-lg font-semibold text-slate-900 tracking-tight leading-snug">
+                  {/* Gmail Subject Header */}
+                  <div className="pb-4 mb-2 flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h1 className="text-lg sm:text-[22px] font-normal text-slate-900 tracking-[-0.01em] leading-snug">
                         {normalizeEmailSubject(selectedEmail.subject) || "(Tanpa Subjek)"}
                       </h1>
-                      <div className="flex items-center gap-1">
-                        <span className="bg-slate-100 text-slate-700 text-[10px] sm:text-xs px-2 py-0.5 rounded font-medium inline-flex items-center">
-                          {selectedEmail.folder === "inbox"
-                            ? "Kotak Masuk"
-                            : selectedEmail.folder === "sent"
-                              ? "Terkirim"
-                              : selectedEmail.folder === "trash"
-                                ? "Sampah"
-                                : "Draft"}
+                      <span className="bg-slate-100 text-slate-600 text-[11px] px-2 py-0.5 rounded font-medium inline-flex items-center">
+                        {selectedEmail.folder === "inbox"
+                          ? "Kotak Masuk"
+                          : selectedEmail.folder === "sent"
+                            ? "Terkirim"
+                            : selectedEmail.folder === "trash"
+                              ? "Sampah"
+                              : "Draft"}
+                      </span>
+                      {activeThreadMessages.length > 1 && (
+                        <span className="text-xs text-slate-400 font-normal">
+                          ({activeThreadMessages.length})
                         </span>
-                        {activeThreadMessages.length > 1 && (
-                          <span className="text-[10px] sm:text-xs text-slate-500 font-normal">
-                            ({activeThreadMessages.length})
-                          </span>
-                        )}
-                      </div>
+                      )}
                     </div>
                   </div>
 
@@ -2814,10 +3075,13 @@ export default function EmailManagementPage() {
                     {activeThreadMessages.map((msg, idx) => {
                       const isLastMessage = idx === activeThreadMessages.length - 1;
                       const sanitizedContent = cleanDisplayEmailContent(msg.content);
+                      const base64Archive = detectBase64ArchivePayload(sanitizedContent);
+                      const isDmarcReport = /report domain:|dmarc/i.test(msg.subject || "");
                       const isFullTemplate =
-                        sanitizedContent.includes("<!DOCTYPE") ||
-                        sanitizedContent.includes("<html") ||
-                        sanitizedContent.includes("<table");
+                        !base64Archive &&
+                        (sanitizedContent.includes("<!DOCTYPE") ||
+                          sanitizedContent.includes("<html") ||
+                          sanitizedContent.includes("<table"));
                       let htmlToRender = isFullTemplate ? sanitizedContent : null;
                       if (htmlToRender) {
                         htmlToRender = htmlToRender.includes('<meta name="viewport"')
@@ -2943,16 +3207,66 @@ export default function EmailManagementPage() {
                             </div>
                           )}
 
-                          {/* Message Body Content - Responsive margins ml-0 sm:ml-10 */}
-                          <div className="mt-2.5 sm:mt-3 ml-0 sm:ml-10 lg:ml-11 space-y-2.5">
-                            {htmlToRender ? (
-                              <div className="w-full rounded-xl overflow-hidden border border-slate-200 shadow-2xs bg-white">
+                          {/* Message Body Content - Seamless Borderless Gmail Canvas */}
+                          <div className="mt-3 ml-0 sm:ml-11 space-y-2.5">
+                            {base64Archive ? (
+                              <div className="max-w-xl rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                                <div className="flex items-start gap-3">
+                                  <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[#00AA5B] flex items-center justify-center shrink-0">
+                                    <Package className="w-5 h-5" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-[13.5px] font-semibold text-slate-900 leading-snug">
+                                      {isDmarcReport
+                                        ? "Laporan Agregat DMARC (Lampiran Arsip)"
+                                        : `Lampiran File Arsip (.${base64Archive.ext.toUpperCase()})`}
+                                    </p>
+                                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                                      {isDmarcReport
+                                        ? "Email otomatis ini dikirim oleh penyedia email (Google/DMARC) berisi file XML laporan keamanan domain yang dikompresi dalam format arsip (tanpa isi teks)."
+                                        : "Pesan ini hanya berisi file lampiran biner terenkode Base64 tanpa teks isi."}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-3 rounded-lg bg-white border border-slate-200/90 px-3.5 py-2.5">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <FileText className="w-4 h-4 text-[#00AA5B] shrink-0" />
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-semibold text-slate-800 truncate">
+                                        {isDmarcReport ? `dmarc-report-marketpoint.${base64Archive.ext}` : `lampiran.${base64Archive.ext}`}
+                                      </p>
+                                      <p className="text-[11px] text-slate-500">
+                                        {base64Archive.sizeKb} • {base64Archive.mime}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() =>
+                                      handleDownloadBase64Archive(
+                                        base64Archive.cleanBase64,
+                                        base64Archive.ext,
+                                        base64Archive.mime,
+                                        msg.subject
+                                      )
+                                    }
+                                    className="h-8 px-3 rounded-lg bg-[#00AA5B] hover:bg-[#00924c] text-white text-xs font-semibold gap-1.5 shrink-0 cursor-pointer"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    Unduh .{base64Archive.ext}
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : htmlToRender ? (
+                              <div className="w-full overflow-hidden bg-white">
                                 <iframe
                                   ref={isLastMessage ? emailIframeRef : undefined}
                                   srcDoc={htmlToRender}
                                   title={`Pesan Email - ${msg.subject}`}
                                   className="w-full border-0 block"
-                                  style={{ minHeight: "450px", height: "600px" }}
+                                  style={{ minHeight: "420px", height: "560px" }}
                                   sandbox="allow-same-origin allow-popups"
                                 />
                               </div>
@@ -3143,20 +3457,18 @@ export default function EmailManagementPage() {
               </div>
             </div>
 
-            /* VIEW MODE 4: DAFTAR EMAIL (INBOX / SENT / DRAFTS / TRASH) */
+            /* VIEW MODE 4: DAFTAR EMAIL (GMAIL INBOX / SENT / DRAFTS / TRASH) */
           ) : (
-            <div className="flex flex-col h-full animate-in fade-in duration-200">
-
-              {/* Folder Label Header / Bulk Action Bar */}
+            <div className="flex flex-col h-full animate-in fade-in duration-150 bg-white relative">
+              {/* Gmail Top Action Toolbar */}
               {selectedMailIds.length > 0 ? (
-                <div className="h-10 px-3 sm:px-4 border-b border-emerald-200 bg-emerald-50/90 flex items-center justify-between text-xs font-bold text-slate-800 shrink-0 animate-in fade-in duration-150">
+                <div className="h-12 px-3 sm:px-4 border-b border-emerald-200/80 bg-[#EAF7F0] flex items-center justify-between text-xs font-semibold text-slate-800 shrink-0">
                   <div className="flex items-center gap-2 sm:gap-3">
-                    {/* Master Checkbox & Preset Dropdown */}
-                    <div className="relative flex items-center gap-1">
+                    <div className="relative flex items-center">
                       <button
                         type="button"
                         onClick={handleToggleSelectAll}
-                        className="p-1 rounded hover:bg-emerald-200/60 text-[#00AA5B] transition-colors cursor-pointer"
+                        className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-emerald-200/60 text-[#00AA5B] transition-colors cursor-pointer"
                         title={
                           selectedMailIds.length === filteredEmails.length
                             ? "Batalkan semua pilihan"
@@ -3172,46 +3484,45 @@ export default function EmailManagementPage() {
                       <button
                         type="button"
                         onClick={() => setIsBulkSelectDropdownOpen(!isBulkSelectDropdownOpen)}
-                        className="p-0.5 rounded hover:bg-emerald-200/60 text-slate-700 transition-colors cursor-pointer"
+                        className="h-7 w-5 rounded flex items-center justify-center hover:bg-emerald-200/60 text-slate-600 transition-colors cursor-pointer"
                         title="Opsi Pilihan"
                       >
-                        <ChevronDown className="w-3 h-3" />
+                        <ChevronDown className="w-3.5 h-3.5" />
                       </button>
 
-                      {/* Dropdown Menu Preset */}
                       {isBulkSelectDropdownOpen && (
-                        <div className="absolute left-0 top-full mt-1 w-36 bg-white rounded-xl shadow-lg border border-border py-1 z-30 text-[11px] font-semibold text-slate-700 animate-in fade-in duration-100">
+                        <div className="absolute left-0 top-full mt-1 w-40 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-30 text-xs font-medium text-slate-700 animate-in fade-in duration-100">
                           <button
                             type="button"
                             onClick={() => handleSelectPreset("all")}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
+                            className="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
                           >
                             <span>Semua</span>
-                            <span className="text-[10px] text-muted-foreground">{filteredEmails.length}</span>
+                            <span className="text-[11px] text-slate-400">{filteredEmails.length}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleSelectPreset("unread")}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
+                            className="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
                           >
                             <span>Belum Dibaca</span>
-                            <span className="text-[10px] text-muted-foreground">{unreadInActiveFolder}</span>
+                            <span className="text-[11px] text-slate-400">{unreadInActiveFolder}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleSelectPreset("read")}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
+                            className="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
                           >
                             <span>Sudah Dibaca</span>
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-[11px] text-slate-400">
                               {filteredEmails.length - unreadInActiveFolder}
                             </span>
                           </button>
-                          <div className="h-px bg-border my-1" />
+                          <div className="h-px bg-slate-100 my-1" />
                           <button
                             type="button"
                             onClick={() => handleSelectPreset("none")}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-100 text-rose-600 cursor-pointer"
+                            className="w-full text-left px-3.5 py-2 hover:bg-slate-100 text-rose-600 cursor-pointer"
                           >
                             Batalkan Pilihan
                           </button>
@@ -3219,89 +3530,82 @@ export default function EmailManagementPage() {
                       )}
                     </div>
 
-                    <span className="font-black text-emerald-950 text-xs">
-                      {selectedMailIds.length} email dipilih
+                    <span className="font-bold text-[#054A29] text-xs sm:text-[13px]">
+                      {selectedMailIds.length} dipilih
                     </span>
                   </div>
 
-                  {/* Bulk Action Buttons */}
-                  <div className="flex items-center gap-1 sm:gap-1.5">
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                  {/* Contextual Bulk Action Icons */}
+                  <div className="flex items-center gap-0.5 sm:gap-1">
+                    <button
+                      type="button"
                       onClick={handleBulkMarkRead}
                       disabled={isProcessingBulk}
-                      className="h-7 px-2 text-[11px] font-bold text-slate-700 hover:text-emerald-700 hover:bg-emerald-100 rounded-lg gap-1 cursor-pointer"
+                      className="h-8 px-2.5 rounded-full hover:bg-emerald-200/60 text-slate-700 hover:text-[#054A29] inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer"
                       title="Tandai Sudah Dibaca"
                     >
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      <span className="hidden sm:inline">Tandai Dibaca</span>
-                    </Button>
+                      <MailOpen className="w-4 h-4" />
+                      <span className="hidden md:inline">Tandai Dibaca</span>
+                    </button>
 
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                    <button
+                      type="button"
                       onClick={handleBulkMarkUnread}
                       disabled={isProcessingBulk}
-                      className="h-7 px-2 text-[11px] font-bold text-slate-700 hover:text-blue-700 hover:bg-blue-100 rounded-lg gap-1 cursor-pointer"
+                      className="h-8 px-2.5 rounded-full hover:bg-emerald-200/60 text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer"
                       title="Tandai Belum Dibaca"
                     >
-                      <Mail className="w-3.5 h-3.5 text-blue-600" />
-                      <span className="hidden sm:inline">Belum Dibaca</span>
-                    </Button>
+                      <Mail className="w-4 h-4" />
+                      <span className="hidden md:inline">Belum Dibaca</span>
+                    </button>
 
-                    {activeFolder === "trash" ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
+                    {activeFolder === "trash" && (
+                      <button
+                        type="button"
                         onClick={handleBulkRestore}
                         disabled={isProcessingBulk}
-                        className="h-7 px-2 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 rounded-lg gap-1 cursor-pointer"
+                        className="h-8 px-2.5 rounded-full hover:bg-emerald-200/60 text-[#054A29] inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer"
                         title="Pulihkan ke Kotak Masuk"
                       >
-                        <RotateCcw className="w-3.5 h-3.5 text-emerald-600" />
-                        <span className="hidden sm:inline">Pulihkan</span>
-                      </Button>
-                    ) : null}
+                        <RotateCcw className="w-4 h-4" />
+                        <span className="hidden md:inline">Pulihkan</span>
+                      </button>
+                    )}
 
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                    <button
+                      type="button"
                       onClick={handleBulkDelete}
                       disabled={isProcessingBulk}
-                      className="h-7 px-2 text-[11px] font-bold text-rose-600 hover:bg-rose-100 rounded-lg gap-1 cursor-pointer"
+                      className="h-8 px-2.5 rounded-full hover:bg-rose-100 text-rose-600 inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer"
                       title={activeFolder === "trash" ? "Hapus Permanen" : "Pindahkan ke Sampah"}
                     >
-                      <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                      <span className="hidden sm:inline">
+                      <Trash2 className="w-4 h-4" />
+                      <span className="hidden md:inline">
                         {activeFolder === "trash" ? "Hapus Permanen" : "Hapus"}
                       </span>
-                    </Button>
+                    </button>
 
-                    <div className="h-4 w-px bg-emerald-300 mx-0.5" />
-
-                    <Button
-                      variant="ghost"
-                      size="icon"
+                    <button
+                      type="button"
                       onClick={() => setSelectedMailIds([])}
-                      className="h-7 w-7 text-muted-foreground hover:text-slate-900 rounded-lg cursor-pointer"
+                      className="h-8 w-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-200/60 hover:text-slate-900 cursor-pointer ml-1"
                       title="Batal Pilih"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </Button>
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               ) : (
-                <div className="h-10 px-4 border-b border-border/60 flex items-center justify-between bg-slate-50/50 text-[11px] font-bold text-muted-foreground shrink-0">
-                  <div className="flex items-center gap-2">
-                    {/* Master Checkbox Trigger */}
-                    <div className="relative flex items-center gap-0.5 mr-1">
+                <div className="h-12 px-3 sm:px-4 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
+                  <div className="flex items-center gap-1 sm:gap-2">
+                    {/* Gmail Select-All + Preset */}
+                    <div className="relative flex items-center">
                       <button
                         type="button"
                         onClick={handleToggleSelectAll}
                         disabled={filteredEmails.length === 0}
-                        className="p-1 rounded hover:bg-slate-200 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer disabled:opacity-40"
-                        title="Pilih Semua Email"
+                        className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer disabled:opacity-40"
+                        title="Pilih Semua"
                       >
                         <Square className="w-4 h-4" />
                       </button>
@@ -3309,38 +3613,37 @@ export default function EmailManagementPage() {
                         type="button"
                         onClick={() => setIsBulkSelectDropdownOpen(!isBulkSelectDropdownOpen)}
                         disabled={filteredEmails.length === 0}
-                        className="p-0.5 rounded hover:bg-slate-200 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer disabled:opacity-40"
+                        className="h-7 w-5 rounded flex items-center justify-center hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer disabled:opacity-40"
                         title="Opsi Pilihan"
                       >
-                        <ChevronDown className="w-3 h-3" />
+                        <ChevronDown className="w-3.5 h-3.5" />
                       </button>
 
-                      {/* Dropdown Menu Preset */}
                       {isBulkSelectDropdownOpen && (
-                        <div className="absolute left-0 top-full mt-1 w-36 bg-white rounded-xl shadow-lg border border-border py-1 z-30 text-[11px] font-semibold text-slate-700 animate-in fade-in duration-100">
+                        <div className="absolute left-0 top-full mt-1 w-40 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-30 text-xs font-medium text-slate-700 animate-in fade-in duration-100">
                           <button
                             type="button"
                             onClick={() => handleSelectPreset("all")}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
+                            className="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
                           >
                             <span>Semua</span>
-                            <span className="text-[10px] text-muted-foreground">{filteredEmails.length}</span>
+                            <span className="text-[11px] text-slate-400">{filteredEmails.length}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleSelectPreset("unread")}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
+                            className="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
                           >
                             <span>Belum Dibaca</span>
-                            <span className="text-[10px] text-muted-foreground">{unreadInActiveFolder}</span>
+                            <span className="text-[11px] text-slate-400">{unreadInActiveFolder}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleSelectPreset("read")}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
+                            className="w-full text-left px-3.5 py-2 hover:bg-slate-100 flex items-center justify-between cursor-pointer"
                           >
                             <span>Sudah Dibaca</span>
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-[11px] text-slate-400">
                               {filteredEmails.length - unreadInActiveFolder}
                             </span>
                           </button>
@@ -3348,182 +3651,97 @@ export default function EmailManagementPage() {
                       )}
                     </div>
 
-                    <span className="uppercase tracking-wider">
+                    <button
+                      type="button"
+                      onClick={handleRefresh}
+                      title="Muat ulang"
+                      className="hidden sm:flex h-8 w-8 rounded-full items-center justify-center hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin text-[#00AA5B]")} />
+                    </button>
+
+                    {activeFolder === "inbox" && unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllAsRead}
+                        title="Tandai semua sudah dibaca"
+                        className="h-8 px-2.5 rounded-full hover:bg-slate-100 text-xs font-medium text-slate-600 hover:text-[#00AA5B] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <MailOpen className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Tandai semua dibaca</span>
+                      </button>
+                    )}
+
+                    <span className="sm:hidden text-xs font-semibold text-slate-500 uppercase tracking-wide ml-1">
                       {activeFolder === "inbox"
                         ? "Kotak Masuk"
                         : activeFolder === "sent"
-                          ? "Email Terkirim"
+                          ? "Terkirim"
                           : activeFolder === "drafts"
-                            ? "Draft Pesan"
-                            : "Sampah"} ({filteredEmails.length})
+                            ? "Draft"
+                            : "Sampah"}
                     </span>
-                    {activeFolder === "inbox" && unreadCount > 0 && (
-                      <button
-                        onClick={handleMarkAllAsRead}
-                        className="text-[10px] text-[#00AA5B] hover:underline font-bold transition-colors cursor-pointer"
-                      >
-                        • Tandai Semua Dibaca
-                      </button>
-                    )}
                   </div>
-                  {searchQuery && (
-                    <span className="text-xs text-[#00AA5B] font-semibold">Hasil pencarian: &quot;{searchQuery}&quot;</span>
-                  )}
+
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    {searchQuery && (
+                      <span className="hidden md:inline text-xs text-[#00AA5B] font-medium truncate max-w-[200px]">
+                        &quot;{searchQuery}&quot;
+                      </span>
+                    )}
+                    <span className="tabular-nums text-[12px]">
+                      {filteredEmails.length > 0 ? `1–${filteredEmails.length} dari ${filteredEmails.length}` : "0 pesan"}
+                    </span>
+                  </div>
                 </div>
               )}
 
-              {/* Quick Filter Tabs (Semua, Belum Dibaca, Delivery, Support, Admin, No-Reply) */}
-              <div className="px-3 sm:px-4 py-2 border-b border-border/60 bg-white flex items-center gap-1.5 sm:gap-2 overflow-x-auto shrink-0">
-                {/* 1. Semua */}
-                <button
-                  type="button"
-                  onClick={() => setEmailCategoryFilter("all")}
-                  className={cn(
-                    "px-3 py-1 rounded-full text-[11px] font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer",
-                    emailCategoryFilter === "all"
-                      ? "bg-slate-900 text-white shadow-2xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
-                  )}
-                >
-                  <span>Semua</span>
-                  <span
-                    className={cn(
-                      "px-1.5 py-0.2 rounded-full text-[9px] font-bold",
-                      emailCategoryFilter === "all" ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
-                    )}
-                  >
-                    {emailsInActiveFolder.length}
-                  </span>
-                </button>
-
-                {/* 2. Belum Dibaca */}
-                <button
-                  type="button"
-                  onClick={() => setEmailCategoryFilter("unread")}
-                  className={cn(
-                    "px-3 py-1 rounded-full text-[11px] font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer",
-                    emailCategoryFilter === "unread"
-                      ? "bg-[#00AA5B] text-white shadow-2xs"
-                      : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-100"
-                  )}
-                >
-                  <Mail className="w-3 h-3" />
-                  <span>Belum Dibaca</span>
-                  {unreadInActiveFolder > 0 && (
-                    <span
+              {/* Gmail-Style Underline Category Tabs */}
+              <div className="border-b border-slate-200/80 bg-white flex items-center overflow-x-auto no-scrollbar shrink-0 px-1 sm:px-2">
+                {[
+                  { id: "all" as const, label: "Utama", icon: Inbox, count: emailsInActiveFolder.length },
+                  { id: "unread" as const, label: "Belum Dibaca", icon: Mail, count: unreadInActiveFolder },
+                  { id: "delivery" as const, label: "Delivery", icon: Package, count: deliveryInActiveFolder },
+                  { id: "support" as const, label: "Support", icon: Headphones, count: supportInActiveFolder },
+                  { id: "admin" as const, label: "Admin", icon: ShieldCheck, count: adminInActiveFolder },
+                  { id: "noreply" as const, label: "No-Reply", icon: Bell, count: noreplyInActiveFolder },
+                ].map((tab) => {
+                  const TabIcon = tab.icon;
+                  const isActive = emailCategoryFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setEmailCategoryFilter(tab.id)}
                       className={cn(
-                        "px-1.5 py-0.2 rounded-full text-[9px] font-bold",
-                        emailCategoryFilter === "unread" ? "bg-white/20 text-white" : "bg-emerald-200/60 text-emerald-800"
+                        "relative h-12 px-3.5 sm:px-5 flex items-center gap-2.5 text-[13px] transition-colors shrink-0 cursor-pointer hover:bg-slate-50",
+                        isActive ? "text-[#00AA5B] font-semibold" : "text-slate-600 font-medium"
                       )}
                     >
-                      {unreadInActiveFolder}
-                    </span>
-                  )}
-                </button>
-
-                {/* 3. Delivery */}
-                <button
-                  type="button"
-                  onClick={() => setEmailCategoryFilter("delivery")}
-                  className={cn(
-                    "px-3 py-1 rounded-full text-[11px] font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer",
-                    emailCategoryFilter === "delivery"
-                      ? "bg-amber-600 text-white shadow-2xs"
-                      : "bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-100"
-                  )}
-                >
-                  <Package className="w-3 h-3" />
-                  <span>Delivery</span>
-                  {deliveryInActiveFolder > 0 && (
-                    <span
-                      className={cn(
-                        "px-1.5 py-0.2 rounded-full text-[9px] font-bold",
-                        emailCategoryFilter === "delivery" ? "bg-white/20 text-white" : "bg-amber-200/60 text-amber-800"
+                      <TabIcon className={cn("w-4 h-4 shrink-0", isActive ? "text-[#00AA5B]" : "text-slate-500")} />
+                      <span className="whitespace-nowrap">{tab.label}</span>
+                      {tab.count > 0 && tab.id !== "all" && (
+                        <span
+                          className={cn(
+                            "text-[10.5px] font-semibold px-1.5 py-0.2 rounded-full tabular-nums",
+                            isActive
+                              ? "bg-[#00AA5B] text-white"
+                              : "bg-slate-100 text-slate-600"
+                          )}
+                        >
+                          {tab.count}
+                        </span>
                       )}
-                    >
-                      {deliveryInActiveFolder}
-                    </span>
-                  )}
-                </button>
-
-                {/* 4. Support */}
-                <button
-                  type="button"
-                  onClick={() => setEmailCategoryFilter("support")}
-                  className={cn(
-                    "px-3 py-1 rounded-full text-[11px] font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer",
-                    emailCategoryFilter === "support"
-                      ? "bg-blue-600 text-white shadow-2xs"
-                      : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-100"
-                  )}
-                >
-                  <Headphones className="w-3 h-3" />
-                  <span>Support</span>
-                  {supportInActiveFolder > 0 && (
-                    <span
-                      className={cn(
-                        "px-1.5 py-0.2 rounded-full text-[9px] font-bold",
-                        emailCategoryFilter === "support" ? "bg-white/20 text-white" : "bg-blue-200/60 text-blue-800"
+                      {isActive && (
+                        <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-t-full bg-[#00AA5B]" />
                       )}
-                    >
-                      {supportInActiveFolder}
-                    </span>
-                  )}
-                </button>
-
-                {/* 5. Admin */}
-                <button
-                  type="button"
-                  onClick={() => setEmailCategoryFilter("admin")}
-                  className={cn(
-                    "px-3 py-1 rounded-full text-[11px] font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer",
-                    emailCategoryFilter === "admin"
-                      ? "bg-indigo-600 text-white shadow-2xs"
-                      : "bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-100"
-                  )}
-                >
-                  <ShieldCheck className="w-3 h-3" />
-                  <span>Admin</span>
-                  {adminInActiveFolder > 0 && (
-                    <span
-                      className={cn(
-                        "px-1.5 py-0.2 rounded-full text-[9px] font-bold",
-                        emailCategoryFilter === "admin" ? "bg-white/20 text-white" : "bg-indigo-200/60 text-indigo-800"
-                      )}
-                    >
-                      {adminInActiveFolder}
-                    </span>
-                  )}
-                </button>
-
-                {/* 6. No-Reply */}
-                <button
-                  type="button"
-                  onClick={() => setEmailCategoryFilter("noreply")}
-                  className={cn(
-                    "px-3 py-1 rounded-full text-[11px] font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer",
-                    emailCategoryFilter === "noreply"
-                      ? "bg-rose-600 text-white shadow-2xs"
-                      : "bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-100"
-                  )}
-                >
-                  <Bell className="w-3 h-3" />
-                  <span>No-Reply</span>
-                  {noreplyInActiveFolder > 0 && (
-                    <span
-                      className={cn(
-                        "px-1.5 py-0.2 rounded-full text-[9px] font-bold",
-                        emailCategoryFilter === "noreply" ? "bg-white/20 text-white" : "bg-rose-200/60 text-rose-800"
-                      )}
-                    >
-                      {noreplyInActiveFolder}
-                    </span>
-                  )}
-                </button>
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Email List Items */}
-              <div className="flex-1 overflow-y-auto divide-y divide-border/40 bg-white">
+              {/* Email List Items (Gmail Desktop Hover-Actions + Gmail Mobile Avatar Rows) */}
+              <div className="flex-1 overflow-y-auto bg-white pb-20 lg:pb-4">
                 {filteredEmails.map((email) => {
                   const isSelected = selectedMailIds.includes(email.id);
                   const isGoogle =
@@ -3535,24 +3753,82 @@ export default function EmailManagementPage() {
                     : email.folder === "sent"
                       ? `Ke: ${email.to}`
                       : decodeMimeHeader(email.from.split("<")[0].trim().replace(/^["']|["']$/g, "") || email.from);
-                  const snippetText = getCleanEmailSnippet(email.preview, email.content, 95);
+                  const snippetText = getCleanEmailSnippet(email.preview, email.content, 110);
 
                   return (
                     <div
                       key={email.id}
                       onClick={() => handleSelectEmail(email)}
                       className={cn(
-                        "cursor-pointer transition-colors border-b border-slate-100 hover:bg-slate-100/70 select-none",
-                        email.isUnread ? "bg-white font-bold" : "bg-slate-50/40 text-slate-600 font-normal",
-                        isSelected ? "bg-emerald-50/70" : ""
+                        "group relative cursor-pointer transition-all border-b border-slate-100 select-none",
+                        isSelected
+                          ? "bg-[#E6F7EE]/85"
+                          : email.isUnread
+                            ? "bg-white hover:shadow-[inset_1px_0_0_#e2e8f0,inset_-1px_0_0_#e2e8f0,0_1px_3px_0_rgba(15,23,42,0.12)] hover:z-10"
+                            : "bg-[#F2F6FC]/55 hover:bg-[#EDF2FA]/70 hover:shadow-[inset_1px_0_0_#e2e8f0,inset_-1px_0_0_#e2e8f0,0_1px_3px_0_rgba(15,23,42,0.1)] hover:z-10"
                       )}
                     >
-                      {/* Mobile Row Layout (< sm) */}
-                      <div className="sm:hidden px-3 py-2.5 flex items-start gap-2.5">
+                      {/* Mobile Row Layout (< sm) — Authentic Gmail Mobile App */}
+                      <div className="sm:hidden px-3.5 py-3 flex items-start gap-3 active:bg-slate-100">
                         <button
                           type="button"
                           onClick={(e) => handleToggleSelectMail(email.id, e)}
-                          className="p-1 -ml-1 text-slate-400 hover:text-slate-800 transition-colors shrink-0 cursor-pointer mt-0.5"
+                          className="shrink-0 mt-0.5 cursor-pointer"
+                          title={isSelected ? "Batalkan pilihan" : "Pilih email ini"}
+                        >
+                          {isSelected ? (
+                            <div className="h-10 w-10 rounded-full bg-[#00AA5B] text-white flex items-center justify-center transition-transform scale-95">
+                              <Check className="w-5 h-5" />
+                            </div>
+                          ) : (
+                            <EmailAvatar email={email.from} name={senderDisplayName} size="md" />
+                          )}
+                        </button>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span
+                              className={cn(
+                                "truncate text-[14px] leading-tight",
+                                email.isUnread ? "font-bold text-slate-900" : "font-medium text-slate-700"
+                              )}
+                            >
+                              {senderDisplayName}
+                              {email.threadCount && email.threadCount > 1 && (
+                                <span className="ml-1.5 text-xs font-normal text-slate-400">
+                                  {email.threadCount}
+                                </span>
+                              )}
+                            </span>
+                            <span
+                              className={cn(
+                                "text-[11px] shrink-0 tabular-nums",
+                                email.isUnread ? "font-bold text-[#00AA5B]" : "font-normal text-slate-500"
+                              )}
+                            >
+                              {email.date}
+                            </span>
+                          </div>
+                          <div
+                            className={cn(
+                              "truncate text-[13px] mt-0.5 leading-snug",
+                              email.isUnread ? "font-semibold text-slate-900" : "font-normal text-slate-700"
+                            )}
+                          >
+                            {normalizeEmailSubject(email.subject) || "(Tanpa Subjek)"}
+                          </div>
+                          <div className="truncate text-[12.5px] text-slate-500 font-normal mt-0.5 leading-snug">
+                            {snippetText}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Desktop Row Layout (>= sm) — Authentic Gmail Desktop Row with Hover Quick Actions */}
+                      <div className="hidden sm:flex h-[42px] px-4 items-center gap-3 text-[13.5px]">
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleSelectMail(email.id, e)}
+                          className="h-7 w-7 rounded-full flex items-center justify-center text-slate-300 group-hover:text-slate-500 hover:bg-slate-200/70 hover:!text-slate-800 transition-colors shrink-0 cursor-pointer"
                           title={isSelected ? "Batalkan pilihan" : "Pilih email ini"}
                         >
                           {isSelected ? (
@@ -3562,75 +3838,83 @@ export default function EmailManagementPage() {
                           )}
                         </button>
 
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className={cn(
-                              "truncate text-xs",
-                              email.isUnread ? "font-bold text-slate-900" : "font-semibold text-slate-700"
-                            )}>
-                              {senderDisplayName}
-                            </span>
-                            <span className={cn(
-                              "text-[10px] shrink-0 font-normal",
-                              email.isUnread ? "font-bold text-[#00AA5B]" : "text-slate-400"
-                            )}>
-                              {email.date}
-                            </span>
-                          </div>
-                          <div className={cn(
-                            "truncate text-xs mt-0.5",
-                            email.isUnread ? "font-bold text-slate-900" : "font-medium text-slate-800"
-                          )}>
-                            {normalizeEmailSubject(email.subject) || "(Tanpa Subjek)"}
-                          </div>
-                          <div className="truncate text-[11px] text-slate-500 font-normal mt-0.5">
-                            {snippetText}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Desktop Row Layout (>= sm) */}
-                      <div className="hidden sm:flex h-10 px-4 items-center gap-3 text-xs">
-                        <button
-                          type="button"
-                          onClick={(e) => handleToggleSelectMail(email.id, e)}
-                          className="p-1 rounded text-slate-400 hover:text-slate-800 transition-colors shrink-0 cursor-pointer"
-                          title={isSelected ? "Batalkan pilihan" : "Pilih email ini"}
-                        >
-                          {isSelected ? (
-                            <CheckSquare className="w-4 h-4 text-[#00AA5B]" />
-                          ) : (
-                            <Square className="w-4 h-4 group-hover:text-slate-600" />
-                          )}
-                        </button>
-
-                        <div className="w-44 lg:w-56 shrink-0 truncate flex items-center gap-1.5">
-                          <span className={cn(
-                            "truncate text-xs",
-                            email.isUnread ? "font-bold text-slate-900" : "font-normal text-slate-700"
-                          )}>
+                        <div className="w-44 lg:w-52 shrink-0 truncate flex items-center gap-1.5">
+                          <span
+                            className={cn(
+                              "truncate text-[13.5px]",
+                              email.isUnread ? "font-bold text-slate-900" : "font-normal text-slate-700"
+                            )}
+                          >
                             {senderDisplayName}
                           </span>
                           {email.threadCount && email.threadCount > 1 && (
-                            <span className="text-[11px] text-slate-500 font-normal shrink-0">
+                            <span className="text-[11px] text-slate-400 font-normal shrink-0">
                               {email.threadCount}
                             </span>
                           )}
                         </div>
 
-                        <div className="flex-1 min-w-0 truncate text-xs">
-                          <span className={cn(
-                            email.isUnread ? "font-bold text-slate-900" : "font-semibold text-slate-800"
-                          )}>
+                        <div className="flex-1 min-w-0 truncate text-[13.5px]">
+                          <span
+                            className={cn(
+                              email.isUnread ? "font-bold text-slate-900" : "font-normal text-slate-800"
+                            )}
+                          >
                             {normalizeEmailSubject(email.subject) || "(Tanpa Subjek)"}
                           </span>
                           <span className="text-slate-500 font-normal ml-1.5">
-                            - {snippetText}
+                            — {snippetText}
                           </span>
                         </div>
 
-                        <div className="shrink-0 text-right text-xs text-slate-500 font-normal min-w-[65px]">
+                        {/* Date (visible normally, hidden on hover to show quick action icons) */}
+                        <div
+                          className={cn(
+                            "shrink-0 text-right text-xs min-w-[72px] tabular-nums group-hover:hidden",
+                            email.isUnread ? "font-bold text-slate-900" : "font-normal text-slate-500"
+                          )}
+                        >
                           {email.date}
+                        </div>
+
+                        {/* Gmail Hover Quick Actions */}
+                        <div className="hidden group-hover:flex items-center gap-0.5 shrink-0">
+                          {email.folder === "trash" && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRestoreEmail(email);
+                              }}
+                              title="Pulihkan"
+                              className="h-8 w-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-emerald-100/80 hover:text-[#00AA5B] transition-colors cursor-pointer"
+                            >
+                              <RotateCcw className="w-4 h-4" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteEmail(email);
+                            }}
+                            title={email.folder === "trash" ? "Hapus Permanen" : "Hapus"}
+                            className="h-8 w-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-rose-100/80 hover:text-rose-600 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => handleToggleSingleRead(email, e)}
+                            title={email.isUnread ? "Tandai Sudah Dibaca" : "Tandai Belum Dibaca"}
+                            className="h-8 w-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-200/80 hover:text-slate-900 transition-colors cursor-pointer"
+                          >
+                            {email.isUnread ? (
+                              <MailOpen className="w-4 h-4" />
+                            ) : (
+                              <Mail className="w-4 h-4" />
+                            )}
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -3638,17 +3922,31 @@ export default function EmailManagementPage() {
                 })}
 
                 {filteredEmails.length === 0 && (
-                  <div className="py-24 text-center space-y-3">
-                    <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto text-slate-300 border border-border/60">
-                      <Mail className="w-8 h-8" />
+                  <div className="py-24 text-center space-y-3 px-4">
+                    <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto text-slate-300 border border-slate-200/70">
+                      <Inbox className="w-7 h-7" />
                     </div>
                     <div className="space-y-1">
-                      <p className="text-xs font-bold text-slate-900">Tidak ada pesan ditemukan</p>
-                      <p className="text-[11px] text-muted-foreground">Folder ini kosong atau tidak cocok dengan filter pencarian.</p>
+                      <p className="text-sm font-semibold text-slate-800">Tidak ada percakapan di sini</p>
+                      <p className="text-xs text-slate-500">
+                        {searchQuery
+                          ? `Tidak ada email yang cocok dengan "${searchQuery}".`
+                          : "Folder ini masih kosong."}
+                      </p>
                     </div>
                   </div>
                 )}
               </div>
+
+              {/* Mobile Gmail Floating Action Button (Tulis) */}
+              <button
+                type="button"
+                onClick={() => setIsComposeOpen(true)}
+                className="lg:hidden fixed bottom-5 right-4 z-40 h-13 px-5 rounded-2xl bg-[#D3F5E4] hover:bg-[#C2EED9] active:scale-95 text-[#054A29] font-semibold text-sm flex items-center gap-2.5 shadow-[0_4px_14px_rgba(15,23,42,0.18)] transition-all cursor-pointer"
+              >
+                <Pencil className="w-[18px] h-[18px]" />
+                <span>Tulis</span>
+              </button>
             </div>
           )}
         </main>

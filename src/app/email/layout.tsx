@@ -53,7 +53,7 @@ export default function EmailAppLayout({
   if (!user || userData?.admin !== true) return null;
 
   return (
-    <div className="h-screen w-full bg-white flex flex-col overflow-hidden selection:bg-[#00AA5B]/10 selection:text-[#00AA5B]">
+    <div className="h-screen w-full bg-[#F6F8FC] dark:bg-[#0A0A0A] flex flex-col overflow-hidden selection:bg-[#00AA5B]/10 selection:text-[#00AA5B]">
       {children}
     </div>
   );

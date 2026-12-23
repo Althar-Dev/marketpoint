@@ -88,22 +88,30 @@ export function renderTransactionInvoiceEmailHtml(params: TransactionInvoicePara
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Invoice Pembayaran ${invoiceNumber} - MarketPointID</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style type="text/css">
-    body, table, td, p, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body, table, td, p, a, h1, span, div {
+      -webkit-text-size-adjust: 100%;
+      -ms-text-size-adjust: 100%;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
     table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
     img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
     @media only screen and (max-width: 600px) {
-      .email-root { padding: 12px 12px 24px 12px !important; }
+      .email-root { padding: 8px 4px 20px 4px !important; }
       .cta-btn { display: block !important; width: 100% !important; text-align: center !important; box-sizing: border-box !important; }
       .meta-label, .meta-val { display: block !important; width: 100% !important; text-align: left !important; }
       .meta-val { padding-top: 2px !important; padding-bottom: 8px !important; }
     }
   </style>
 </head>
-<body style="margin: 0; padding: 0; width: 100% !important; background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; line-height: 1.6;">
+<body style="margin: 0; padding: 0; width: 100% !important; background-color: #ffffff; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; line-height: 1.6;">
   <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #ffffff;">
     <tr>
-      <td class="email-root" align="left" style="padding: 12px 16px 28px 16px; text-align: left;">
+      <td class="email-root" align="left" style="padding: 4px 0 24px 0; text-align: left;">
         <!-- Header Full-Width -->
         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-bottom: 1px solid #eef2f6; margin-bottom: 20px;">
           <tr>
