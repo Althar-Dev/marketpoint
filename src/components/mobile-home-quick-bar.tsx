@@ -63,8 +63,8 @@ export function MobileHomeQuickBar() {
     shopData?.name || shopData?.shopName || "Kelola Toko";
 
   return (
-    <section className="md:hidden px-3.5 pt-3 pb-1 bg-white">
-      <div className="grid grid-cols-3 divide-x divide-slate-100 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_4px_rgba(15,23,42,0.04)] overflow-hidden">
+    <section className="md:hidden px-3.5 pt-3 pb-1 bg-white dark:bg-[#0A0A0A]">
+      <div className="grid grid-cols-3 divide-x divide-neutral-200 dark:divide-white/15 rounded-2xl border border-neutral-300/90 dark:border-white/15 bg-white dark:bg-[#141414] shadow-[0_1px_4px_rgba(15,23,42,0.06)] overflow-hidden">
         {/* 1. Saldo & MCoin */}
         <Link
           href={user ? "/wallet" : "/login"}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { deliverProductLicense } from "@/lib/delivery";
 import { getDbTransactionByInvoice } from "@/lib/database/transaction-db";
+import { verifyAdminRequest } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -28,13 +29,18 @@ export async function POST(req: Request) {
       );
     }
 
-    // Security Gate: Check internal secret OR verify transaction is PAID in database
+    // Security Gate: Check internal secret OR admin auth OR verified PAID transaction matching buyer email
     const internalSecret = req.headers.get("x-internal-secret");
     const isAuthorizedInternal = Boolean(
       process.env.INTERNAL_API_SECRET && internalSecret === process.env.INTERNAL_API_SECRET
     );
+    const adminCheck = !isAuthorizedInternal ? await verifyAdminRequest(req) : { authorized: true };
+    const isPrivileged = isAuthorizedInternal || adminCheck.authorized;
 
-    if (!isAuthorizedInternal) {
+    let safeRecipientEmail = String(recipientEmail).trim().toLowerCase();
+    let safeForceResend = Boolean(forceResend);
+
+    if (!isPrivileged) {
       // Look up transaction in PostgreSQL database to verify payment status
       const tx = await getDbTransactionByInvoice(orderId);
       if (!tx) {
@@ -47,7 +53,7 @@ export async function POST(req: Request) {
         );
       }
 
-      const isPaid = tx.status === "PAID" || tx.status === "SETTLED";
+      const isPaid = tx.status === "PAID" || tx.status === "SETTLED" || tx.status === "SUCCESS";
       if (!isPaid) {
         return NextResponse.json(
           {
@@ -57,17 +63,34 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
+
+      // Prevent hijacking digital license delivery to an arbitrary attacker email
+      const txBuyerEmail = String(tx.buyer_email || "").trim().toLowerCase();
+      if (txBuyerEmail && txBuyerEmail !== safeRecipientEmail) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Akses ditolak: Email penerima tidak sesuai dengan email pembeli pada transaksi ini.",
+          },
+          { status: 403 }
+        );
+      }
+      if (txBuyerEmail) {
+        safeRecipientEmail = txBuyerEmail;
+      }
+      // Disallow unauthenticated arbitrary forceResend spamming
+      safeForceResend = false;
     }
 
     const result = await deliverProductLicense({
       orderId,
       productId,
       productTitle,
-      recipientEmail,
+      recipientEmail: safeRecipientEmail,
       recipientName,
       variant,
       quantity: Number(quantity) || 1,
-      forceResend: Boolean(forceResend),
+      forceResend: safeForceResend,
     });
 
     return NextResponse.json(result);

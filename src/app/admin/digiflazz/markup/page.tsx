@@ -38,6 +38,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useUser } from "@/firebase";
 import {
   DigiFlazzMarkupConfig,
   DEFAULT_MARKUP_CONFIG,
@@ -47,6 +48,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export default function DigiFlazzMarkupPage() {
+  const { user } = useUser();
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -162,9 +164,13 @@ export default function DigiFlazzMarkupPage() {
         : config;
     setSaving(true);
     try {
+      const token = await user?.getIdToken();
       const res = await fetch("/api/admin/digiflazz/markup", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ config: configToSave }),
       });
       const data = await res.json();

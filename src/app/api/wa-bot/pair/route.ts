@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { requestBotPairingCode, resetBotPairingState } from "@/wa-bot";
+import { verifyAdminRequest } from "@/lib/server-auth";
 
 export async function POST(req: Request) {
+  const auth = await verifyAdminRequest(req);
+  if (!auth.authorized) {
+    return NextResponse.json({ success: false, error: auth.error || "Akses ditolak." }, { status: 403 });
+  }
   try {
     const body = await req.json();
     const { phone } = body;
@@ -33,7 +38,11 @@ export async function POST(req: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(req: Request) {
+  const auth = await verifyAdminRequest(req);
+  if (!auth.authorized) {
+    return NextResponse.json({ success: false, error: auth.error || "Akses ditolak." }, { status: 403 });
+  }
   try {
     const result = await resetBotPairingState();
     return NextResponse.json(result);

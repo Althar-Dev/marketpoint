@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/database/db";
+import { verifyAdminRequest } from "@/lib/server-auth";
 import {
   initCatalogDb,
   getDigiFlazzMarkupData,
@@ -111,6 +112,13 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const auth = await verifyAdminRequest(req);
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { success: false, error: auth.error || "Akses ditolak. Memerlukan otoritas Administrator." },
+      { status: 403 }
+    );
+  }
   try {
     const body = await req.json();
     const config: DigiFlazzMarkupConfig = body.config;

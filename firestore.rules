@@ -15,9 +15,10 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.admin == true;
     }
 
-    // Platform settings: Public read, Admin write
+    // Platform settings: Only safe public settings are publicly readable;
+    // sensitive integration configs (digiflazz, xendit, smtp, etc.) are Admin-only
     match /settings/{settingId} {
-      allow read: if true;
+      allow read: if settingId in ['maintenance', 'auth_methods', 'public', 'announcements'] || isAdmin();
       allow write: if isAdmin();
     }
     

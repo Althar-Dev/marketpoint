@@ -82,6 +82,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useUser } from "@/firebase";
 import { renderDeliveryEmailHtml, parsePlainTextDeliveryEmail } from "@/lib/email-template";
 import { EmailTemplatePreview } from "@/components/email-template-preview";
 
@@ -253,7 +254,16 @@ function EmailAvatar({
 }
 
 export default function EmailManagementPage() {
+  const { user } = useUser();
   const { toast } = useToast();
+
+  // Authenticated fetch helper for Admin-only /api/mail endpoints
+  const mailFetch = async (url: string, init?: RequestInit) => {
+    const token = await user?.getIdToken();
+    const headers = new Headers(init?.headers || {});
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetch(url, { ...init, headers });
+  };
 
   // Navigation & View States
   const [viewMode, setViewMode] = useState<"inbox" | "accounts" | "delivery" | "settings" | "preview">("inbox");
@@ -394,7 +404,7 @@ export default function EmailManagementPage() {
   const loadMailFromDatabase = async (silent = false) => {
     try {
       if (!silent) setIsLoadingDb(true);
-      const res = await fetch("/api/mail");
+      const res = await mailFetch("/api/mail");
       const result = await res.json();
       if (result.success && result.data) {
         if (result.data.accounts && result.data.accounts.length > 0) {
@@ -418,9 +428,10 @@ export default function EmailManagementPage() {
   };
 
   useEffect(() => {
+    if (!user) return;
     loadMailFromDatabase();
     loadStorageStats();
-  }, []);
+  }, [user]);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
@@ -498,7 +509,7 @@ export default function EmailManagementPage() {
     const count = selectedMailIds.length;
     setIsProcessingBulk(true);
     try {
-      await fetch("/api/mail", {
+      await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "bulk_mark_read", ids: selectedMailIds }),
@@ -524,7 +535,7 @@ export default function EmailManagementPage() {
     const count = selectedMailIds.length;
     setIsProcessingBulk(true);
     try {
-      await fetch("/api/mail", {
+      await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "bulk_mark_unread", ids: selectedMailIds }),
@@ -552,7 +563,7 @@ export default function EmailManagementPage() {
 
     if (activeFolder === "trash") {
       try {
-        await fetch("/api/mail", {
+        await mailFetch("/api/mail", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "bulk_delete", ids: selectedMailIds }),
@@ -570,7 +581,7 @@ export default function EmailManagementPage() {
       }
     } else {
       try {
-        await fetch("/api/mail", {
+        await mailFetch("/api/mail", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "bulk_update_folder", ids: selectedMailIds, folder: "trash" }),
@@ -597,7 +608,7 @@ export default function EmailManagementPage() {
     const count = selectedMailIds.length;
     setIsProcessingBulk(true);
     try {
-      await fetch("/api/mail", {
+      await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "bulk_update_folder", ids: selectedMailIds, folder: "inbox" }),
@@ -622,7 +633,7 @@ export default function EmailManagementPage() {
     if (e) e.preventDefault();
     setIsSavingSmtp(true);
     try {
-      const res = await fetch("/api/mail", {
+      const res = await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "save_smtp_settings", settings: smtpForm }),
@@ -657,7 +668,7 @@ export default function EmailManagementPage() {
     setIsTestingSmtp(true);
     setTestResult(null);
     try {
-      const res = await fetch("/api/mail", {
+      const res = await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -718,7 +729,7 @@ export default function EmailManagementPage() {
 
     setIsUpdatingBuyerEmail(true);
     try {
-      const res = await fetch("/api/mail", {
+      const res = await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -847,7 +858,7 @@ export default function EmailManagementPage() {
   const handleResendDelivery = async (log: DeliveryLog) => {
     setResendingId(log.id);
     try {
-      const res = await fetch("/api/mail", {
+      const res = await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -887,7 +898,7 @@ export default function EmailManagementPage() {
   const handleClearAllDeliveryLogs = async () => {
     setIsClearingLogs(true);
     try {
-      const res = await fetch("/api/mail", {
+      const res = await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "clear_delivery_logs" }),
@@ -922,7 +933,7 @@ export default function EmailManagementPage() {
   const handleDeleteSingleDeliveryLog = async (id: string, orderId: string) => {
     setDeletingLogId(id);
     try {
-      const res = await fetch("/api/mail", {
+      const res = await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "delete_delivery_log", id }),
@@ -959,7 +970,7 @@ export default function EmailManagementPage() {
       setEmails(prev => prev.filter(e => e.id !== email.id));
       setSelectedEmail(null);
       try {
-        await fetch("/api/mail", {
+        await mailFetch("/api/mail", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "delete", id: email.id }),
@@ -977,7 +988,7 @@ export default function EmailManagementPage() {
       setEmails(prev => prev.map(e => e.id === email.id ? { ...e, folder: "trash", previousFolder: prevFolder } : e));
       setSelectedEmail(null);
       try {
-        await fetch("/api/mail", {
+        await mailFetch("/api/mail", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1003,7 +1014,7 @@ export default function EmailManagementPage() {
     setEmails(prev => prev.map(e => e.id === email.id ? { ...e, folder: targetFolder, previousFolder: undefined } : e));
     setSelectedEmail(null);
     try {
-      await fetch("/api/mail", {
+      await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1033,7 +1044,7 @@ export default function EmailManagementPage() {
 
       // Simpan status terbaca ke database PostgreSQL
       try {
-        await fetch("/api/mail", {
+        await mailFetch("/api/mail", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "mark_read", id: email.id }),
@@ -1055,7 +1066,7 @@ export default function EmailManagementPage() {
       setSelectedEmail((prev) => (prev ? { ...prev, isUnread: nextUnread } : prev));
     }
     try {
-      await fetch("/api/mail", {
+      await mailFetch("/api/mail", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1071,7 +1082,7 @@ export default function EmailManagementPage() {
       prev.map((e) => (e.folder === activeFolder ? { ...e, isUnread: false } : e))
     );
     try {
-      await fetch("/api/mail", {
+      await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "mark_all_read", folder: activeFolder }),
@@ -1106,7 +1117,7 @@ export default function EmailManagementPage() {
     };
 
     try {
-      const res = await fetch("/api/mail", {
+      const res = await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "send", ...newMailPayload }),
@@ -1170,7 +1181,7 @@ export default function EmailManagementPage() {
     };
 
     try {
-      const res = await fetch("/api/mail", {
+      const res = await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "send", ...newMailPayload }),
@@ -1234,7 +1245,7 @@ export default function EmailManagementPage() {
     };
 
     try {
-      const res = await fetch("/api/mail", {
+      const res = await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "create_account", ...newAccPayload }),
@@ -1292,7 +1303,7 @@ export default function EmailManagementPage() {
     };
 
     try {
-      const res = await fetch("/api/mail", {
+      const res = await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "update_account", ...updatedPayload }),
@@ -1345,7 +1356,7 @@ export default function EmailManagementPage() {
     if (!deletingAccount) return;
     setIsDeletingAccount(true);
     try {
-      await fetch("/api/mail", {
+      await mailFetch("/api/mail", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

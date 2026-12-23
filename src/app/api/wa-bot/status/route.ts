@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { getBotStatus, initWASocket } from "@/wa-bot";
+import { verifyAdminRequest } from "@/lib/server-auth";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await verifyAdminRequest(req);
+  if (!auth.authorized) {
+    return NextResponse.json({ success: false, error: auth.error || "Akses ditolak." }, { status: 403 });
+  }
   try {
     let status = getBotStatus();
     if (status.status === "DISCONNECTED" && status.hasSession) {
@@ -15,7 +20,11 @@ export async function GET() {
   }
 }
 
-export async function POST() {
+export async function POST(req: Request) {
+  const auth = await verifyAdminRequest(req);
+  if (!auth.authorized) {
+    return NextResponse.json({ success: false, error: auth.error || "Akses ditolak." }, { status: 403 });
+  }
   try {
     await initWASocket();
     const status = getBotStatus();

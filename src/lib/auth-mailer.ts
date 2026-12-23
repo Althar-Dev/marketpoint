@@ -28,7 +28,6 @@ const EMAIL_HEAD_STYLES = `
     table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
     img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
     @media only screen and (max-width: 600px) {
-      .email-outer { padding: 8px !important; }
       .email-card-body { padding: 20px 18px 22px 18px !important; }
       .email-card-header { padding: 16px 18px !important; }
       .email-card-footer { padding: 16px 18px 20px 18px !important; }
@@ -79,72 +78,66 @@ function renderEmailShell({
   <title>${title}</title>
   ${EMAIL_HEAD_STYLES}
 </head>
-<body style="margin: 0; padding: 0; width: 100% !important; background-color: #f4f5f7; font-family: ${FONT_STACK}; color: #111827; line-height: 1.6;">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #f4f5f7;">
+<body style="margin: 0; padding: 0; width: 100% !important; background-color: #ffffff; font-family: ${FONT_STACK}; color: #111827; line-height: 1.6;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 16px; overflow: hidden; border-collapse: separate;">
+    <!-- Top Brand Accent Bar -->
     <tr>
-      <td class="email-outer" style="padding: 12px;">
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 16px; overflow: hidden; border-collapse: separate;">
-          <!-- Top Brand Accent Bar -->
-          <tr>
-            <td style="height: 4px; background-color: #00AA5B; font-size: 0; line-height: 0;">&nbsp;</td>
-          </tr>
+      <td style="height: 4px; background-color: #00AA5B; font-size: 0; line-height: 0;">&nbsp;</td>
+    </tr>
 
-          <!-- Brand Header -->
+    <!-- Brand Header -->
+    <tr>
+      <td class="email-card-header" style="padding: 20px 28px; border-bottom: 1px solid #f1f5f9;">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0">
           <tr>
-            <td class="email-card-header" style="padding: 20px 28px; border-bottom: 1px solid #f1f5f9;">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0">
+            <td style="vertical-align: middle;">
+              <table cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td style="vertical-align: middle;">
-                    <table cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td style="vertical-align: middle; padding-right: 10px;">
-                          <img
-                            src="https://marketpoint.id/assets/img/logo.png"
-                            alt="MarketPointID"
-                            width="28"
-                            height="28"
-                            style="display: block; width: 28px; height: 28px; object-fit: contain;"
-                          />
-                        </td>
-                        <td style="vertical-align: middle;">
-                          <span style="font-family: ${FONT_STACK}; font-size: 16px; font-weight: 800; color: #111827; letter-spacing: -0.02em;">
-                            MarketPoint<span style="color: #00AA5B;">ID</span>
-                          </span>
-                        </td>
-                      </tr>
-                    </table>
+                  <td style="vertical-align: middle; padding-right: 10px;">
+                    <img
+                      src="https://marketpoint.id/assets/img/logo.png"
+                      alt="MarketPointID"
+                      width="28"
+                      height="28"
+                      style="display: block; width: 28px; height: 28px; object-fit: contain;"
+                    />
                   </td>
-                  <td align="right" style="vertical-align: middle;">
-                    <span style="display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.01em; ${badgeStyle}">
-                      ${badgeText}
+                  <td style="vertical-align: middle;">
+                    <span style="font-family: ${FONT_STACK}; font-size: 16px; font-weight: 800; color: #111827; letter-spacing: -0.02em;">
+                      MarketPoint<span style="color: #00AA5B;">ID</span>
                     </span>
                   </td>
                 </tr>
               </table>
             </td>
-          </tr>
-
-          <!-- Main Body -->
-          <tr>
-            <td class="email-card-body" style="padding: 26px 28px 24px 28px; text-align: left;">
-              ${bodyHtml}
-            </td>
-          </tr>
-
-          <!-- Clean Inline Footer -->
-          <tr>
-            <td class="email-card-footer" style="padding: 18px 28px 22px 28px; border-top: 1px solid #f1f5f9; font-size: 11.5px; color: #6b7280; line-height: 1.65;">
-              <div style="margin-bottom: 4px;">
-                Email ini dikirim secara otomatis oleh sistem keamanan <strong style="color: #374151;">MarketPointID</strong>. Mohon tidak membalas email ini.
-              </div>
-              <div style="color: #9ca3af;">
-                © ${year} MarketPointID ·
-                <a href="https://marketpoint.id" style="color: #00AA5B; text-decoration: none; font-weight: 600;">marketpoint.id</a> ·
-                <a href="https://marketpoint.id/support" style="color: #6b7280; text-decoration: none;">Pusat Bantuan</a>
-              </div>
+            <td align="right" style="vertical-align: middle;">
+              <span style="display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.01em; ${badgeStyle}">
+                ${badgeText}
+              </span>
             </td>
           </tr>
         </table>
+      </td>
+    </tr>
+
+    <!-- Main Body -->
+    <tr>
+      <td class="email-card-body" style="padding: 26px 28px 24px 28px; text-align: left;">
+        ${bodyHtml}
+      </td>
+    </tr>
+
+    <!-- Clean Inline Footer -->
+    <tr>
+      <td class="email-card-footer" style="padding: 18px 28px 22px 28px; border-top: 1px solid #f1f5f9; font-size: 11.5px; color: #6b7280; line-height: 1.65;">
+        <div style="margin-bottom: 4px;">
+          Email ini dikirim secara otomatis oleh sistem keamanan <strong style="color: #374151;">MarketPointID</strong>. Mohon tidak membalas email ini.
+        </div>
+        <div style="color: #9ca3af;">
+          © ${year} MarketPointID ·
+          <a href="https://marketpoint.id" style="color: #00AA5B; text-decoration: none; font-weight: 600;">marketpoint.id</a> ·
+          <a href="https://marketpoint.id/support" style="color: #6b7280; text-decoration: none;">Pusat Bantuan</a>
+        </div>
       </td>
     </tr>
   </table>

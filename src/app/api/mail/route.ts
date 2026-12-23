@@ -23,8 +23,17 @@ import {
 import { deliverProductLicense } from "@/lib/delivery";
 import { sendOutgoingEmail, testMailConnection } from "@/lib/mailer";
 import { getSmtpSettings, updateSmtpSettings } from "@/lib/database/settings";
+import { verifyAdminRequest } from "@/lib/server-auth";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await verifyAdminRequest(req);
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { success: false, error: auth.error || "Akses ditolak. Memerlukan otoritas Administrator." },
+      { status: 403 }
+    );
+  }
+
   try {
     const [accounts, messages, deliveryLogs, smtpSettings] = await Promise.all([
       getDbMailAccounts(),
@@ -60,6 +69,14 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = await verifyAdminRequest(req);
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { success: false, error: auth.error || "Akses ditolak. Memerlukan otoritas Administrator." },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = await req.json();
     const { action } = body;

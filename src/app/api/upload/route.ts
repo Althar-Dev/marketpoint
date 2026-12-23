@@ -59,12 +59,43 @@ export async function POST(req: Request) {
       );
     }
 
-    // Determine target folder based on folderParam or type
+    // Determine target folder based on folderParam or type (strict whitelist, no path traversal)
+    const ALLOWED_FOLDERS = new Set([
+      'products',
+      'logo',
+      'avatar',
+      'banner',
+      'disputes',
+      'chat',
+      'reviews',
+      'topup',
+      'withdrawals',
+      'digiflazz',
+      'gallery/badge',
+      'gallery/banner',
+      'gallery/icon',
+      'gallery/background',
+    ]);
+
     let folder = 'products';
     if (folderParam) {
-      folder = folderParam.replace(/^\/+|\/+$/g, '');
+      const sanitized = folderParam.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      if (sanitized.includes('..') || !ALLOWED_FOLDERS.has(sanitized)) {
+        return NextResponse.json(
+          { error: 'Folder tujuan unggahan tidak valid atau tidak diizinkan.' },
+          { status: 400 }
+        );
+      }
+      folder = sanitized;
     } else if (type.startsWith('gallery/')) {
-      folder = type;
+      const sanitized = type.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      if (!ALLOWED_FOLDERS.has(sanitized)) {
+        return NextResponse.json(
+          { error: 'Folder galeri tidak valid.' },
+          { status: 400 }
+        );
+      }
+      folder = sanitized;
     } else if (type === 'badge') folder = 'gallery/badge';
     else if (type === 'icon') folder = 'gallery/icon';
     else if (type === 'background') folder = 'gallery/background';
@@ -73,12 +104,12 @@ export async function POST(req: Request) {
     else if (type === 'logo') folder = 'logo';
     else if (type === 'products' || type === 'product') folder = 'products';
 
-    // 4. Protect gallery folder uploads: Admin only
-    if (folder.startsWith('gallery/')) {
+    // 4. Protect gallery folder & SVG uploads (SVG can contain inline XSS scripts): Admin only
+    if (folder.startsWith('gallery/') || extension === 'svg') {
       const adminAuth = await verifyAdminRequest(req);
       if (!adminAuth.authorized) {
         return NextResponse.json(
-          { error: adminAuth.error || 'Hanya administrator yang diizinkan mengunggah ke galeri sistem.' },
+          { error: adminAuth.error || 'Hanya administrator yang diizinkan mengunggah ke galeri sistem atau format SVG.' },
           { status: 403 }
         );
       }

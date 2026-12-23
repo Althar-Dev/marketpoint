@@ -74,6 +74,13 @@ export default function AdminWABotPage() {
   const { toast } = useToast();
   const logContainerRef = useRef<HTMLDivElement>(null);
 
+  const botFetch = async (url: string, init?: RequestInit) => {
+    const token = await user?.getIdToken();
+    const headers = new Headers(init?.headers || {});
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetch(url, { ...init, headers });
+  };
+
   const [status, setStatus] = useState<string>("DISCONNECTED");
   const [userJid, setUserJid] = useState<string>("");
   const [loadingStatus, setLoadingStatus] = useState<boolean>(false);
@@ -112,7 +119,7 @@ export default function AdminWABotPage() {
   const fetchBotConfig = async () => {
     setLoadingConfig(true);
     try {
-      const res = await fetch("/api/wa-bot/config");
+      const res = await botFetch("/api/wa-bot/config");
       const data = await res.json();
       if (data.success && data.config) {
         setBotConfig((prev) => ({
@@ -132,7 +139,7 @@ export default function AdminWABotPage() {
     setSavingConfig(true);
     try {
       const token = await user?.getIdToken();
-      const res = await fetch("/api/wa-bot/config", {
+      const res = await botFetch("/api/wa-bot/config", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -166,7 +173,7 @@ export default function AdminWABotPage() {
     setStatus("DISCONNECTED");
 
     try {
-      await fetch("/api/wa-bot/pair", { method: "DELETE" });
+      await botFetch("/api/wa-bot/pair", { method: "DELETE" });
       await fetchBotStatus();
     } catch (err) {
       console.error("[CANCEL PAIRING ERROR]", err);
@@ -186,7 +193,7 @@ export default function AdminWABotPage() {
 
   const fetchBotLogs = async () => {
     try {
-      const res = await fetch("/api/wa-bot/logs");
+      const res = await botFetch("/api/wa-bot/logs");
       const data = await res.json();
       if (data.success && Array.isArray(data.logs)) {
         const sortedLogs = [...data.logs].sort(
@@ -201,7 +208,7 @@ export default function AdminWABotPage() {
 
   const clearLogs = async () => {
     try {
-      await fetch("/api/wa-bot/logs", { method: "DELETE" });
+      await botFetch("/api/wa-bot/logs", { method: "DELETE" });
       setLogs([]);
       toast({
         title: "Log Dibersihkan",
@@ -215,7 +222,7 @@ export default function AdminWABotPage() {
   const fetchBotStatus = async () => {
     setLoadingStatus(true);
     try {
-      const res = await fetch("/api/wa-bot/status");
+      const res = await botFetch("/api/wa-bot/status");
       const data = await res.json();
       if (data.success && data.status) {
         setStatus(data.status.status);
@@ -240,13 +247,14 @@ export default function AdminWABotPage() {
   };
 
   useEffect(() => {
+    if (!user) return;
     fetchBotStatus();
     fetchBotConfig();
     const interval = setInterval(() => {
       fetchBotStatus();
     }, 3000);
     return () => clearInterval(interval);
-  }, []);
+  }, [user]);
 
   const handleRequestPairing = async () => {
     if (!pairPhone.trim()) {
@@ -260,7 +268,7 @@ export default function AdminWABotPage() {
 
     setRequestingPair(true);
     try {
-      const res = await fetch("/api/wa-bot/pair", {
+      const res = await botFetch("/api/wa-bot/pair", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: pairPhone }),
@@ -303,7 +311,7 @@ export default function AdminWABotPage() {
   const handleDisconnectSession = async () => {
     setDisconnecting(true);
     try {
-      const res = await fetch("/api/wa-bot/disconnect", {
+      const res = await botFetch("/api/wa-bot/disconnect", {
         method: "POST",
       });
       const data = await res.json();
@@ -345,7 +353,7 @@ export default function AdminWABotPage() {
 
     setSendingTest(true);
     try {
-      const res = await fetch("/api/wa-bot/otp/send", {
+      const res = await botFetch("/api/wa-bot/otp/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: testPhone }),
