@@ -501,14 +501,7 @@ export default function MerchantSetupPage() {
 
   return (
     <div className="bg-[#F8FAFC] min-h-screen flex flex-col font-body">
-      {/* Shared Hidden File Inputs */}
-      <input
-        type="file"
-        ref={bannerInputRef}
-        className="hidden"
-        accept="image/*"
-        onChange={(e) => handleFileUpload(e, 'banner')}
-      />
+      {/* Shared Hidden File Input (Logo) */}
       <input
         type="file"
         ref={logoInputRef}
@@ -600,7 +593,7 @@ export default function MerchantSetupPage() {
                 Lengkapi Profil & Identitas Toko Anda
               </h1>
               <p className="text-xs text-muted-foreground max-w-2xl">
-                Sesuaikan banner, logo, tautan toko, dan alamat resmi agar toko Anda tampil profesional dan langsung siap menerima transaksi otomatis 24/7.
+                Sesuaikan logo, tautan toko, dan alamat resmi agar toko Anda tampil profesional dan langsung siap menerima transaksi otomatis 24/7.
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs text-slate-500 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-sm">
@@ -620,82 +613,66 @@ export default function MerchantSetupPage() {
 
             {/* LEFT COLUMN (Top on Mobile, Sticky Preview & Checklist Sidebar on Desktop) */}
             <div className="lg:col-span-4 space-y-4 lg:space-y-5 lg:sticky lg:top-24">
-              {/* Banner + Logo Upload & Live Storefront Preview Card */}
-              <Card className="border-border shadow-sm rounded-xl lg:rounded-2xl overflow-hidden bg-white">
-                <div className="hidden lg:flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-border/60">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              {/* Logo Upload & Live Storefront Preview Card (No Banner) */}
+              <Card className="border-border dark:border-white/[0.08] shadow-sm rounded-xl lg:rounded-2xl overflow-hidden bg-white dark:bg-[#141414]">
+                <div className="hidden lg:flex items-center justify-between px-4 py-2.5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06]">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     Pratinjau Tampilan Toko
                   </span>
                   <span className="text-[10px] font-bold text-[#00AA5B]">Live Preview</span>
                 </div>
-                <CardContent className="p-0">
-                  <div className="relative h-28 md:h-36 lg:h-36 bg-gradient-to-br from-emerald-50 to-slate-100 group">
-                    {bannerUrl ? (
-                      <Image src={bannerUrl} alt="Banner" fill className="object-cover" />
-                    ) : (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 gap-1">
-                        <ImageIcon className="w-6 h-6 opacity-50" />
-                        <span className="hidden lg:block text-[10px] font-medium">Banner Toko (1920x737px)</span>
-                      </div>
-                    )}
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="absolute bottom-3 right-3 rounded-lg h-7 px-3 text-[10px] font-bold gap-1.5 shadow-md z-20 border border-border bg-white hover:bg-muted cursor-pointer"
-                      onClick={() => bannerInputRef.current?.click()}
-                      disabled={uploadingBanner}
+                <CardContent className="p-4 lg:p-5">
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className="h-16 w-16 md:h-20 md:w-20 rounded-2xl bg-neutral-50 dark:bg-[#0F0F0F] border border-border/80 dark:border-white/10 shadow-xs overflow-hidden relative group shrink-0 cursor-pointer"
+                      onClick={() => logoInputRef.current?.click()}
                     >
-                      {uploadingBanner ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
-                      {uploadingBanner ? "Mengunggah..." : "Ganti Banner"}
-                    </Button>
-                  </div>
-
-                  <div className="px-4 lg:px-5 pb-4 lg:pb-5 -mt-8 relative z-10">
-                    <div className="flex items-end gap-3">
-                      <div
-                        className="h-16 w-16 md:h-20 md:w-20 rounded-xl lg:rounded-2xl bg-white border-2 border-white shadow-md overflow-hidden relative group shrink-0 ring-1 ring-slate-200 cursor-pointer"
-                        onClick={() => logoInputRef.current?.click()}
-                      >
-                        {logoUrl ? (
-                          <Image src={logoUrl} alt="Logo" fill className="object-cover" />
-                        ) : (
-                          <div className="absolute inset-0 bg-slate-50 flex items-center justify-center text-slate-400">
-                            <ImageIcon className="w-5 h-5 opacity-50" />
-                          </div>
-                        )}
-                        <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-20">
-                          {uploadingLogo ? <Loader2 className="w-5 h-5 text-white animate-spin" /> : <Camera className="w-5 h-5 text-white" />}
+                      {logoUrl ? (
+                        <Image src={logoUrl} alt="Logo" fill className="object-cover" />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/60">
+                          <ImageIcon className="w-6 h-6" />
                         </div>
-                      </div>
-                      <div className="pb-0.5 min-w-0 flex-1">
-                        <p className="text-xs lg:text-sm font-bold text-foreground truncate">
-                          <span className="lg:hidden">Logo Toko</span>
-                          <span className="hidden lg:inline">{shopName.trim() || "Nama Toko Anda"}</span>
-                        </p>
-                        <p className="text-[10px] text-muted-foreground truncate lg:hidden">
-                          {uploadingLogo ? 'Sedang mengunggah...' : 'Format .jpg atau .png'}
-                        </p>
-                        <p className="hidden lg:block text-[11px] font-medium text-[#00AA5B] truncate">
-                          marketpoint.id/{slug || "slug-toko"}
-                        </p>
+                      )}
+                      <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-20">
+                        {uploadingLogo ? <Loader2 className="w-5 h-5 text-white animate-spin" /> : <Camera className="w-5 h-5 text-white" />}
                       </div>
                     </div>
 
-                    {/* Desktop-only Live Card Details */}
-                    <div className="hidden lg:block mt-4 pt-3.5 border-t border-slate-100 space-y-2.5">
-                      <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
-                        {description.trim() || "Deskripsi singkat produk digital dan layanan terbaik toko Anda akan muncul di sini."}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm font-headline font-bold text-foreground truncate">
+                        {shopName.trim() || "Nama Toko Anda"}
                       </p>
-                      <div className="flex items-center justify-between text-[10px] text-slate-500">
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-[#00AA5B]" />
-                          {city.trim() ? `${city.trim()}${province.trim() ? `, ${province.trim()}` : ""}` : "Lokasi belum diisi"}
-                        </span>
-                        <span className="text-slate-400">
-                          {uploadingLogo ? "Mengunggah logo..." : "Klik logo/banner untuk ubah"}
-                        </span>
-                      </div>
+                      <p className="text-[11px] font-medium text-[#00AA5B] truncate">
+                        marketpoint.id/{slug || "slug-toko"}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-1 rounded-lg h-7 px-2.5 text-[10px] font-bold gap-1.5 border-border dark:border-white/10 bg-white dark:bg-[#0F0F0F] hover:bg-muted cursor-pointer"
+                        onClick={() => logoInputRef.current?.click()}
+                        disabled={uploadingLogo}
+                      >
+                        {uploadingLogo ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
+                        {uploadingLogo ? "Mengunggah..." : "Ganti Logo"}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Desktop-only Live Card Details */}
+                  <div className="hidden lg:block mt-4 pt-3.5 border-t border-border/60 dark:border-white/[0.06] space-y-2.5">
+                    <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
+                      {description.trim() || "Deskripsi singkat produk digital dan layanan terbaik toko Anda akan muncul di sini."}
+                    </p>
+                    <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-[#00AA5B]" />
+                        {city.trim() ? `${city.trim()}${province.trim() ? `, ${province.trim()}` : ""}` : "Lokasi belum diisi"}
+                      </span>
+                      <span className="opacity-75">
+                        {uploadingLogo ? "Mengunggah logo..." : "Rasio 1:1 (JPG/PNG)"}
+                      </span>
                     </div>
                   </div>
                 </CardContent>
@@ -952,7 +929,7 @@ export default function MerchantSetupPage() {
                     </p>
 
                     <Button
-                      disabled={!isFormComplete || isSubmitting || sendingOtp || uploadingLogo || uploadingBanner}
+                      disabled={!isFormComplete || isSubmitting || sendingOtp || uploadingLogo}
                       onClick={handleInitiateRegister}
                       className="w-full lg:w-auto lg:px-7 h-11 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs shadow-lg shadow-[#00AA5B]/15 transition-all active:scale-[0.98] gap-2 shrink-0 cursor-pointer order-1 lg:order-2"
                     >

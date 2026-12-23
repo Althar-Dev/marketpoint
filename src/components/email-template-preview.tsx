@@ -563,11 +563,11 @@ export function EmailTemplatePreview() {
                 <span className="text-[10px] text-muted-foreground tabular-nums">08:42</span>
               </div>
 
-              <div className="flex-1 w-full bg-[#F4F5F7] overflow-hidden">
+              <div className="flex-1 w-full bg-white overflow-hidden">
                 <iframe
                   title="Mobile Email Preview"
                   srcDoc={renderedHtml}
-                  className="w-full h-full border-0 bg-[#F4F5F7]"
+                  className="w-full h-full border-0 bg-white"
                   sandbox="allow-same-origin"
                 />
               </div>
@@ -596,12 +596,12 @@ export function EmailTemplatePreview() {
                 <span className="text-[11px] text-muted-foreground shrink-0">Baru saja</span>
               </div>
 
-              {/* Clean Full-Height Email Canvas (No cramped inner scrollbar) */}
-              <div className="w-full bg-[#F4F5F7]">
+              {/* Clean Full-Height Email Canvas (Single Card, No Double Frame) */}
+              <div className="w-full bg-white">
                 <iframe
                   title="Desktop Email Preview"
                   srcDoc={renderedHtml}
-                  className="w-full h-[680px] border-0 bg-[#F4F5F7] block"
+                  className="w-full h-[640px] border-0 bg-white block"
                   sandbox="allow-same-origin"
                 />
               </div>
