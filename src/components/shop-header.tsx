@@ -288,7 +288,7 @@ export function ShopHeader({ shopName, shopSlug, isVerified, isOfficial }: ShopH
                 {!isOfficial && isVerified && (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
-                    src="/assets/badge/verified.png"
+                    src="/assets/badge/verified.png?v=3"
                     alt="Verified Store"
                     className="h-3.5 sm:h-4 w-auto object-contain shrink-0"
                   />
@@ -460,7 +460,7 @@ export function ShopHeader({ shopName, shopSlug, isVerified, isOfficial }: ShopH
                                 </span>
                                 {(item.isVerified || item.isOfficial || item.slug === "marketpoint") && (
                                   /* eslint-disable-next-line @next/next/no-img-element */
-                                  <img src="/assets/badge/verified.png" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
+                                  <img src="/assets/badge/verified.png?v=3" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
                                 )}
                                 {(item.isOfficial || item.slug === "marketpoint") && (
                                   /* eslint-disable-next-line @next/next/no-img-element */
@@ -615,7 +615,7 @@ export function ShopHeader({ shopName, shopSlug, isVerified, isOfficial }: ShopH
                                         {isVerified && (
                                           /* eslint-disable-next-line @next/next/no-img-element */
                                           <img
-                                            src="/assets/badge/verified.png"
+                                            src="/assets/badge/verified.png?v=3"
                                             alt="Verified"
                                             className="w-[17px] h-[17px] object-contain shrink-0"
                                           />
@@ -686,7 +686,7 @@ export function ShopHeader({ shopName, shopSlug, isVerified, isOfficial }: ShopH
                               <span className="text-xs font-bold text-foreground truncate">{shop.name}</span>
                               {shop.isVerified && (
                                 /* eslint-disable-next-line @next/next/no-img-element */
-                                <img src="/assets/badge/verified.png" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
+                                <img src="/assets/badge/verified.png?v=3" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
                               )}
                               {shop.isOfficial && (
                                 /* eslint-disable-next-line @next/next/no-img-element */

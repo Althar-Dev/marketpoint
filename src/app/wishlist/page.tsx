@@ -696,7 +696,7 @@ export default function WishlistPage() {
                                     {isVerified && (
                                       /* eslint-disable-next-line @next/next/no-img-element */
                                       <img
-                                        src="/assets/badge/verified.png"
+                                        src="/assets/badge/verified.png?v=3"
                                         alt="Verified"
                                         className="w-3.5 h-3.5 object-contain shrink-0"
                                       />

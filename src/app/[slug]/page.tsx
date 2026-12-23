@@ -766,7 +766,7 @@ export default function ShopProfilePage() {
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
-                                src="/assets/badge/verified.png"
+                                src="/assets/badge/verified.png?v=3"
                                 alt="Verified Store"
                                 className="h-4 sm:h-5 w-auto object-contain"
                               />
@@ -778,7 +778,7 @@ export default function ShopProfilePage() {
                               <DialogTitle className="flex items-center gap-2 text-base sm:text-lg font-bold font-headline text-slate-900 dark:text-white tracking-tight">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
-                                  src="/assets/badge/verified.png"
+                                  src="/assets/badge/verified.png?v=3"
                                   alt="Verified Store"
                                   className="w-5 h-5 object-contain shrink-0"
                                 />

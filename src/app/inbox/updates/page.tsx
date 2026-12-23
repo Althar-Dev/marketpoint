@@ -1188,7 +1188,7 @@ export default function UpdatesPage() {
                                 )}
                                 {item.author.isVerified && !item.author.isOfficial && (
                                   <img
-                                    src="/assets/badge/verified.png"
+                                    src="/assets/badge/verified.png?v=3"
                                     alt="Verified Store"
                                     className="w-3.5 h-3.5 object-contain shrink-0"
                                     title="Verified Store"

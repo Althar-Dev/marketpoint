@@ -418,7 +418,7 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
                   {isVerified && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src="/assets/badge/verified.png"
+                      src="/assets/badge/verified.png?v=3"
                       alt="Verified"
                       className="w-[17px] h-[17px] object-contain shrink-0"
                     />

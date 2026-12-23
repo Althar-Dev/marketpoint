@@ -530,7 +530,7 @@ function SearchContent() {
                                     {isVerified && (
                                       /* eslint-disable-next-line @next/next/no-img-element */
                                       <img
-                                        src="/assets/badge/verified.png"
+                                        src="/assets/badge/verified.png?v=3"
                                         alt="Verified"
                                         className="w-[14px] h-[14px] sm:w-[17px] sm:h-[17px] object-contain shrink-0"
                                       />
@@ -624,7 +624,7 @@ function SearchContent() {
                               </span>
                               {(shop.isVerified || shop.isOfficial || shop.slug === "marketpoint") && (
                                 /* eslint-disable-next-line @next/next/no-img-element */
-                                <img src="/assets/badge/verified.png" alt="Verified" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain shrink-0" />
+                                <img src="/assets/badge/verified.png?v=3" alt="Verified" className="w-3.5 h-3.5 sm:w-4 sm:h-4 object-contain shrink-0" />
                               )}
                               {(shop.isOfficial || shop.slug === "marketpoint") && (
                                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -795,7 +795,7 @@ function SearchContent() {
                             </span>
                             {(item.isVerified || item.isOfficial || item.slug === "marketpoint") && (
                               /* eslint-disable-next-line @next/next/no-img-element */
-                              <img src="/assets/badge/verified.png" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
+                              <img src="/assets/badge/verified.png?v=3" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
                             )}
                             {(item.isOfficial || item.slug === "marketpoint") && (
                               /* eslint-disable-next-line @next/next/no-img-element */

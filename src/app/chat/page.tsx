@@ -390,7 +390,7 @@ export default function ChatIndexPage() {
                         {thread.shopSlug === "marketpoint" && (
                           <>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src="/assets/badge/verified.png" alt="" className="w-3.5 h-3.5 object-contain shrink-0" />
+                            <img src="/assets/badge/verified.png?v=3" alt="" className="w-3.5 h-3.5 object-contain shrink-0" />
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src="/assets/badge/officials.png" alt="" className="w-3.5 h-3.5 object-contain shrink-0" />
                           </>

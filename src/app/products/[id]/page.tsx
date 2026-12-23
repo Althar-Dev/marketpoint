@@ -788,7 +788,7 @@ export default function ProductDetailPage() {
                   </span>
                   {isVerified && (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src="/assets/badge/verified.png" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
+                    <img src="/assets/badge/verified.png?v=3" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
                   )}
                   {isOfficial && (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -1115,7 +1115,7 @@ export default function ProductDetailPage() {
                   </span>
                   {isVerified && (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src="/assets/badge/verified.png" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
+                    <img src="/assets/badge/verified.png?v=3" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
                   )}
                   {isOfficial && (
                     /* eslint-disable-next-line @next/next/no-img-element */
