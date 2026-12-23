@@ -427,7 +427,7 @@ export default function MarketPage() {
             </div>
 
             <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 px-0.5">
-              {QUICK_CHIPS.map((chip, idxasac) => (
+              {QUICK_CHIPS.map((chip, idx) => (
                 <Link
                   key={idx}
                   href={chip.href || "/topup"}
