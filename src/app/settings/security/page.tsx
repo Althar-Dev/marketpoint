@@ -142,7 +142,7 @@ export default function SecurityPage() {
 
       toast({
         title: "PIN Berhasil Disimpan",
-        description: "PIN MarketPoint Anda kini telah aktif untuk mengamankan transaksi dompet.",
+        description: "PIN MarketPointID Anda kini telah aktif untuk mengamankan transaksi dompet.",
       });
       setIsPinDialogOpen(false);
       setPinDigits(["", "", "", "", "", ""]);
@@ -226,10 +226,10 @@ export default function SecurityPage() {
             wallet={wallet}
             hasShop={hasShop}
             displayName={userData?.displayName || user.displayName || ""}
-            setDisplayName={() => {}}
+            setDisplayName={() => { }}
             isEditing={false}
-            setIsEditing={() => {}}
-            handleUpdateProfile={() => {}}
+            setIsEditing={() => { }}
+            handleUpdateProfile={() => { }}
             handleLogout={() => auth.signOut().then(() => router.push("/login"))}
             updating={false}
             activeTab="keamanan"
@@ -299,7 +299,7 @@ export default function SecurityPage() {
                     <Lock className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[13px] font-semibold text-[#212121]">PIN MarketPoint (6 Digit)</p>
+                    <p className="text-[13px] font-semibold text-[#212121]">PIN MarketPointID (6 Digit)</p>
                     <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
                       {hasPin ? "PIN aktif untuk keamanan dompet & saldo" : "Belum diatur untuk proteksi transaksi"}
                     </p>

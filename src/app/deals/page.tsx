@@ -64,21 +64,21 @@ function DealsCountdown({
   const seconds = String(totalSeconds % 60).padStart(2, "0");
 
   return (
-    <div className="inline-flex items-center gap-2.5 bg-black/15 border border-white/20 backdrop-blur-xs rounded-xl px-3.5 py-2 self-start sm:self-auto">
-      <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-50">
-        <Clock className="w-3.5 h-3.5 text-white shrink-0" />
+    <div className="inline-flex items-center gap-2.5 bg-black/20 border border-white/20 backdrop-blur-xs rounded-xl px-3.5 py-2 self-start sm:self-auto">
+      <div className="flex items-center gap-1.5 text-xs font-medium text-white/90">
+        <Clock className="w-3.5 h-3.5 text-amber-200 shrink-0" />
         <span>{label}</span>
       </div>
       <div className="flex items-center gap-1 font-mono text-xs sm:text-sm font-bold">
-        <span className="px-2 py-0.5 rounded-md bg-white text-[#00AA5B] min-w-[28px] text-center shadow-2xs">
+        <span className="px-2 py-0.5 rounded-md bg-white text-[#D91656] min-w-[28px] text-center shadow-2xs">
           {hours}
         </span>
         <span className="text-white/80">:</span>
-        <span className="px-2 py-0.5 rounded-md bg-white text-[#00AA5B] min-w-[28px] text-center shadow-2xs">
+        <span className="px-2 py-0.5 rounded-md bg-white text-[#D91656] min-w-[28px] text-center shadow-2xs">
           {minutes}
         </span>
         <span className="text-white/80">:</span>
-        <span className="px-2 py-0.5 rounded-md bg-white text-[#00AA5B] min-w-[28px] text-center shadow-2xs">
+        <span className="px-2 py-0.5 rounded-md bg-white text-[#D91656] min-w-[28px] text-center shadow-2xs">
           {seconds}
         </span>
       </div>
@@ -503,31 +503,38 @@ export default function DealsPage() {
       </header>
 
       <main className="flex-1 pb-24 lg:pb-14">
-        {/* 1. Primary Green Gradient Hero Banner Card */}
+        {/* 1. Flash Sale Rose-Orange Gradient Hero Banner Card */}
         <section className="max-w-screen-xl mx-auto px-4 md:px-8 pt-4 sm:pt-5">
-          <div className="relative overflow-hidden rounded-t-2xl sm:rounded-t-3xl rounded-b-none bg-gradient-to-br from-[#00AA5B] via-[#00B862] to-[#047857] text-white shadow-sm">
+          <div className="relative overflow-hidden rounded-t-2xl sm:rounded-t-3xl rounded-b-none bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] text-white shadow-[0_8px_24px_-8px_rgba(255,56,92,0.4)]">
             {/* Subtle dot pattern + soft light accents */}
             <div
-              className="absolute inset-0 opacity-25 pointer-events-none"
+              className="absolute inset-0 opacity-20 pointer-events-none"
               style={{
                 backgroundImage:
                   "radial-gradient(rgba(255,255,255,0.45) 1px, transparent 1px)",
                 backgroundSize: "18px 18px",
               }}
             />
-            <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-white/15 blur-3xl pointer-events-none" />
-            <div className="absolute -left-10 -bottom-16 w-48 h-48 rounded-full bg-emerald-300/20 blur-3xl pointer-events-none" />
+            <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-amber-300/25 blur-3xl pointer-events-none" />
+            <div className="absolute -left-10 -bottom-16 w-48 h-48 rounded-full bg-rose-300/20 blur-3xl pointer-events-none" />
 
             <div className="px-5 sm:px-7 py-5 sm:py-7 relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white backdrop-blur-xs border border-white/15">
-                    <Flame className="w-3 h-3 fill-amber-300 text-amber-300" />
-                    Flash Sale
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold italic tracking-wide bg-white/20 text-white backdrop-blur-xs border border-white/15 uppercase">
+                    <span>F</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/assets/icon/bolt.gif"
+                      alt="L"
+                      className="w-3.5 h-3.5 -mx-0.5 object-contain shrink-0"
+                    />
+                    <span>ASH</span>
+                    <span className="ml-0.5 not-italic text-amber-200">SALE</span>
                   </span>
                   {availableVouchers.length > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-black/15 text-emerald-50 border border-white/10">
-                      <Ticket className="w-3 h-3 text-white" />
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-black/20 text-white/95 border border-white/15">
+                      <Ticket className="w-3 h-3 text-amber-200" />
                       {availableVouchers.length} Voucher Tersedia
                     </span>
                   )}
@@ -535,7 +542,7 @@ export default function DealsPage() {
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
                   Promo Spesial Hari Ini
                 </h1>
-                <p className="text-xs sm:text-sm text-emerald-50/90 max-w-lg">
+                <p className="text-xs sm:text-sm text-white/90 max-w-lg">
                   Nikmati harga diskon terbatas dan voucher eksklusif dari toko pilihan MarketPointID.
                 </p>
               </div>
@@ -546,18 +553,18 @@ export default function DealsPage() {
                   label="Berakhir dalam"
                 />
               ) : (
-                <div className="inline-flex items-center divide-x divide-white/20 bg-white/15 border border-white/20 backdrop-blur-xs rounded-xl self-start sm:self-auto">
+                <div className="inline-flex items-center divide-x divide-white/20 bg-black/20 border border-white/20 backdrop-blur-xs rounded-xl self-start sm:self-auto">
                   <div className="px-3.5 py-2 text-center">
                     <p className="text-sm font-bold leading-none text-white">
                       {ongoingItems.length}
                     </p>
-                    <p className="text-[10px] text-emerald-50/90 mt-1">Promo Aktif</p>
+                    <p className="text-[10px] text-white/85 mt-1">Promo Aktif</p>
                   </div>
                   <div className="px-3.5 py-2 text-center">
                     <p className="text-sm font-bold leading-none text-white">
                       {endingSoonItems.length}
                     </p>
-                    <p className="text-[10px] text-emerald-50/90 mt-1">Segera Habis</p>
+                    <p className="text-[10px] text-white/85 mt-1">Segera Habis</p>
                   </div>
                   <div className="px-3.5 py-2 text-center">
                     <p className="text-sm font-bold leading-none text-white">

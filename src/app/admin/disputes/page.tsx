@@ -104,12 +104,12 @@ const STATUS_CONFIG: Record<
   DisputeStatus,
   { label: string; color: string; bg: string }
 > = {
-  OPEN: { label: "Perlu Respon", color: "text-orange-700", bg: "bg-orange-100 border-orange-200" },
-  SELLER_RESPONDED: { label: "Direspon Penjual", color: "text-blue-700", bg: "bg-blue-100 border-blue-200" },
-  ADMIN_REVIEW: { label: "Ditinjau Admin", color: "text-purple-700", bg: "bg-purple-100 border-purple-200" },
-  RESOLVED: { label: "Selesai", color: "text-emerald-700", bg: "bg-emerald-100 border-emerald-200" },
-  REJECTED: { label: "Ditolak", color: "text-slate-700", bg: "bg-slate-100 border-slate-200" },
-  CANCELLED: { label: "Dibatalkan", color: "text-slate-500", bg: "bg-slate-100 border-slate-200" },
+  OPEN: { label: "Perlu Respon", color: "text-orange-700 dark:text-orange-400", bg: "bg-orange-500/15 border-orange-500/25" },
+  SELLER_RESPONDED: { label: "Direspon Penjual", color: "text-blue-700 dark:text-blue-400", bg: "bg-blue-500/15 border-blue-500/25" },
+  ADMIN_REVIEW: { label: "Ditinjau Admin", color: "text-purple-700 dark:text-purple-400", bg: "bg-purple-500/15 border-purple-500/25" },
+  RESOLVED: { label: "Selesai", color: "text-[#00AA5B]", bg: "bg-emerald-500/15 border-emerald-500/25" },
+  REJECTED: { label: "Ditolak", color: "text-muted-foreground", bg: "bg-neutral-200/70 dark:bg-white/[0.08] border-border/60 dark:border-white/[0.08]" },
+  CANCELLED: { label: "Dibatalkan", color: "text-muted-foreground", bg: "bg-neutral-200/70 dark:bg-white/[0.08] border-border/60 dark:border-white/[0.08]" },
 };
 
 function formatDate(dateStr?: string | null) {
@@ -282,44 +282,43 @@ export default function AdminDisputesPage() {
   // ─── Loading ──────────────────────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className="p-6 space-y-5 max-w-7xl mx-auto">
-        <Skeleton className="h-8 w-56 rounded-xl" />
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-24 rounded-2xl" />
-          ))}
+      <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
+        <div className="max-w-7xl mx-auto space-y-5">
+          <Skeleton className="hidden sm:block h-8 w-56 rounded-xl" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <Skeleton key={i} className="h-24 rounded-2xl" />
+            ))}
+          </div>
+          <Skeleton className="h-96 rounded-2xl" />
         </div>
-        <Skeleton className="h-96 rounded-2xl" />
-      </div>
+      </main>
     );
   }
 
   return (
-    <main className="flex-1 p-4 md:p-6 lg:p-8 bg-[#F8FAFC]">
-      <div className="max-w-7xl mx-auto space-y-5">
+    <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 pb-16">
 
         {/* ── Header ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-border shadow-xs">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
-                <ShieldAlert className="w-4 h-4" />
-              </div>
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+        <div className="flex items-center justify-between gap-3">
+          <div className="hidden sm:block space-y-1">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl lg:text-2xl font-headline font-bold tracking-tight text-foreground">
                 Manajemen Dispute
               </h1>
               {stats.adminReview > 0 && (
-                <Badge className="bg-purple-600 text-white border-none font-bold text-[10px] px-2 py-0.5 rounded-full">
+                <Badge className="bg-purple-600 text-white border-none font-bold text-[10px] px-2 py-0.5 rounded-full tabular-nums">
                   {stats.adminReview} review
                 </Badge>
               )}
               {stats.open > 0 && (
-                <Badge className="bg-orange-500 text-white border-none font-bold text-[10px] px-2 py-0.5 rounded-full">
+                <Badge className="bg-orange-500 text-white border-none font-bold text-[10px] px-2 py-0.5 rounded-full tabular-nums">
                   {stats.open} open
                 </Badge>
               )}
             </div>
-            <p className="text-xs text-muted-foreground font-normal">
+            <p className="text-xs sm:text-sm text-muted-foreground">
               Mediasi sengketa antara pembeli dan penjual, tentukan resolusi akhir.
             </p>
           </div>
@@ -328,28 +327,28 @@ export default function AdminDisputesPage() {
             size="sm"
             onClick={() => fetchDisputes(true)}
             disabled={refreshing}
-            className="h-8 px-3 rounded-xl text-xs font-bold border-border gap-1.5 self-start sm:self-auto"
+            className="h-9 px-3.5 rounded-xl text-xs font-semibold border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] gap-1.5 ml-auto sm:ml-0 cursor-pointer"
           >
-            <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
+            <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin text-[#00AA5B]")} />
             Segarkan
           </Button>
         </div>
 
         {/* ── Stat Cards ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
           {[
-            { label: "Total", value: stats.total, color: "text-slate-700", bg: "bg-slate-50" },
-            { label: "Menunggu", value: stats.open, color: "text-orange-600", bg: "bg-orange-50" },
-            { label: "Direspon", value: stats.sellerResponded, color: "text-blue-600", bg: "bg-blue-50" },
-            { label: "Review Admin", value: stats.adminReview, color: "text-purple-600", bg: "bg-purple-50" },
-            { label: "Selesai", value: stats.resolved, color: "text-emerald-600", bg: "bg-emerald-50" },
+            { label: "Total", value: stats.total, color: "text-foreground" },
+            { label: "Menunggu", value: stats.open, color: "text-orange-500" },
+            { label: "Direspon", value: stats.sellerResponded, color: "text-blue-500" },
+            { label: "Review Admin", value: stats.adminReview, color: "text-purple-500" },
+            { label: "Selesai", value: stats.resolved, color: "text-[#00AA5B]" },
           ].map((stat, i) => (
-            <Card key={i} className="border border-border rounded-2xl bg-white shadow-xs">
-              <CardContent className="p-4">
-                <p className="text-[10px] font-bold text-muted-foreground tracking-wide uppercase mb-2">
+            <Card key={i} className="border border-border/70 dark:border-white/[0.08] rounded-2xl bg-white dark:bg-[#141414] shadow-xs">
+              <CardContent className="p-3.5 sm:p-4">
+                <p className="text-[11px] font-bold text-muted-foreground tracking-wider uppercase mb-2 truncate">
                   {stat.label}
                 </p>
-                <p className={cn("text-2xl font-black tracking-tight", stat.color)}>
+                <p className={cn("text-2xl font-headline font-black tracking-tight tabular-nums", stat.color)}>
                   {stat.value}
                 </p>
               </CardContent>
@@ -357,40 +356,39 @@ export default function AdminDisputesPage() {
           ))}
         </div>
 
-        {/* ── Toolbar ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-border shadow-xs">
-          <div className="relative flex-1 sm:flex-none sm:w-64">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-            <Input
-              placeholder="Cari ID, invoice, nama..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-8 pl-8 rounded-lg border-border text-xs bg-muted/20"
-            />
+        {/* ── Unified Disputes Card: Toolbar + Table ── */}
+        <Card className="border border-border/70 dark:border-white/[0.08] rounded-2xl bg-white dark:bg-[#141414] shadow-xs overflow-hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 border-b border-border/60 dark:border-white/[0.06]">
+            <div className="relative flex-1 sm:max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Cari ID, invoice, nama..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9 pl-9 rounded-xl border-border/70 dark:border-white/[0.08] text-xs bg-neutral-50 dark:bg-[#0F0F0F]"
+              />
+            </div>
+            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v)}>
+              <SelectTrigger className="h-9 w-full sm:w-44 rounded-xl border-border/70 dark:border-white/[0.08] text-xs font-semibold bg-neutral-50 dark:bg-[#0F0F0F]">
+                <SelectValue placeholder="Filter Status" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414]">
+                <SelectItem value="all" className="text-xs font-semibold">Semua Status</SelectItem>
+                <SelectItem value="OPEN" className="text-xs font-semibold">Perlu Respon</SelectItem>
+                <SelectItem value="SELLER_RESPONDED" className="text-xs font-semibold">Direspon Penjual</SelectItem>
+                <SelectItem value="ADMIN_REVIEW" className="text-xs font-semibold">Ditinjau Admin</SelectItem>
+                <SelectItem value="RESOLVED" className="text-xs font-semibold">Selesai</SelectItem>
+                <SelectItem value="REJECTED" className="text-xs font-semibold">Ditolak</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v)}>
-            <SelectTrigger className="h-8 w-44 rounded-lg border-border text-xs font-bold bg-white">
-              <SelectValue placeholder="Filter Status" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-border">
-              <SelectItem value="all" className="text-xs font-bold">Semua Status</SelectItem>
-              <SelectItem value="OPEN" className="text-xs font-bold">Perlu Respon</SelectItem>
-              <SelectItem value="SELLER_RESPONDED" className="text-xs font-bold">Direspon Penjual</SelectItem>
-              <SelectItem value="ADMIN_REVIEW" className="text-xs font-bold">Ditinjau Admin</SelectItem>
-              <SelectItem value="RESOLVED" className="text-xs font-bold">Selesai</SelectItem>
-              <SelectItem value="REJECTED" className="text-xs font-bold">Ditolak</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
 
-        {/* ── Table ── */}
-        <Card className="border border-border rounded-2xl bg-white shadow-xs overflow-hidden">
           {filtered.length === 0 ? (
             <div className="p-12 text-center">
-              <div className="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto border border-slate-100 mb-3">
-                <ShieldAlert className="w-6 h-6 text-slate-400" />
+              <div className="w-12 h-12 bg-neutral-100 dark:bg-[#0F0F0F] rounded-2xl flex items-center justify-center mx-auto border border-border/70 dark:border-white/[0.08] mb-3">
+                <ShieldAlert className="w-6 h-6 text-muted-foreground opacity-60" />
               </div>
-              <p className="text-sm font-bold text-slate-700">Tidak ada dispute</p>
+              <p className="text-sm font-bold text-foreground">Tidak ada dispute</p>
               <p className="text-xs text-muted-foreground mt-1">
                 {disputes.length === 0
                   ? "Belum ada dispute yang tercatat di sistem."
@@ -399,28 +397,28 @@ export default function AdminDisputesPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-[#F8FAFC] hover:bg-[#F8FAFC] border-b border-border">
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase tracking-wide py-3 pl-5">
+              <Table className="w-full whitespace-nowrap min-w-[740px]">
+                <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                  <TableRow className="border-b border-border/60 dark:border-white/[0.06] hover:bg-transparent">
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider py-3 pl-5">
                       ID / Invoice
                     </TableHead>
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase tracking-wide py-3">
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider py-3">
                       Pembeli
                     </TableHead>
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase tracking-wide py-3 hidden md:table-cell">
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider py-3 hidden md:table-cell">
                       Penjual
                     </TableHead>
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase tracking-wide py-3 hidden lg:table-cell">
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider py-3 hidden lg:table-cell">
                       Alasan
                     </TableHead>
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase tracking-wide py-3">
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider py-3">
                       Status
                     </TableHead>
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase tracking-wide py-3 text-right hidden sm:table-cell">
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider py-3 text-right hidden sm:table-cell">
                       Nilai
                     </TableHead>
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase tracking-wide py-3 text-right pr-5">
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider py-3 text-right pr-5">
                       Aksi
                     </TableHead>
                   </TableRow>
@@ -436,10 +434,10 @@ export default function AdminDisputesPage() {
                     return (
                       <TableRow
                         key={dispute.id}
-                        className="hover:bg-[#F8FAFC]/70 border-b border-border/50 transition-colors"
+                        className="hover:bg-neutral-50/70 dark:hover:bg-white/[0.03] border-b border-border/50 dark:border-white/[0.05] transition-colors"
                       >
                         <TableCell className="py-3.5 pl-5">
-                          <p className="text-[11px] font-black text-slate-900 font-mono">
+                          <p className="text-xs font-bold text-foreground font-mono">
                             {dispute.id}
                           </p>
                           <p className="text-[10px] text-muted-foreground font-mono">
@@ -453,12 +451,12 @@ export default function AdminDisputesPage() {
                         <TableCell className="py-3.5">
                           <div className="flex items-center gap-2">
                             <Avatar className="h-7 w-7 border border-border shrink-0">
-                              <AvatarFallback className="text-[9px] font-black bg-slate-100">
+                              <AvatarFallback className="text-[9px] font-black bg-muted text-foreground">
                                 {dispute.buyerName?.[0]?.toUpperCase() || "P"}
                               </AvatarFallback>
                             </Avatar>
                             <div>
-                              <p className="text-[11px] font-bold text-slate-900">
+                              <p className="text-[11px] font-bold text-foreground">
                                 {dispute.buyerName || "Pembeli"}
                               </p>
                               <p className="text-[9px] text-muted-foreground truncate max-w-[120px]">
@@ -471,14 +469,14 @@ export default function AdminDisputesPage() {
                         <TableCell className="py-3.5 hidden md:table-cell">
                           <div className="flex items-center gap-1.5">
                             <Store className="w-3 h-3 text-muted-foreground shrink-0" />
-                            <p className="text-[11px] font-semibold text-slate-700 truncate max-w-[100px]">
+                            <p className="text-[11px] font-semibold text-foreground/80 truncate max-w-[100px]">
                               {dispute.sellerName || dispute.sellerId}
                             </p>
                           </div>
                         </TableCell>
 
                         <TableCell className="py-3.5 hidden lg:table-cell">
-                          <p className="text-[10px] font-semibold text-slate-700 max-w-[160px]">
+                          <p className="text-[10px] font-semibold text-foreground/80 max-w-[160px]">
                             {REASON_LABELS[dispute.reason] || dispute.reason}
                           </p>
                           {dispute.productTitle && (
@@ -502,7 +500,7 @@ export default function AdminDisputesPage() {
                         </TableCell>
 
                         <TableCell className="py-3.5 text-right hidden sm:table-cell">
-                          <p className="text-[11px] font-black text-slate-800">
+                          <p className="text-[11px] font-black text-foreground tabular-nums">
                             {formatRupiah(dispute.totalAmount)}
                           </p>
                         </TableCell>
@@ -512,7 +510,7 @@ export default function AdminDisputesPage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              className="h-7 px-2.5 rounded-lg text-[10px] font-bold border-border"
+                              className="h-7 px-2.5 rounded-lg text-[10px] font-bold border-border dark:border-white/10"
                               onClick={() => {
                                 setDetailDispute(dispute);
                                 setIsDetailOpen(true);
@@ -526,7 +524,7 @@ export default function AdminDisputesPage() {
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    className="h-7 px-2.5 rounded-lg text-[10px] font-bold border-purple-200 text-purple-700 hover:bg-purple-50"
+                                    className="h-7 px-2.5 rounded-lg text-[10px] font-bold border-purple-500/30 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10"
                                     onClick={() => handleEscalate(dispute)}
                                   >
                                     Eskalasi
@@ -555,30 +553,30 @@ export default function AdminDisputesPage() {
 
       {/* ─── Resolve Dialog ───────────────────────────────────────────────────── */}
       <Dialog open={isResolveOpen} onOpenChange={setIsResolveOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl p-5 sm:p-6">
-          <DialogHeader>
-            <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-              <Scale className="w-5 h-5 text-purple-600" />
+        <DialogContent className="w-[calc(100%-24px)] sm:max-w-md rounded-2xl p-0 overflow-hidden bg-white dark:bg-[#141414] border-border dark:border-white/10 max-h-[90dvh] flex flex-col">
+          <DialogHeader className="px-5 py-4 border-b border-border/70 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] shrink-0 text-left">
+            <DialogTitle className="text-sm sm:text-base font-bold font-headline text-foreground flex items-center gap-2">
+              <Scale className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               Selesaikan Dispute
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogDescription className="text-[11px] sm:text-xs text-muted-foreground">
               {selectedDispute?.id} · {selectedDispute?.buyerName} vs {selectedDispute?.sellerName || "Penjual"}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="p-5 space-y-4 overflow-y-auto flex-1">
             {/* Summary */}
             {selectedDispute && (
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-2 text-xs">
-                <div className="flex justify-between">
+              <div className="p-3 rounded-xl bg-[#FAFAFA] dark:bg-[#0F0F0F] border border-border/70 dark:border-white/[0.06] space-y-2 text-xs">
+                <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">Alasan</span>
-                  <span className="font-bold text-slate-800">
+                  <span className="font-bold text-foreground text-right">
                     {REASON_LABELS[selectedDispute.reason] || selectedDispute.reason}
                   </span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">Nilai</span>
-                  <span className="font-bold text-slate-800">
+                  <span className="font-bold text-foreground tabular-nums">
                     {formatRupiah(selectedDispute.totalAmount)}
                   </span>
                 </div>
@@ -587,9 +585,9 @@ export default function AdminDisputesPage() {
 
             {/* Pilih Status */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700">Status Akhir</label>
+              <label className="text-xs font-bold text-foreground">Status Akhir</label>
               <Select value={newStatus} onValueChange={(v: any) => setNewStatus(v)}>
-                <SelectTrigger className="h-9 rounded-xl border-slate-200 text-xs font-bold">
+                <SelectTrigger className="h-9 rounded-xl border-border dark:border-white/10 bg-white dark:bg-[#0F0F0F] text-xs font-bold">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
@@ -601,7 +599,7 @@ export default function AdminDisputesPage() {
 
             {/* Pilih Resolusi */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700">
+              <label className="text-xs font-bold text-foreground">
                 Resolusi Dana <span className="text-red-500">*</span>
               </label>
               <div className="grid grid-cols-1 gap-2">
@@ -611,19 +609,19 @@ export default function AdminDisputesPage() {
                       value: "refund_buyer",
                       label: "Refund ke Pembeli",
                       desc: "Dana dikembalikan ke pembeli",
-                      icon: <Banknote className="w-4 h-4 text-rose-600" />,
+                      icon: <Banknote className="w-4 h-4 text-rose-500" />,
                     },
                     {
                       value: "release_seller",
                       label: "Dana ke Penjual",
                       desc: "Dispute ditolak, dana ke penjual",
-                      icon: <Store className="w-4 h-4 text-blue-600" />,
+                      icon: <Store className="w-4 h-4 text-blue-500" />,
                     },
                     {
                       value: "partial_refund",
                       label: "Refund Parsial",
                       desc: "Sebagian dikembalikan ke pembeli",
-                      icon: <Scale className="w-4 h-4 text-purple-600" />,
+                      icon: <Scale className="w-4 h-4 text-purple-500" />,
                     },
                   ] as const
                 ).map((opt) => (
@@ -634,13 +632,13 @@ export default function AdminDisputesPage() {
                     className={cn(
                       "flex items-center gap-3 p-3 rounded-xl border text-left transition-all",
                       resolution === opt.value
-                        ? "border-[#00AA5B] bg-emerald-50"
-                        : "border-border hover:border-slate-300 bg-white"
+                        ? "border-[#00AA5B] bg-[#00AA5B]/10"
+                        : "border-border dark:border-white/10 hover:border-foreground/30 bg-white dark:bg-[#0F0F0F]"
                     )}
                   >
                     <div className="shrink-0">{opt.icon}</div>
                     <div>
-                      <p className="text-xs font-bold text-slate-900">{opt.label}</p>
+                      <p className="text-xs font-bold text-foreground">{opt.label}</p>
                       <p className="text-[10px] text-muted-foreground">{opt.desc}</p>
                     </div>
                   </button>
@@ -651,7 +649,7 @@ export default function AdminDisputesPage() {
             {/* Nominal refund (partial) */}
             {resolution !== "release_seller" && (
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700">
+                <label className="text-xs font-bold text-foreground">
                   Nominal Refund (Rp)
                 </label>
                 <Input
@@ -659,14 +657,14 @@ export default function AdminDisputesPage() {
                   value={refundAmount}
                   onChange={(e) => setRefundAmount(e.target.value)}
                   placeholder={`Maks: ${Number(selectedDispute?.totalAmount || 0).toLocaleString("id-ID")}`}
-                  className="h-9 rounded-xl border-slate-200 text-xs font-bold"
+                  className="h-9 rounded-xl border-border dark:border-white/10 bg-white dark:bg-[#0F0F0F] text-xs font-bold tabular-nums"
                 />
               </div>
             )}
 
             {/* Admin Note */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700">
+              <label className="text-xs font-bold text-foreground">
                 Catatan Admin (opsional)
               </label>
               <Textarea
@@ -674,12 +672,12 @@ export default function AdminDisputesPage() {
                 onChange={(e) => setAdminNote(e.target.value)}
                 placeholder="Tambahkan catatan atau alasan keputusan mediasi..."
                 rows={3}
-                className="text-xs rounded-xl resize-none border-slate-200 focus-visible:ring-[#00AA5B]"
+                className="text-xs rounded-xl resize-none border-border dark:border-white/10 bg-white dark:bg-[#0F0F0F] focus-visible:ring-[#00AA5B]"
               />
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="px-5 py-3.5 border-t border-border/70 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] shrink-0 gap-2">
             <Button
               variant="outline"
               onClick={() => setIsResolveOpen(false)}
@@ -711,22 +709,22 @@ export default function AdminDisputesPage() {
 
       {/* ─── Detail Dialog ────────────────────────────────────────────────────── */}
       <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-        <DialogContent className="sm:max-w-lg rounded-2xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-base font-black text-slate-900 flex items-center gap-2">
-              <FileText className="w-5 h-5 text-[#00AA5B]" />
+        <DialogContent className="w-[calc(100%-24px)] sm:max-w-lg rounded-2xl p-0 overflow-hidden bg-white dark:bg-[#141414] border-border dark:border-white/10 max-h-[90dvh] flex flex-col">
+          <DialogHeader className="px-5 py-4 border-b border-border/70 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] shrink-0 text-left">
+            <DialogTitle className="text-sm sm:text-base font-bold font-headline text-foreground flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[#00AA5B]" />
               Detail Dispute
             </DialogTitle>
             {detailDispute && (
-              <DialogDescription className="text-xs text-muted-foreground font-mono">
+              <DialogDescription className="text-[11px] sm:text-xs text-muted-foreground font-mono">
                 {detailDispute.id}
               </DialogDescription>
             )}
           </DialogHeader>
 
           {detailDispute && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="p-5 space-y-4 overflow-y-auto flex-1">
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
                 {[
                   { label: "Invoice", value: `#${detailDispute.invoiceNumber}` },
                   { label: "Nilai", value: formatRupiah(detailDispute.totalAmount) },
@@ -735,25 +733,25 @@ export default function AdminDisputesPage() {
                   { label: "Dibuat", value: formatDate(detailDispute.createdAt) },
                   { label: "Diperbarui", value: formatDate(detailDispute.updatedAt) },
                 ].map((item, i) => (
-                  <div key={i} className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-                    <p className="text-muted-foreground font-medium mb-1">{item.label}</p>
-                    <p className="font-bold text-slate-900 break-all">{item.value}</p>
+                  <div key={i} className="bg-[#FAFAFA] dark:bg-[#0F0F0F] rounded-xl p-3 border border-border/70 dark:border-white/[0.06]">
+                    <p className="text-[10px] text-muted-foreground font-medium mb-1">{item.label}</p>
+                    <p className="font-bold text-foreground break-all tabular-nums">{item.value}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="p-3 rounded-xl bg-orange-50 border border-orange-100">
-                <p className="text-[10px] font-bold text-orange-600 uppercase tracking-wider mb-1">
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1">
                   Alasan: {REASON_LABELS[detailDispute.reason] || detailDispute.reason}
                 </p>
-                <p className="text-xs text-slate-700 leading-relaxed">
+                <p className="text-xs text-foreground/90 leading-relaxed">
                   {detailDispute.description}
                 </p>
               </div>
 
               {detailDispute.evidenceUrls?.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs font-bold text-slate-700">Bukti Lampiran</p>
+                  <p className="text-xs font-bold text-foreground">Bukti Lampiran</p>
                   <div className="flex flex-wrap gap-2">
                     {detailDispute.evidenceUrls.map((url, i) => (
                       <a
@@ -761,7 +759,7 @@ export default function AdminDisputesPage() {
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:text-blue-800 underline"
+                        className="flex items-center gap-1 text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
                       >
                         <ExternalLink className="w-3 h-3" />
                         Bukti {i + 1}
@@ -772,33 +770,33 @@ export default function AdminDisputesPage() {
               )}
 
               {detailDispute.sellerResponse && (
-                <div className="p-3 rounded-xl bg-blue-50 border border-blue-100">
-                  <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-1">
+                <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20">
+                  <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1">
                     Respons Penjual ({formatDate(detailDispute.sellerRespondedAt)}):
                   </p>
-                  <p className="text-xs text-slate-700 leading-relaxed">
+                  <p className="text-xs text-foreground/90 leading-relaxed">
                     {detailDispute.sellerResponse}
                   </p>
                 </div>
               )}
 
               {detailDispute.adminNote && (
-                <div className="p-3 rounded-xl bg-purple-50 border border-purple-100">
-                  <p className="text-[10px] font-bold text-purple-600 uppercase tracking-wider mb-1">
+                <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20">
+                  <p className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-1">
                     Catatan Admin:
                   </p>
-                  <p className="text-xs text-slate-700 leading-relaxed">
+                  <p className="text-xs text-foreground/90 leading-relaxed">
                     {detailDispute.adminNote}
                   </p>
                 </div>
               )}
 
               {detailDispute.resolution && (
-                <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+                <div className="flex items-center gap-2 p-3 rounded-xl bg-[#00AA5B]/10 border border-[#00AA5B]/20">
                   <CheckCircle2 className="w-4 h-4 text-[#00AA5B] shrink-0" />
                   <div>
                     <p className="text-[10px] font-bold text-[#00AA5B]">Resolusi Akhir</p>
-                    <p className="text-xs text-slate-700 font-semibold">
+                    <p className="text-xs text-foreground font-semibold tabular-nums">
                       {detailDispute.resolution === "refund_buyer"
                         ? "Refund ke Pembeli"
                         : detailDispute.resolution === "release_seller"
@@ -814,7 +812,7 @@ export default function AdminDisputesPage() {
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="px-5 py-3.5 border-t border-border/70 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] shrink-0 gap-2">
             {detailDispute &&
               detailDispute.status !== "RESOLVED" &&
               detailDispute.status !== "REJECTED" &&

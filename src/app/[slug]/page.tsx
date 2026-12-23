@@ -70,6 +70,7 @@ import {
   Ticket,
   Copy,
   Check,
+  ChevronRight,
   Calendar,
   Store,
   SlidersHorizontal,
@@ -129,7 +130,7 @@ export default function ShopProfilePage() {
   const [activeTab, setActiveTab] = useState<"products" | "vouchers" | "reviews" | "about">("products");
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
-  const [followersCount, setFollowersCount] = useState<number>(1250);
+  const [followersCount, setFollowersCount] = useState<number>(0);
   const [copiedVoucherId, setCopiedVoucherId] = useState<string | null>(null);
   const [copiedHandle, setCopiedHandle] = useState(false);
 
@@ -182,27 +183,76 @@ export default function ShopProfilePage() {
   const { data: shops, loading: shopLoading } = useCollection(shopQuery);
   const shop = shops && shops.length > 0 ? shops[0] : null;
 
-  // Sync followers count
+  // Sync real-time followers count & follow status from PostgreSQL (+ backfill existing Firestore follow)
   useEffect(() => {
-    if (shop) {
-      const count =
-        typeof shop.followersCount === "number"
-          ? shop.followersCount
-          : typeof shop.followers === "number"
-            ? shop.followers
-            : 0;
-      setFollowersCount(count);
-    }
-  }, [shop]);
+    if (!shop?.id) return;
+    let cancelled = false;
 
-  // Check user following status
-  useEffect(() => {
-    if (!user || !shop?.id || !db) return;
-    const followDocRef = doc(db, "users", user.uid, "followedShops", shop.id);
-    getDoc(followDocRef)
-      .then((snap) => setIsFollowing(snap.exists()))
-      .catch((err) => console.error("Error checking follow status:", err));
-  }, [user, shop?.id, db]);
+    const firestoreBaseCount =
+      typeof shop.followersCount === "number"
+        ? shop.followersCount
+        : typeof shop.followers === "number"
+          ? shop.followers
+          : 0;
+
+    async function loadFollowData() {
+      try {
+        const params = new URLSearchParams({ shopId: shop!.id });
+        if (user?.uid) params.set("userId", user.uid);
+
+        const res = await fetch(`/api/shops/follow?${params.toString()}`, {
+          cache: "no-store",
+        });
+        const data = await res.json();
+
+        if (!cancelled && data.success) {
+          let finalCount = Math.max(Number(data.followersCount || 0), firestoreBaseCount);
+          let following = Boolean(data.isFollowing);
+
+          // Backfill: if user already followed in Firestore before PostgreSQL tracking existed
+          if (user?.uid && db && !following) {
+            try {
+              const followDocRef = doc(db, "users", user.uid, "followedShops", shop!.id);
+              const snap = await getDoc(followDocRef);
+              if (snap.exists()) {
+                following = true;
+                const syncRes = await fetch("/api/shops/follow", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    shopId: shop!.id,
+                    userId: user.uid,
+                    action: "follow",
+                  }),
+                });
+                const syncData = await syncRes.json();
+                if (syncData.success) {
+                  finalCount = Math.max(Number(syncData.followersCount || 0), firestoreBaseCount);
+                }
+              }
+            } catch {}
+          }
+
+          if (!cancelled) {
+            setFollowersCount(finalCount);
+            if (user?.uid) setIsFollowing(following);
+          }
+          return;
+        }
+      } catch (err) {
+        console.warn("Error loading real-time followers:", err);
+      }
+
+      if (!cancelled) {
+        setFollowersCount(firestoreBaseCount);
+      }
+    }
+
+    loadFollowData();
+    return () => {
+      cancelled = true;
+    };
+  }, [shop?.id, shop?.followersCount, shop?.followers, user?.uid, db]);
 
   // Products from PostgreSQL
   const [shopProducts, setShopProducts] = useState<any[]>([]);
@@ -507,11 +557,23 @@ export default function ShopProfilePage() {
     try {
       if (isFollowing) {
         await deleteDoc(followDocRef);
+        const res = await fetch("/api/shops/follow", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shopId: shop!.id,
+            userId: user.uid,
+            action: "unfollow",
+          }),
+        });
+        const data = await res.json();
         try {
           await updateDoc(shopDocRef, { followersCount: increment(-1) });
         } catch { }
         setIsFollowing(false);
-        setFollowersCount((prev) => Math.max(0, prev - 1));
+        setFollowersCount((prev) =>
+          data?.success ? Number(data.followersCount || 0) : Math.max(0, prev - 1)
+        );
         toast({
           title: "Berhenti Mengikuti",
           description: `Anda telah berhenti mengikuti ${shop?.name || "toko ini"}.`,
@@ -527,11 +589,23 @@ export default function ShopProfilePage() {
           isVerified,
           followedAt: new Date().toISOString(),
         });
+        const res = await fetch("/api/shops/follow", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shopId: shop!.id,
+            userId: user.uid,
+            action: "follow",
+          }),
+        });
+        const data = await res.json();
         try {
           await updateDoc(shopDocRef, { followersCount: increment(1) });
         } catch { }
         setIsFollowing(true);
-        setFollowersCount((prev) => prev + 1);
+        setFollowersCount((prev) =>
+          data?.success ? Number(data.followersCount || 0) : prev + 1
+        );
         toast({
           title: "Mengikuti Toko 💚",
           description: `Anda kini mengikuti ${shop?.name || "toko ini"}. Update promo dan rilis baru akan muncul di inbox Anda.`,
@@ -607,7 +681,7 @@ export default function ShopProfilePage() {
 
   if (!mounted || shopLoading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-body text-slate-900">
+      <div className="min-h-screen bg-white dark:bg-[#0A0A0A] flex flex-col font-body text-slate-900 dark:text-slate-100">
         <div className="hidden lg:block">
           <MarketHeader />
         </div>
@@ -698,30 +772,130 @@ export default function ShopProfilePage() {
                               />
                             </button>
                           </DialogTrigger>
-                          <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl border-slate-200 p-6">
-                            <DialogHeader className="space-y-3">
-                              <div className="flex justify-center">
+                          <DialogContent className="w-[calc(100%-2rem)] max-w-[440px] max-h-[85vh] flex flex-col gap-0 rounded-2xl border-slate-200/80 dark:border-white/[0.08] p-0 overflow-hidden">
+                            {/* Fixed Dialog Header */}
+                            <DialogHeader className="shrink-0 px-5 sm:px-6 pt-5 pb-4 border-b border-slate-100 dark:border-white/[0.06] text-left space-y-1.5 pr-12">
+                              <DialogTitle className="flex items-center gap-2 text-base sm:text-lg font-bold font-headline text-slate-900 dark:text-white tracking-tight">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src="/assets/badge/verified.png"
                                   alt="Verified Store"
-                                  className="h-8 object-contain"
+                                  className="w-5 h-5 object-contain shrink-0"
                                 />
-                              </div>
-                              <DialogTitle className="text-center text-lg font-bold text-slate-900">
-                                Toko Terverifikasi
+                                <span>Toko Terverifikasi</span>
                               </DialogTitle>
-                              <DialogDescription className="text-center text-xs text-slate-500 font-medium">
-                                Identitas pemilik dan reputasi toko ini telah diverifikasi resmi oleh platform MarketPointID.
+                              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                Lencana ini diberikan melalui peninjauan internal tim MarketPointID, bukan status otomatis dan tidak diperjualbelikan.
                               </DialogDescription>
                             </DialogHeader>
-                            <div className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-100 flex items-start gap-3">
-                              <CheckCircle2 className="w-5 h-5 text-[#00AA5B] shrink-0 mt-0.5" />
-                              <div className="text-xs text-slate-700">
-                                <p className="font-bold text-slate-900">Verifikasi Terpercaya</p>
-                                <p className="text-[11px] text-slate-600 mt-0.5">
-                                  Belanja lebih aman dengan penjual yang telah melalui proses identifikasi.
-                                </p>
+
+                            {/* Scrollable Body */}
+                            <div className="flex-1 min-h-0 px-5 sm:px-6 py-4 overflow-y-auto no-scrollbar space-y-5">
+                              {/* Soft Tinted Shop Status Banner with Real Shop Logo */}
+                              <div className="p-3.5 rounded-2xl bg-violet-50/90 dark:bg-violet-500/10 border border-violet-200/60 dark:border-violet-500/20 flex items-center gap-3">
+                                <Avatar className="w-10 h-10 rounded-xl border border-violet-200/70 dark:border-violet-500/25 shrink-0 shadow-2xs">
+                                  <AvatarImage src={shop.logoUrl} alt={shop.name} className="object-cover" />
+                                  <AvatarFallback className="rounded-xl bg-white dark:bg-[#1A1A1A] text-violet-600 text-xs font-bold">
+                                    {(shop.name || "T").substring(0, 2).toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0">
+                                  <p className="text-[13px] font-bold text-slate-900 dark:text-white truncate">
+                                    {shop.name} telah terverifikasi
+                                  </p>
+                                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                                    Disetujui langsung oleh tim kurasi MarketPointID
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Section 1: Unified Divided Card */}
+                              <div className="space-y-2.5">
+                                <h4 className="text-[13px] font-bold text-slate-900 dark:text-white">
+                                  Tahapan pemeriksaan MarketPointID
+                                </h4>
+                                <div className="rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#151515] divide-y divide-slate-100 dark:divide-white/[0.06] overflow-hidden">
+                                  <div className="p-3.5 flex items-start gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0 mt-0.5">
+                                      <CheckCircle2 className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                                        Validasi profil & kontak penjual
+                                      </p>
+                                      <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                                        Identitas pemilik, nomor aktif, dan rekening pencairan dikonfirmasi sebelum lencana aktif.
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="p-3.5 flex items-start gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0 mt-0.5">
+                                      <Award className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                                        Penilaian manual per toko
+                                      </p>
+                                      <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                                        Setiap pengajuan diperiksa satu per satu berdasarkan rekam jejak dan kepatuhan toko.
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="p-3.5 flex items-start gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0 mt-0.5">
+                                      <ShieldCheck className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                                        Evaluasi berkala
+                                      </p>
+                                      <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                                        Status terverifikasi dapat ditarik kembali apabila toko melanggar ketentuan layanan.
+                                      </p>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Section 2: Buyer Checklist */}
+                              <div className="space-y-2.5">
+                                <h4 className="text-[13px] font-bold text-slate-900 dark:text-white">
+                                  Perlindungan untuk pembeli
+                                </h4>
+                                <ul className="space-y-2">
+                                  <li className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    <Check className="w-4 h-4 text-[#00AA5B] shrink-0 mt-0.5" />
+                                    <span>Pembayaran tetap dilindungi sistem rekber MarketPointID hingga pesanan selesai Anda terima.</span>
+                                  </li>
+                                  <li className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    <Check className="w-4 h-4 text-[#00AA5B] shrink-0 mt-0.5" />
+                                    <span>Tetap perhatikan deskripsi produk, rating ulasan, dan kecepatan kirim sebelum checkout.</span>
+                                  </li>
+                                  <li className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    <Check className="w-4 h-4 text-[#00AA5B] shrink-0 mt-0.5" />
+                                    <span>Butuh bantuan atas pesanan? Ajukan kendala langsung melalui halaman detail transaksi.</span>
+                                  </li>
+                                </ul>
+                              </div>
+
+                              {/* Footer Links */}
+                              <div className="pt-2 border-t border-slate-100 dark:border-white/[0.06] flex items-center flex-wrap gap-x-5 gap-y-2">
+                                <Link
+                                  href="/rekber"
+                                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-violet-600 dark:text-violet-400 hover:underline"
+                                >
+                                  <span>Pelajari sistem rekber</span>
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </Link>
+                                <Link
+                                  href="/official"
+                                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-violet-600 dark:text-violet-400 hover:underline"
+                                >
+                                  <span>Jelajahi toko resmi</span>
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </Link>
                               </div>
                             </div>
                           </DialogContent>
@@ -745,37 +919,130 @@ export default function ShopProfilePage() {
                               />
                             </button>
                           </DialogTrigger>
-                          <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl border-slate-200 p-6">
-                            <DialogHeader className="space-y-3">
-                              <div className="flex justify-center">
+                          <DialogContent className="w-[calc(100%-2rem)] max-w-[440px] max-h-[85vh] flex flex-col gap-0 rounded-2xl border-slate-200/80 dark:border-white/[0.08] p-0 overflow-hidden">
+                            {/* Fixed Dialog Header */}
+                            <DialogHeader className="shrink-0 px-5 sm:px-6 pt-5 pb-4 border-b border-slate-100 dark:border-white/[0.06] text-left space-y-1.5 pr-12">
+                              <DialogTitle className="flex items-center gap-2 text-base sm:text-lg font-bold font-headline text-slate-900 dark:text-white tracking-tight">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src="/assets/badge/officials.png"
                                   alt="Official Store"
-                                  className="h-10 object-contain"
+                                  className="w-5 h-5 object-contain shrink-0"
                                 />
-                              </div>
-                              <DialogTitle className="text-center text-lg font-bold text-slate-900">
-                                Official Store Resmi
+                                <span>Official Store</span>
                               </DialogTitle>
-                              <DialogDescription className="text-center text-xs text-slate-500 font-medium">
-                                Mitra resmi MarketPointID dengan jaminan lisensi original 100% dan dukungan teknis prioritas.
+                              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                Tingkatan mitra tertinggi di MarketPointID untuk toko atau brand resmi dengan jaminan keaslian produk dan layanan prioritas.
                               </DialogDescription>
                             </DialogHeader>
-                            <div className="space-y-2 mt-4">
-                              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100 flex items-start gap-3">
-                                <ShieldCheck className="w-5 h-5 text-[#00AA5B] shrink-0" />
-                                <div className="text-xs text-slate-700">
-                                  <p className="font-bold text-slate-900">100% Lisensi Original</p>
-                                  <p className="text-[11px] text-slate-600">Garansi aktivasi penuh langsung dari developer.</p>
+
+                            {/* Scrollable Body */}
+                            <div className="flex-1 min-h-0 px-5 sm:px-6 py-4 overflow-y-auto no-scrollbar space-y-5">
+                              {/* Soft Tinted Shop Status Banner with Real Shop Logo */}
+                              <div className="p-3.5 rounded-2xl bg-emerald-50/90 dark:bg-[#00AA5B]/10 border border-emerald-200/70 dark:border-[#00AA5B]/25 flex items-center gap-3">
+                                <Avatar className="w-10 h-10 rounded-xl border border-emerald-200/80 dark:border-[#00AA5B]/30 shrink-0 shadow-2xs">
+                                  <AvatarImage src={shop.logoUrl} alt={shop.name} className="object-cover" />
+                                  <AvatarFallback className="rounded-xl bg-white dark:bg-[#1A1A1A] text-[#00AA5B] text-xs font-bold">
+                                    {(shop.name || "T").substring(0, 2).toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0">
+                                  <p className="text-[13px] font-bold text-slate-900 dark:text-white truncate">
+                                    {shop.name} — Mitra Resmi
+                                  </p>
+                                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                                    Terdaftar sebagai Official Store MarketPointID
+                                  </p>
                                 </div>
                               </div>
-                              <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-100 flex items-start gap-3">
-                                <Zap className="w-5 h-5 text-indigo-600 shrink-0" />
-                                <div className="text-xs text-slate-700">
-                                  <p className="font-bold text-slate-900">Pengiriman Instan Otomatis</p>
-                                  <p className="text-[11px] text-slate-600">Pesanan diproses realtime 24 jam nonstop.</p>
+
+                              {/* Section 1: Unified Divided Card */}
+                              <div className="space-y-2.5">
+                                <h4 className="text-[13px] font-bold text-slate-900 dark:text-white">
+                                  Standar kualitas Official Store
+                                </h4>
+                                <div className="rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#151515] divide-y divide-slate-100 dark:divide-white/[0.06] overflow-hidden">
+                                  <div className="p-3.5 flex items-start gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-[#00AA5B]/15 text-[#00AA5B] flex items-center justify-center shrink-0 mt-0.5">
+                                      <ShieldCheck className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                                        Keaslian produk & lisensi terjamin
+                                      </p>
+                                      <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                                        Produk digital dan voucher bersumber resmi dengan dukungan garansi aktivasi penuh.
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="p-3.5 flex items-start gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-[#00AA5B]/15 text-[#00AA5B] flex items-center justify-center shrink-0 mt-0.5">
+                                      <Zap className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                                        Proses instan & respon prioritas
+                                      </p>
+                                      <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                                        Memenuhi standar kecepatan pengiriman tinggi serta dukungan teknis langsung dari tim resmi.
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="p-3.5 flex items-start gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-[#00AA5B]/15 text-[#00AA5B] flex items-center justify-center shrink-0 mt-0.5">
+                                      <Award className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                                        Audit mitra & kepuasan pelanggan
+                                      </p>
+                                      <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                                        Performa transaksi dan tingkat keberhasilan pengiriman dipantau ketat oleh MarketPointID.
+                                      </p>
+                                    </div>
+                                  </div>
                                 </div>
+                              </div>
+
+                              {/* Section 2: Buyer Checklist */}
+                              <div className="space-y-2.5">
+                                <h4 className="text-[13px] font-bold text-slate-900 dark:text-white">
+                                  Keuntungan bagi pembeli
+                                </h4>
+                                <ul className="space-y-2">
+                                  <li className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    <Check className="w-4 h-4 text-[#00AA5B] shrink-0 mt-0.5" />
+                                    <span>Transaksi 100% aman dengan rekber otomatis dan garansi penggantian bila produk bermasalah.</span>
+                                  </li>
+                                  <li className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    <Check className="w-4 h-4 text-[#00AA5B] shrink-0 mt-0.5" />
+                                    <span>Akses promo eksklusif, voucher resmi, serta panduan pemakaian langsung dari penjual.</span>
+                                  </li>
+                                  <li className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    <Check className="w-4 h-4 text-[#00AA5B] shrink-0 mt-0.5" />
+                                    <span>Prioritas penanganan bantuan melalui halaman pesanan jika terjadi kendala aktivasi.</span>
+                                  </li>
+                                </ul>
+                              </div>
+
+                              {/* Footer Links */}
+                              <div className="pt-2 border-t border-slate-100 dark:border-white/[0.06] flex items-center flex-wrap gap-x-5 gap-y-2">
+                                <Link
+                                  href="/support"
+                                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#00AA5B] hover:underline"
+                                >
+                                  <span>Pusat bantuan</span>
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </Link>
+                                <Link
+                                  href="/official"
+                                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#00AA5B] hover:underline"
+                                >
+                                  <span>Lihat Official Store lain</span>
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </Link>
                               </div>
                             </div>
                           </DialogContent>
@@ -1103,29 +1370,50 @@ export default function ShopProfilePage() {
             <div className="space-y-5">
               {/* Flash Sale Banner if Active */}
               {activeShopFlashSale && (
-                <div className="px-4 py-3.5 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-r from-[#FF385C] via-[#F43F5E] to-[#E11D48] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
-                      <Zap className="w-4 h-4 text-white fill-white" />
-                    </div>
-                    <div className="min-w-0">
+                <div className="relative overflow-hidden px-4 py-3.5 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_8px_24px_-8px_rgba(255,56,92,0.45)]">
+                  {/* Decorative subtle glow */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-10 -right-10 w-44 h-44 rounded-full bg-amber-300/25 blur-2xl"
+                  />
+
+                  <div className="relative z-10 flex items-center gap-3 min-w-0">
+                    <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs sm:text-sm font-bold tracking-tight">
-                          Flash Sale Sedang Berlangsung
+                        <span className="inline-flex items-center font-black italic text-[15px] sm:text-base tracking-wide leading-none uppercase drop-shadow-xs">
+                          <span>F</span>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/assets/icon/bolt.gif"
+                            alt="L"
+                            className="w-4 h-4 -mx-0.5 object-contain shrink-0"
+                          />
+                          <span>ASH</span>
+                          <span className="ml-1 font-extrabold not-italic text-amber-200">SALE</span>
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-semibold">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-xs border border-white/15 text-[10.5px] font-bold">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/assets/icon/fire.gif"
+                            alt=""
+                            className="w-3 h-3 object-contain shrink-0"
+                          />
                           {activeShopFlashSale.products?.length || 0} Produk
                         </span>
                       </div>
-                      <p className="text-[11px] sm:text-xs text-rose-50/90 truncate">
+                      <p className="text-[11.5px] sm:text-xs text-white/90 font-medium truncate">
                         Harga spesial kilat sebelum kuota atau waktu promo berakhir.
                       </p>
                     </div>
                   </div>
-                  <div className="inline-flex items-center gap-1.5 self-start sm:self-center bg-white text-[#E11D48] px-3 py-1.5 rounded-xl text-xs font-mono font-bold shrink-0 shadow-2xs">
-                    <Clock className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      {formatCountdown(Math.max(0, new Date(activeShopFlashSale.endTime).getTime() - nowTime))}
+
+                  <div className="relative z-10 inline-flex items-center gap-1.5 self-start sm:self-center bg-black/25 backdrop-blur-sm border border-white/15 px-3 py-1.5 rounded-full shrink-0">
+                    <Clock className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                    <span className="text-[11px] text-white/85 font-medium">
+                      Berakhir dalam
+                    </span>
+                    <span className="font-mono text-white font-bold text-xs tabular-nums tracking-tight">
+                      {formatCountdown(Math.max(0, Math.floor((new Date(activeShopFlashSale.endTime).getTime() - nowTime) / 1000)))}
                     </span>
                   </div>
                 </div>
@@ -1196,7 +1484,7 @@ export default function ShopProfilePage() {
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   {shopVouchers.map((v) => {
                     const isExpired = v.isExpired;
                     const isInactive = v.status === "INACTIVE";
@@ -1208,108 +1496,123 @@ export default function ShopProfilePage() {
                       <div
                         key={v.id}
                         className={cn(
-                          "relative flex flex-row items-stretch bg-white rounded-2xl border transition-all overflow-hidden shadow-2xs",
+                          "group relative flex items-stretch bg-white rounded-2xl border transition-all overflow-hidden",
                           isUnavailable
-                            ? "border-slate-200 opacity-60 grayscale"
-                            : "border-slate-200/90 hover:border-[#00AA5B]/50 hover:shadow-md"
+                            ? "border-slate-200/80 opacity-60 grayscale"
+                            : "border-slate-200/80 hover:border-[#00AA5B]/45 hover:shadow-[0_6px_20px_-8px_rgba(0,170,91,0.22)]"
                         )}
                       >
-                        {/* Perforation Notches */}
-                        <div className="absolute -top-2 left-[110px] sm:left-[125px] -translate-x-1/2 w-4 h-4 rounded-full bg-white border border-slate-200/90 z-20 pointer-events-none" />
-                        <div className="absolute -bottom-2 left-[110px] sm:left-[125px] -translate-x-1/2 w-4 h-4 rounded-full bg-white border border-slate-200/90 z-20 pointer-events-none" />
+                        {/* Exact Semicircle Ticket Notches aligned with left-[104px] divider */}
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-2 left-[104px] -translate-x-1/2 w-4 h-4 rounded-full bg-background border border-slate-200/80 z-20 pointer-events-none"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="absolute -bottom-2 left-[104px] -translate-x-1/2 w-4 h-4 rounded-full bg-background border border-slate-200/80 z-20 pointer-events-none"
+                        />
 
-                        {/* LEFT STUB */}
+                        {/* LEFT TICKET STUB (104px exact) */}
                         <div
                           className={cn(
-                            "w-[110px] sm:w-[125px] shrink-0 p-3.5 flex flex-col items-center justify-center text-center select-none text-white",
+                            "relative w-[104px] shrink-0 px-2.5 py-3.5 flex flex-col items-center justify-center text-center select-none text-white overflow-hidden",
                             isUnavailable
-                              ? "bg-slate-300 text-slate-500"
-                              : "bg-gradient-to-br from-[#00AA5B] via-[#00924e] to-[#007a41]"
+                              ? "bg-slate-400"
+                              : "bg-gradient-to-br from-[#00B862] via-[#00AA5B] to-[#008A49]"
                           )}
                         >
-                          <span className="text-[9px] font-extrabold uppercase tracking-widest opacity-90 px-2 py-0.5 rounded-full bg-white/20">
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -top-6 -left-6 w-16 h-16 rounded-full bg-white/15 blur-lg"
+                          />
+                          <span className="relative z-10 text-[9px] font-bold uppercase tracking-widest text-white/90">
                             {v.type === "percentage" ? "Diskon" : "Potongan"}
                           </span>
-                          <div className="text-2xl sm:text-3xl font-black tracking-tight leading-none my-1.5">
+                          <div className="relative z-10 text-[24px] font-black tracking-tight leading-none my-1">
                             {v.type === "percentage" ? `${v.value}%` : `Rp${Math.round(v.value / 1000)}rb`}
                           </div>
                           {v.maxDiscount && v.type === "percentage" ? (
-                            <span className="text-[9px] font-medium opacity-90 px-1.5 py-0.5 rounded-md bg-black/20">
+                            <span className="relative z-10 text-[9.5px] font-medium text-white/90 leading-tight">
                               maks. Rp{Math.round(v.maxDiscount / 1000)}rb
                             </span>
                           ) : (
-                            <span className="text-[9px] font-medium opacity-80">Voucher Toko</span>
+                            <span className="relative z-10 text-[9.5px] font-medium text-white/85 leading-tight">
+                              Voucher Toko
+                            </span>
                           )}
                         </div>
 
-                        {/* DASHED DIVIDER */}
-                        <div className="w-0 self-stretch border-r-2 border-dashed border-slate-200 relative z-10 shrink-0" />
+                        {/* DASHED PERFORATION LINE */}
+                        <div className="w-0 self-stretch border-r border-dashed border-slate-200/90 shrink-0" />
 
-                        {/* RIGHT INFO */}
-                        <div className="flex-1 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 min-w-0 bg-white">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-[#00AA5B] font-mono text-xs font-black tracking-wider border border-dashed border-emerald-300 truncate">
-                              <Ticket className="w-3.5 h-3.5 shrink-0" />
-                              <span>{v.code}</span>
-                            </span>
+                        {/* RIGHT CONTENT */}
+                        <div className="flex-1 px-3.5 py-3 flex flex-col justify-between gap-2.5 min-w-0 bg-white">
+                          <div className="space-y-1.5">
+                            {/* Top Row: Code + Status */}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-[#00AA5B] font-mono text-[11px] font-extrabold tracking-wider border border-emerald-200/70 truncate">
+                                <Ticket className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{v.code}</span>
+                              </span>
 
-                            {isUnavailable ? (
-                              <Badge variant="outline" className="text-[9px] font-bold bg-slate-100 text-slate-500 border-slate-200 shrink-0">
-                                {isExpired ? "Kadaluarsa" : isInactive ? "Nonaktif" : "Habis"}
-                              </Badge>
-                            ) : (
-                              <Badge variant="outline" className="text-[9px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200 shrink-0">
-                                Aktif
-                              </Badge>
-                            )}
-                          </div>
-
-                          <div className="space-y-1">
-                            <p className="text-xs font-bold text-slate-800 truncate">
-                              {(v.minPurchase || 0) > 0
-                                ? `Min. belanja Rp${(v.minPurchase || 0).toLocaleString("id-ID")}`
-                                : "Tanpa minimum belanja"}
-                            </p>
-                            <div className="flex items-center gap-3 text-[10px] text-slate-400 font-medium">
-                              {v.expiry && (
-                                <span className="inline-flex items-center gap-1 truncate">
-                                  <Clock className="w-3 h-3 shrink-0" />
-                                  <span>s/d {v.expiry}</span>
+                              {isUnavailable ? (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">
+                                  {isExpired ? "Habis" : isInactive ? "Nonaktif" : "Habis"}
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold text-[#00AA5B] shrink-0">
+                                  {v.quota > 0 ? `Sisa ${remaining}` : "Tersedia"}
                                 </span>
                               )}
-                              <span className="inline-flex items-center gap-1 shrink-0">
-                                <Users className="w-3 h-3 shrink-0" />
-                                <span>{v.quota > 0 ? `Sisa ${remaining}` : "Kuota Tersedia"}</span>
-                              </span>
+                            </div>
+
+                            {/* Condition & Scope */}
+                            <div className="space-y-0.5">
+                              <p className="text-[12.5px] font-bold text-slate-900 leading-snug truncate">
+                                {(v.minPurchase || 0) > 0
+                                  ? `Min. belanja Rp${(v.minPurchase || 0).toLocaleString("id-ID")}`
+                                  : "Tanpa minimum belanja"}
+                              </p>
+                              <div className="flex items-center gap-2 text-[10.5px] text-slate-500">
+                                <span className="truncate">
+                                  {v.scope === "SPECIFIC_PRODUCTS" ? "Produk pilihan" : "Semua produk"}
+                                </span>
+                                {v.expiry && (
+                                  <>
+                                    <span className="text-slate-300">•</span>
+                                    <span className="inline-flex items-center gap-0.5 shrink-0">
+                                      <Clock className="w-3 h-3 shrink-0" />
+                                      <span>{v.expiry}</span>
+                                    </span>
+                                  </>
+                                )}
+                              </div>
                             </div>
                           </div>
 
-                          {/* CTA BUTTON */}
-                          <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                            <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">
-                              {v.scope === "SPECIFIC_PRODUCTS" ? "Khusus produk pilihan" : "Semua produk toko"}
-                            </span>
+                          {/* Bottom CTA Row */}
+                          <div className="flex items-center justify-end pt-2 border-t border-slate-100">
                             <Button
                               size="sm"
                               disabled={isUnavailable}
                               onClick={() => handleCopyVoucher(v.code, v.id)}
                               className={cn(
-                                "h-8 px-3.5 rounded-xl text-xs font-bold transition-all ml-auto cursor-pointer shadow-2xs",
+                                "h-7.5 px-3 rounded-lg text-[11.5px] font-bold transition-all cursor-pointer shadow-none",
                                 isUnavailable
                                   ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                                   : isCopied
                                     ? "bg-emerald-600 text-white"
-                                    : "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white"
+                                    : "bg-[#00AA5B] hover:bg-[#00944F] text-white"
                               )}
                             >
                               {isCopied ? (
                                 <>
-                                  <Check className="w-3.5 h-3.5 mr-1" />
-                                  <span>Tersalin!</span>
+                                  <Check className="w-3 h-3 mr-1" />
+                                  <span>Disalin</span>
                                 </>
                               ) : (
                                 <>
-                                  <Copy className="w-3.5 h-3.5 mr-1" />
+                                  <Copy className="w-3 h-3 mr-1" />
                                   <span>Salin Kode</span>
                                 </>
                               )}

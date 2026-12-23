@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getShopBalance, withdrawShopBalance, creditShopSales } from "@/lib/database/shop-balance";
+import { getShopBalance, getShopWithdrawals, withdrawShopBalance, creditShopSales } from "@/lib/database/shop-balance";
 import { extractBearerToken, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ export async function GET(req: Request) {
         );
       }
 
-      const access = await verifyShopAuthorization(auth.uid, shopId, "finance");
+      const access = await verifyShopAuthorization(auth.uid, shopId, "finance", token);
       if (!access.authorized) {
         return NextResponse.json(
           {
@@ -54,12 +54,16 @@ export async function GET(req: Request) {
       }
     }
 
-    const balance = await getShopBalance(shopId);
+    const [balance, withdrawals] = await Promise.all([
+      getShopBalance(shopId),
+      getShopWithdrawals(shopId),
+    ]);
 
     return NextResponse.json({
       success: true,
       shopId,
       balance,
+      withdrawals,
     });
   } catch (error: any) {
     console.error("[API SHOPS BALANCE GET ERROR]", error);
@@ -78,7 +82,15 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
-    const { shopId, amount, action = "withdraw" } = body;
+    const {
+      shopId,
+      shopName,
+      amount,
+      action = "withdraw",
+      bankName,
+      accountNumber,
+      accountHolder,
+    } = body;
 
     if (!shopId || typeof amount !== "number" || amount <= 0) {
       return NextResponse.json(
@@ -107,7 +119,7 @@ export async function POST(req: Request) {
         );
       }
 
-      const access = await verifyShopAuthorization(auth.uid, shopId, "finance");
+      const access = await verifyShopAuthorization(auth.uid, shopId, "finance", token);
       if (!access.authorized) {
         return NextResponse.json(
           { success: false, error: access.reason || "Akses ditolak: Anda tidak memiliki izin finansial untuk toko ini." },
@@ -117,7 +129,12 @@ export async function POST(req: Request) {
     }
 
     if (action === "withdraw") {
-      const result = await withdrawShopBalance(shopId, amount);
+      const result = await withdrawShopBalance(shopId, amount, {
+        shopName,
+        bankName,
+        accountNumber,
+        accountHolder,
+      });
       if (!result.success) {
         return NextResponse.json(
           { success: false, error: result.message || "Gagal memproses penarikan saldo." },
@@ -127,8 +144,9 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `Permintaan penarikan dana sebesar Rp ${amount.toLocaleString("id-ID")} berhasil diproses.`,
+        message: `Permintaan penarikan dana sebesar Rp ${amount.toLocaleString("id-ID")} berhasil diajukan dan menunggu verifikasi admin.`,
         activeBalance: result.activeBalance,
+        withdrawal: result.withdrawal,
       });
     }
 

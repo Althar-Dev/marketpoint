@@ -268,379 +268,371 @@ export default function AdminProductsPage() {
   if (!mounted) return null;
 
   return (
-    <main className="p-3 md:p-6 lg:p-8 space-y-5 md:space-y-6 bg-[#F9FAFB] min-h-screen">
-      {/* Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="hidden md:block">
-          <h2 className="text-base md:text-lg font-medium tracking-tight text-[#212121]">
-            Katalog Produk Global
-          </h2>
-          <p className="text-[10px] md:text-[11px] text-muted-foreground font-medium">
-            Data realtime seluruh aset digital di PostgreSQL VPS & pemilik toko.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+    <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 pb-16">
+        {/* Header Section */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="hidden sm:block space-y-1">
+            <h2 className="text-xl lg:text-2xl font-headline font-bold tracking-tight text-foreground">
+              Katalog Produk Global
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              Data realtime seluruh aset digital di PostgreSQL VPS & pemilik toko.
+            </p>
+          </div>
           <Button
             variant="outline"
             onClick={() => fetchProducts(true)}
             disabled={loading || refreshing}
-            className="h-8 px-4 rounded-lg bg-white border-border/50 text-[10px] font-medium gap-2 cursor-pointer"
+            className="h-9 px-3.5 rounded-xl bg-white dark:bg-[#141414] border-border/70 dark:border-white/[0.08] text-xs font-semibold gap-1.5 ml-auto sm:ml-0 cursor-pointer"
           >
-            <RefreshCw className={cn("w-3 h-3", (loading || refreshing) && "animate-spin")} />
+            <RefreshCw className={cn("w-3.5 h-3.5", (loading || refreshing) && "animate-spin text-[#00AA5B]")} />
             {refreshing ? "Menyegarkan..." : "Segarkan Data"}
           </Button>
         </div>
-      </div>
 
-      {/* Stats Overview */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        {[
-          { label: "Total Produk", value: stats.total.toLocaleString("id-ID"), icon: Database, bg: "bg-green-50", color: "text-[#00AA5B]" },
-          { label: "Produk Aktif", value: stats.active.toLocaleString("id-ID"), icon: Zap, bg: "bg-green-50", color: "text-[#00AA5B]" },
-          { label: "Stok Habis", value: stats.outOfStock.toLocaleString("id-ID"), icon: AlertTriangle, bg: "bg-amber-50", color: "text-amber-600" },
-          { label: "Non-Aktif / Suspen", value: stats.nonActive.toLocaleString("id-ID"), icon: ShieldAlert, bg: "bg-rose-50", color: "text-rose-600" },
-        ].map((stat, idx) => (
-          <Card key={idx} className="border-border/50 shadow-sm rounded-xl md:rounded-2xl bg-white overflow-hidden">
-            <CardContent className="p-3.5 md:p-5 flex flex-col justify-between h-full">
-              <div className="flex items-center justify-between mb-2">
-                <div className={cn("p-1.5 rounded-lg", stat.bg)}>
-                  <stat.icon className={cn("w-3.5 h-3.5", stat.color)} />
+        {/* Stats Overview */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+          {[
+            { label: "Total Produk", value: stats.total.toLocaleString("id-ID"), icon: Database, bg: "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/20", color: "text-[#00AA5B]" },
+            { label: "Produk Aktif", value: stats.active.toLocaleString("id-ID"), icon: Zap, bg: "bg-blue-50 dark:bg-blue-500/10 border-blue-200/70 dark:border-blue-500/20", color: "text-blue-600 dark:text-blue-400" },
+            { label: "Stok Habis", value: stats.outOfStock.toLocaleString("id-ID"), icon: AlertTriangle, bg: "bg-amber-50 dark:bg-amber-500/10 border-amber-200/70 dark:border-amber-500/20", color: "text-amber-600 dark:text-amber-400" },
+            { label: "Non-Aktif / Suspen", value: stats.nonActive.toLocaleString("id-ID"), icon: ShieldAlert, bg: "bg-rose-50 dark:bg-rose-500/10 border-rose-200/70 dark:border-rose-500/20", color: "text-rose-600 dark:text-rose-400" },
+          ].map((stat, idx) => (
+            <Card key={idx} className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+              <CardContent className="p-3.5 sm:p-5 flex flex-col justify-between h-full">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider truncate">
+                    {stat.label}
+                  </p>
+                  <div className={cn("p-1.5 rounded-xl border shrink-0", stat.bg)}>
+                    <stat.icon className={cn("w-4 h-4", stat.color)} />
+                  </div>
                 </div>
-              </div>
-              <div>
-                <p className="text-[8px] md:text-[9px] font-medium text-muted-foreground uppercase tracking-widest">
-                  {stat.label}
-                </p>
                 {loading ? (
-                  <Skeleton className="h-6 w-16 mt-1 rounded" />
+                  <Skeleton className="h-7 w-16 rounded-md" />
                 ) : (
-                  <p className="text-sm md:text-lg font-medium text-[#212121] tracking-tight mt-0.5">
+                  <p className="text-xl sm:text-2xl font-headline font-black text-foreground tracking-tight tabular-nums">
                     {stat.value}
                   </p>
                 )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Filters & Search */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-3 rounded-xl border border-border/50 shadow-sm">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/50" />
-          <Input
-            placeholder="Cari nama produk, SKU, toko, atau kategori..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-8 pl-9 rounded-lg bg-slate-50/50 border-border/50 text-[10px] md:text-[11px] focus:ring-[#00AA5B]/10"
-          />
+              </CardContent>
+            </Card>
+          ))}
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="h-8 w-32 md:w-36 rounded-lg border-border/50 bg-white text-[10px] font-medium">
-              <Layers className="w-3 h-3 mr-1.5 opacity-50 shrink-0" />
-              <SelectValue placeholder="Kategori" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-border">
-              <SelectItem value="all" className="text-[10px]">Semua Kategori</SelectItem>
-              {categories.map((cat) => (
-                <SelectItem key={cat} value={cat} className="text-[10px]">
-                  {cat}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
 
-          <Select value={stockFilter} onValueChange={(v: any) => setStockFilter(v)}>
-            <SelectTrigger className="h-8 w-28 md:w-32 rounded-lg border-border/50 bg-white text-[10px] font-medium">
-              <Package className="w-3 h-3 mr-1.5 opacity-50 shrink-0" />
-              <SelectValue placeholder="Ketersediaan" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-border">
-              <SelectItem value="all" className="text-[10px]">Semua Status</SelectItem>
-              <SelectItem value="ready" className="text-[10px]">Aktif & Tersedia</SelectItem>
-              <SelectItem value="empty" className="text-[10px]">Stok Habis</SelectItem>
-              <SelectItem value="nonactive" className="text-[10px]">Non-Aktif / Suspen</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+        {/* Unified Products Card: Filter Toolbar + Table + Pagination */}
+        <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 sm:p-4 border-b border-border/60 dark:border-white/[0.06]">
+            <div className="relative flex-1 md:max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Cari nama produk, SKU, toko, atau kategori..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="h-9 pl-9 rounded-xl bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08] text-xs"
+              />
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="h-9 w-36 sm:w-40 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs font-semibold">
+                  <Layers className="w-3.5 h-3.5 mr-1.5 opacity-60 shrink-0" />
+                  <SelectValue placeholder="Kategori" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414]">
+                  <SelectItem value="all" className="text-xs">Semua Kategori</SelectItem>
+                  {categories.map((cat) => (
+                    <SelectItem key={cat} value={cat} className="text-xs">
+                      {cat}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-      {/* Products Table */}
-      <Card className="border-border/50 shadow-sm rounded-xl md:rounded-2xl bg-white overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="bg-slate-50/50 border-b border-border/50">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest px-6 h-10">
-                  Info Produk & Pemilik
-                </TableHead>
-                <TableHead className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest h-10">
-                  Harga
-                </TableHead>
-                <TableHead className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest h-10">
-                  Status
-                </TableHead>
-                <TableHead className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest h-10">
-                  Stok & Terjual
-                </TableHead>
-                <TableHead className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest text-right px-6 h-10">
-                  Aksi
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                [1, 2, 3, 4, 5].map((i) => (
-                  <TableRow key={i} className="border-b border-border/30">
-                    <TableCell className="px-6 py-4"><Skeleton className="h-8 w-48 rounded-lg" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-20 rounded-lg" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-16 rounded-lg" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-20 rounded-lg" /></TableCell>
-                    <TableCell className="px-6"><Skeleton className="h-7 w-14 rounded-lg ml-auto" /></TableCell>
-                  </TableRow>
-                ))
-              ) : paginatedProducts.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-12 text-center text-xs text-muted-foreground">
-                    Tidak ada produk yang sesuai dengan filter.
-                  </TableCell>
+              <Select value={stockFilter} onValueChange={(v: any) => setStockFilter(v)}>
+                <SelectTrigger className="h-9 w-36 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs font-semibold">
+                  <Package className="w-3.5 h-3.5 mr-1.5 opacity-60 shrink-0" />
+                  <SelectValue placeholder="Ketersediaan" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414]">
+                  <SelectItem value="all" className="text-xs">Semua Status</SelectItem>
+                  <SelectItem value="ready" className="text-xs">Aktif & Tersedia</SelectItem>
+                  <SelectItem value="empty" className="text-xs">Stok Habis</SelectItem>
+                  <SelectItem value="nonactive" className="text-xs">Non-Aktif / Suspen</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <Table className="w-full whitespace-nowrap min-w-[740px]">
+              <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                <TableRow className="border-b border-border/60 dark:border-white/[0.06] hover:bg-transparent">
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-5 py-3">
+                    Info Produk & Pemilik
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">
+                    Harga
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">
+                    Status
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">
+                    Stok & Terjual
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right px-5">
+                    Aksi
+                  </TableHead>
                 </TableRow>
-              ) : (
-                paginatedProducts.map((p) => (
-                  <TableRow key={p.id} className="border-b border-border/30 hover:bg-slate-50/30 transition-colors group">
-                    <TableCell className="px-6 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-lg bg-slate-100 border border-border/40 flex items-center justify-center shrink-0 overflow-hidden">
-                          {p.imageUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={p.imageUrl} alt={p.title} className="h-full w-full object-cover" />
-                          ) : (
-                            <Package className="w-4 h-4 text-muted-foreground opacity-40" />
-                          )}
-                        </div>
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-[11px] font-medium text-[#2E3137] truncate max-w-[240px]">
-                            {p.title}
-                          </span>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <Link
-                              href={`/${p.shopSlug}`}
-                              target="_blank"
-                              className="text-[9px] text-[#00AA5B] font-medium hover:underline truncate max-w-[140px]"
-                            >
-                              {p.shopName}
-                            </Link>
-                            <span className="text-[8px] text-muted-foreground/30">|</span>
-                            <span className="text-[9px] text-muted-foreground font-medium uppercase tracking-tighter">
-                              {p.categoryName}
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  [1, 2, 3, 4, 5].map((i) => (
+                    <TableRow key={i} className="border-b border-border/50 dark:border-white/[0.05]">
+                      <TableCell className="px-5 py-3.5"><Skeleton className="h-9 w-48 rounded-lg" /></TableCell>
+                      <TableCell className="px-4"><Skeleton className="h-4 w-20 rounded-lg" /></TableCell>
+                      <TableCell className="px-4"><Skeleton className="h-5 w-16 rounded-lg" /></TableCell>
+                      <TableCell className="px-4"><Skeleton className="h-4 w-20 rounded-lg" /></TableCell>
+                      <TableCell className="px-5"><Skeleton className="h-8 w-20 rounded-lg ml-auto" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : paginatedProducts.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-12 text-center text-xs text-muted-foreground">
+                      Tidak ada produk yang sesuai dengan filter.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  paginatedProducts.map((p) => (
+                    <TableRow key={p.id} className="border-b border-border/50 dark:border-white/[0.05] hover:bg-neutral-50/70 dark:hover:bg-white/[0.03] transition-colors">
+                      <TableCell className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-10 rounded-xl bg-neutral-100 dark:bg-[#0F0F0F] border border-border/70 dark:border-white/[0.08] flex items-center justify-center shrink-0 overflow-hidden">
+                            {p.imageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={p.imageUrl} alt={p.title} className="h-full w-full object-cover" />
+                            ) : (
+                              <Package className="w-4 h-4 text-muted-foreground opacity-50" />
+                            )}
+                          </div>
+                          <div className="flex flex-col min-w-0">
+                            <span className="text-xs font-bold text-foreground truncate max-w-[240px]">
+                              {p.title}
                             </span>
+                            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                              <Link
+                                href={`/${p.shopSlug}`}
+                                target="_blank"
+                                className="text-[11px] text-[#00AA5B] font-semibold hover:underline truncate max-w-[140px]"
+                              >
+                                {p.shopName}
+                              </Link>
+                              <span className="text-[10px] text-muted-foreground/40">·</span>
+                              <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">
+                                {p.categoryName}
+                              </span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="text-[10px] font-medium text-[#2E3137]">
-                          Rp {(p.discountPrice ?? p.price).toLocaleString("id-ID")}
-                        </span>
-                        {p.discountPrice && p.discountPrice < p.price && (
-                          <span className="text-[9px] text-muted-foreground line-through">
-                            Rp {p.price.toLocaleString("id-ID")}
+                      </TableCell>
+                      <TableCell className="px-4">
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-foreground tabular-nums">
+                            Rp {(p.discountPrice ?? p.price).toLocaleString("id-ID")}
                           </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "text-[8px] font-medium px-2 py-0 rounded-md border-none",
-                          p.status === "ACTIVE" && p.stockCount > 0
-                            ? "bg-green-50 text-green-700"
+                          {p.discountPrice && p.discountPrice < p.price && (
+                            <span className="text-[10px] text-muted-foreground line-through tabular-nums">
+                              Rp {p.price.toLocaleString("id-ID")}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="px-4">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10px] font-bold px-2 py-0.5 rounded-lg border",
+                            p.status === "ACTIVE" && p.stockCount > 0
+                              ? "bg-emerald-500/10 text-[#00AA5B] border-emerald-500/20"
+                              : p.status === "OUT_OF_STOCK" || p.stockCount <= 0
+                                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                          )}
+                        >
+                          {p.status === "ACTIVE" && p.stockCount > 0
+                            ? "AKTIF"
                             : p.status === "OUT_OF_STOCK" || p.stockCount <= 0
-                            ? "bg-orange-50 text-orange-700"
-                            : "bg-red-50 text-red-700"
-                        )}
-                      >
-                        {p.status === "ACTIVE" && p.stockCount > 0
-                          ? "AKTIF"
-                          : p.status === "OUT_OF_STOCK" || p.stockCount <= 0
-                          ? "STOK HABIS"
-                          : p.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span
-                          className={cn(
-                            "text-[10px] font-medium",
-                            p.stockCount <= 0 ? "text-red-500" : "text-[#2E3137]"
-                          )}
-                        >
-                          Stok: {p.stockCount}
-                        </span>
-                        <span className="text-[9px] text-muted-foreground">
-                          Terjual: {p.salesCount}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right px-6">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          asChild
-                          variant="ghost"
-                          size="icon"
-                          title="Lihat Halaman Produk"
-                          className="h-7 w-7 rounded-lg text-muted-foreground hover:text-[#00AA5B] hover:bg-green-50"
-                        >
-                          <Link href={`/products/${p.slug || p.id}`} target="_blank">
-                            <Eye className="w-3.5 h-3.5" />
-                          </Link>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={updatingId === p.id}
-                          onClick={() => handleToggleStatus(p)}
-                          title={p.status === "ACTIVE" ? "Tangguhkan Produk" : "Aktifkan Kembali"}
-                          className={cn(
-                            "h-7 w-7 rounded-lg cursor-pointer",
-                            p.status === "ACTIVE"
-                              ? "text-muted-foreground hover:text-rose-600 hover:bg-rose-50"
-                              : "text-emerald-600 hover:bg-emerald-50"
-                          )}
-                        >
-                          {updatingId === p.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : p.status === "ACTIVE" ? (
-                            <Ban className="w-3.5 h-3.5" />
-                          ) : (
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={updatingId === p.id || isDeleting}
-                          onClick={() => setDeleteCandidate(p)}
-                          title="Hapus Produk Permanen"
-                          className="h-7 w-7 rounded-lg text-muted-foreground hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        <div className="p-4 border-t border-border/30 flex items-center justify-between bg-slate-50/20">
-          <p className="text-[9px] text-muted-foreground font-medium uppercase tracking-widest px-2">
-            Menampilkan {paginatedProducts.length} dari {filteredProducts.length} Produk
-          </p>
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              disabled={currentPage <= 1}
-              onClick={() => setCurrentPage((c) => Math.max(1, c - 1))}
-              className="h-7 px-3 rounded-lg border-border/50 bg-white text-[9px] font-medium disabled:opacity-50"
-            >
-              Sebelumnya
-            </Button>
-            <span className="text-[10px] text-muted-foreground px-1.5">
-              {currentPage}/{totalPages}
-            </span>
-            <Button
-              variant="outline"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((c) => Math.min(totalPages, c + 1))}
-              className="h-7 px-3 rounded-lg border-border/50 bg-white text-[9px] font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
-            >
-              Berikutnya
-            </Button>
+                              ? "STOK HABIS"
+                              : p.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4">
+                        <div className="flex flex-col tabular-nums">
+                          <span className={cn("text-xs font-bold", p.stockCount <= 0 ? "text-rose-500" : "text-foreground")}>
+                            Stok: {p.stockCount}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">
+                            Terjual: {p.salesCount}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right px-5">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            asChild
+                            variant="ghost"
+                            size="icon"
+                            title="Lihat Halaman Produk"
+                            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-[#00AA5B] hover:bg-[#00AA5B]/10"
+                          >
+                            <Link href={`/products/${p.slug || p.id}`} target="_blank">
+                              <Eye className="w-3.5 h-3.5" />
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={updatingId === p.id}
+                            onClick={() => handleToggleStatus(p)}
+                            title={p.status === "ACTIVE" ? "Tangguhkan Produk" : "Aktifkan Kembali"}
+                            className={cn(
+                              "h-8 w-8 rounded-lg cursor-pointer",
+                              p.status === "ACTIVE"
+                                ? "text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10"
+                                : "text-[#00AA5B] hover:bg-[#00AA5B]/10"
+                            )}
+                          >
+                            {updatingId === p.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : p.status === "ACTIVE" ? (
+                              <Ban className="w-3.5 h-3.5" />
+                            ) : (
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={updatingId === p.id || isDeleting}
+                            onClick={() => setDeleteCandidate(p)}
+                            title="Hapus Produk Permanen"
+                            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
           </div>
-        </div>
-      </Card>
 
-      {/* Bottom Live Insights */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="border-border/50 border-dashed bg-slate-50/30 rounded-xl md:rounded-2xl p-4 flex items-start gap-3">
-          <div className="h-8 w-8 rounded-lg bg-green-50 flex items-center justify-center border border-green-100/50 shrink-0">
-            <ShieldAlert className="w-4 h-4 text-[#00AA5B] opacity-70" />
-          </div>
-          <div>
-            <h3 className="text-[11px] font-medium text-[#2E3137]">Status Ketersediaan Katalog</h3>
-            <p className="text-[9px] text-muted-foreground mt-0.5 leading-relaxed font-medium">
-              Terdapat <b>{stats.outOfStock} produk</b> dengan stok habis dan <b>{stats.nonActive} produk</b> non-aktif/ditangguhkan dari total {stats.total} produk terdaftar.
+          <div className="px-4 sm:px-5 py-3.5 border-t border-border/60 dark:border-white/[0.06] flex items-center justify-between bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+            <p className="text-[11px] text-muted-foreground font-semibold tabular-nums">
+              Menampilkan {paginatedProducts.length} dari {filteredProducts.length} Produk
             </p>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((c) => Math.max(1, c - 1))}
+                className="h-8 px-3 rounded-xl border-border/70 dark:border-white/[0.08] bg-transparent text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                Sebelumnya
+              </Button>
+              <span className="text-xs text-muted-foreground font-semibold px-1.5 tabular-nums">
+                {currentPage}/{totalPages}
+              </span>
+              <Button
+                variant="outline"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((c) => Math.min(totalPages, c + 1))}
+                className="h-8 px-3 rounded-xl border-border/70 dark:border-white/[0.08] bg-transparent text-xs font-semibold hover:bg-neutral-100 dark:hover:bg-white/[0.05] disabled:opacity-50 cursor-pointer"
+              >
+                Berikutnya
+              </Button>
+            </div>
           </div>
         </Card>
-        <Card className="border-border/50 border-dashed bg-slate-50/30 rounded-xl md:rounded-2xl p-4 flex items-start gap-3">
-          <div className="h-8 w-8 rounded-lg bg-green-50 flex items-center justify-center border border-green-100/50 shrink-0">
-            <ShoppingBag className="w-4 h-4 text-[#00AA5B] opacity-70" />
-          </div>
-          <div>
-            <h3 className="text-[11px] font-medium text-[#2E3137]">Kategori Terpopuler</h3>
-            <p className="text-[9px] text-muted-foreground mt-0.5 leading-relaxed font-medium">
-              Kategori <b>{stats.topCategory.name}</b> memimpin dengan {stats.topCategory.count} produk dan total <b>{stats.topCategory.sales} transaksi</b> selesai.
-            </p>
-          </div>
-        </Card>
-      </div>
 
-      {/* Delete Product Confirmation Dialog */}
-      <Dialog open={Boolean(deleteCandidate)} onOpenChange={(open) => !isDeleting && !open && setDeleteCandidate(null)}>
-        <DialogContent className="max-w-md p-6 rounded-2xl">
-          <DialogHeader className="space-y-3">
-            <div className="w-11 h-11 rounded-2xl bg-rose-100 border border-rose-200 flex items-center justify-center text-rose-600">
-              <Trash2 className="w-5 h-5" />
+        {/* Bottom Live Insights */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Card className="border border-dashed border-border/80 dark:border-white/[0.12] bg-white dark:bg-[#141414] rounded-2xl p-4 flex items-start gap-3">
+            <div className="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-4 h-4 text-[#00AA5B]" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold text-slate-900">
-                Hapus Produk Permanen?
-              </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Produk <strong className="text-slate-800">{deleteCandidate?.title}</strong> milik toko{" "}
-                <strong className="text-slate-800">{deleteCandidate?.shopName}</strong> beserta seluruh gambar, file digital, ulasan, dan kunci lisensi di Cloudflare R2 &amp; PostgreSQL akan dihapus permanen.
-              </DialogDescription>
+              <h3 className="text-xs font-bold text-foreground">Status Ketersediaan Katalog</h3>
+              <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                Terdapat <b className="text-foreground">{stats.outOfStock} produk</b> dengan stok habis dan <b className="text-foreground">{stats.nonActive} produk</b> non-aktif/ditangguhkan dari total {stats.total} produk terdaftar.
+              </p>
             </div>
-          </DialogHeader>
-          <DialogFooter className="flex-col-reverse sm:flex-row gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isDeleting}
-              onClick={() => setDeleteCandidate(null)}
-              className="h-9 rounded-xl text-xs font-bold"
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={isDeleting}
-              onClick={handleDeleteProduct}
-              className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 cursor-pointer"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Menghapus...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Hapus Permanen
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </Card>
+          <Card className="border border-dashed border-border/80 dark:border-white/[0.12] bg-white dark:bg-[#141414] rounded-2xl p-4 flex items-start gap-3">
+            <div className="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-4 h-4 text-[#00AA5B]" />
+            </div>
+            <div>
+              <h3 className="text-xs font-bold text-foreground">Kategori Terpopuler</h3>
+              <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                Kategori <b className="text-foreground">{stats.topCategory.name}</b> memimpin dengan {stats.topCategory.count} produk dan total <b className="text-foreground">{stats.topCategory.sales} transaksi</b> selesai.
+              </p>
+            </div>
+          </Card>
+        </div>
+
+        {/* Delete Product Confirmation Dialog */}
+        <Dialog open={Boolean(deleteCandidate)} onOpenChange={(open) => !isDeleting && !open && setDeleteCandidate(null)}>
+          <DialogContent className="w-[calc(100%-24px)] max-w-md p-0 rounded-2xl bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] overflow-hidden">
+            <DialogHeader className="p-4 sm:p-5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06] space-y-2.5 text-left">
+              <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/25 flex items-center justify-center text-rose-600 dark:text-rose-400">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-sm sm:text-base font-headline font-bold text-foreground">
+                  Hapus Produk Permanen?
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                  Produk <strong className="text-foreground">{deleteCandidate?.title}</strong> milik toko{" "}
+                  <strong className="text-foreground">{deleteCandidate?.shopName}</strong> beserta seluruh gambar, file digital, ulasan, dan kunci lisensi di Cloudflare R2 &amp; PostgreSQL akan dihapus permanen.
+                </DialogDescription>
+              </div>
+            </DialogHeader>
+            <DialogFooter className="p-3.5 sm:p-4 flex flex-row justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isDeleting}
+                onClick={() => setDeleteCandidate(null)}
+                className="h-9 rounded-xl text-xs font-semibold border-border/70 dark:border-white/[0.08] cursor-pointer"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={isDeleting}
+                onClick={handleDeleteProduct}
+                className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 cursor-pointer"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Menghapus...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Hapus Permanen
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </main>
   );
 }

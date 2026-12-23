@@ -430,7 +430,7 @@ export default function DigiFlazzVisualsPage() {
 
   if (!mounted) {
     return (
-      <main className="p-6 md:p-10 flex flex-col items-center justify-center min-h-[50vh] bg-[#F9FAFB]">
+      <main className="p-6 md:p-10 flex flex-col items-center justify-center min-h-[50vh] bg-white dark:bg-[#0A0A0A]">
         <Loader2 className="w-8 h-8 animate-spin text-[#00AA5B] mb-2" />
         <span className="text-xs font-bold text-slate-600">Memuat Visual Manager...</span>
       </main>
@@ -438,7 +438,7 @@ export default function DigiFlazzVisualsPage() {
   }
 
   return (
-    <main className="p-3 md:p-6 lg:p-8 space-y-5 md:space-y-6 bg-[#F9FAFB] min-h-screen">
+    <main className="p-3.5 md:p-6 lg:p-8 space-y-5 md:space-y-6 bg-white dark:bg-[#0A0A0A] min-h-screen">
       {/* Hidden File Inputs for Direct R2 Uploads */}
       <input
         ref={iconFileInputRef}

@@ -11,6 +11,21 @@ export interface ShopBalance {
   updatedAt: string;
 }
 
+export interface ShopWithdrawal {
+  id: string;
+  shopId: string;
+  shopName: string;
+  amount: number;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  status: "PENDING" | "COMPLETED" | "REJECTED";
+  adminNote?: string | null;
+  processedBy?: string | null;
+  createdAt: string;
+  processedAt?: string | null;
+}
+
 let isShopBalanceInitialized = false;
 
 export async function initShopBalanceTable(): Promise<void> {
@@ -28,6 +43,22 @@ export async function initShopBalanceTable(): Promise<void> {
       updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     );
   `);
+  await query(`
+    CREATE TABLE IF NOT EXISTS shop_withdrawals (
+      id VARCHAR(64) PRIMARY KEY,
+      shop_id VARCHAR(128) NOT NULL,
+      shop_name VARCHAR(255),
+      amount NUMERIC(14, 2) NOT NULL,
+      bank_name VARCHAR(100) NOT NULL,
+      account_number VARCHAR(100) NOT NULL,
+      account_holder VARCHAR(150) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+      admin_note TEXT,
+      processed_by VARCHAR(128),
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      processed_at TIMESTAMPTZ
+    );
+  `);
   isShopBalanceInitialized = true;
 }
 
@@ -42,32 +73,57 @@ export async function getShopBalance(shopId: string): Promise<ShopBalance> {
     [shopId]
   );
 
+  // Cek apakah toko ini adalah Admin Store (paket 'admin' -> bebas masa tahan settlement)
+  let isAdminStore = false;
+  try {
+    const subRes = await query(
+      `SELECT plan_id FROM shop_subscriptions WHERE shop_id = $1 LIMIT 1`,
+      [shopId]
+    );
+    isAdminStore = String(subRes.rows[0]?.plan_id || "").toLowerCase() === "admin";
+  } catch {
+    isAdminStore = false;
+  }
+
   // Reconcile with actual completed/settled transactions in PostgreSQL
   let settledSum = 0;
   let pendingSum = 0;
   let totalRev = 0;
   try {
+    const netExpr = `
+      GREATEST(0, COALESCE(NULLIF(items_subtotal, 0), total_amount, 0) - COALESCE(discount, 0) - COALESCE(platform_fee, 0))
+    `;
+
     const txAgg = await query(
-      `
-      SELECT 
-        COALESCE(SUM(CASE 
-          WHEN status = 'SETTLED' OR (status IN ('PAID', 'COMPLETED') AND (CURRENT_TIMESTAMP - created_at) >= INTERVAL '3 days') 
-          THEN COALESCE(net_amount, items_subtotal - COALESCE(discount, 0) - COALESCE(platform_fee, 0)) 
-          ELSE 0 
-        END), 0) as settled_sum,
-        COALESCE(SUM(CASE 
-          WHEN status IN ('PAID', 'COMPLETED') AND (CURRENT_TIMESTAMP - created_at) < INTERVAL '3 days' 
-          THEN COALESCE(net_amount, items_subtotal - COALESCE(discount, 0) - COALESCE(platform_fee, 0)) 
-          ELSE 0 
-        END), 0) as pending_sum,
-        COALESCE(SUM(CASE 
-          WHEN status IN ('PAID', 'SETTLED', 'COMPLETED') 
-          THEN COALESCE(net_amount, items_subtotal - COALESCE(discount, 0) - COALESCE(platform_fee, 0)) 
-          ELSE 0 
-        END), 0) as total_rev
-      FROM transactions 
-      WHERE shop_id = $1;
-      `,
+      isAdminStore
+        ? `
+          SELECT 
+            COALESCE(SUM(CASE WHEN status IN ('PAID', 'COMPLETED', 'SETTLED') THEN (${netExpr}) ELSE 0 END), 0) as settled_sum,
+            0 as pending_sum,
+            COALESCE(SUM(CASE WHEN status IN ('PAID', 'SETTLED', 'COMPLETED') THEN (${netExpr}) ELSE 0 END), 0) as total_rev
+          FROM transactions 
+          WHERE shop_id = $1;
+        `
+        : `
+          SELECT 
+            COALESCE(SUM(CASE 
+              WHEN status = 'SETTLED' OR (status IN ('PAID', 'COMPLETED') AND (CURRENT_TIMESTAMP - created_at) >= INTERVAL '3 days') 
+              THEN (${netExpr}) 
+              ELSE 0 
+            END), 0) as settled_sum,
+            COALESCE(SUM(CASE 
+              WHEN status IN ('PAID', 'COMPLETED') AND (CURRENT_TIMESTAMP - created_at) < INTERVAL '3 days' 
+              THEN (${netExpr}) 
+              ELSE 0 
+            END), 0) as pending_sum,
+            COALESCE(SUM(CASE 
+              WHEN status IN ('PAID', 'SETTLED', 'COMPLETED') 
+              THEN (${netExpr}) 
+              ELSE 0 
+            END), 0) as total_rev
+          FROM transactions 
+          WHERE shop_id = $1;
+        `,
       [shopId]
     );
     settledSum = Number(txAgg.rows[0]?.settled_sum || 0);
@@ -80,22 +136,24 @@ export async function getShopBalance(shopId: string): Promise<ShopBalance> {
   if (res.rows.length > 0) {
     const row = res.rows[0];
     const currentActive = Number(row.active_balance || 0);
+    const currentPending = Number(row.pending_balance || 0);
     const currentWithdrawn = Number(row.total_withdrawn || 0);
     const expectedActive = Math.max(0, settledSum - currentWithdrawn);
+    const needsPendingReset = isAdminStore && currentPending > 0;
 
-    // If active balance in DB is less than verified settled transactions, reconcile it:
-    if (expectedActive > currentActive || totalRev > Number(row.total_revenue || 0)) {
+    // Reconcile active/pending balance if DB is behind settled transactions or Admin Store still has stale pending
+    if (expectedActive > currentActive || totalRev > Number(row.total_revenue || 0) || needsPendingReset) {
       const updated = await query(
         `
         UPDATE shop_balances
         SET active_balance = GREATEST(active_balance, $2),
-            pending_balance = GREATEST(pending_balance, $3),
+            pending_balance = $3,
             total_revenue = GREATEST(total_revenue, $4),
             updated_at = CURRENT_TIMESTAMP
         WHERE shop_id = $1
         RETURNING *;
         `,
-        [shopId, expectedActive, pendingSum, Math.max(totalRev, Number(row.total_revenue || 0))]
+        [shopId, expectedActive, isAdminStore ? 0 : Math.max(currentPending, pendingSum), Math.max(totalRev, Number(row.total_revenue || 0))]
       );
       if (updated.rows.length > 0) {
         const uRow = updated.rows[0];
@@ -144,7 +202,7 @@ export async function getShopBalance(shopId: string): Promise<ShopBalance> {
         0
       );
     }
-  } catch (_) {}
+  } catch (_) { }
 
   const insRes = await query(
     `
@@ -283,19 +341,28 @@ export async function settleShopPendingBalance(
  */
 export async function withdrawShopBalance(
   shopId: string,
-  amount: number
-): Promise<{ success: boolean; activeBalance: number; message?: string }> {
+  amount: number,
+  payoutInfo?: {
+    shopName?: string;
+    bankName?: string;
+    accountNumber?: string;
+    accountHolder?: string;
+  }
+): Promise<{ success: boolean; activeBalance: number; withdrawal?: ShopWithdrawal; message?: string }> {
   await initShopBalanceTable();
   if (amount <= 0) {
     return { success: false, activeBalance: 0, message: "Nominal penarikan harus lebih dari 0." };
   }
+
+  // Pastikan saldo aktif di database sudah direkonsiliasi terlebih dahulu (termasuk Admin Store bebas settlement)
+  await getShopBalance(shopId);
 
   const client = await getClient();
   try {
     await client.query("BEGIN");
 
     const selRes = await client.query(
-      `SELECT active_balance FROM shop_balances WHERE shop_id = $1 FOR UPDATE`,
+      `SELECT active_balance, bank_info FROM shop_balances WHERE shop_id = $1 FOR UPDATE`,
       [shopId]
     );
 
@@ -314,23 +381,176 @@ export async function withdrawShopBalance(
       };
     }
 
+    const savedBank = selRes.rows[0].bank_info || {};
+    const bankName = (payoutInfo?.bankName || savedBank.bankName || "Transfer Bank").trim();
+    const accountNumber = (payoutInfo?.accountNumber || savedBank.accountNumber || "-").trim();
+    const accountHolder = (payoutInfo?.accountHolder || savedBank.accountHolder || "Pemilik Toko").trim();
+    const shopName = (payoutInfo?.shopName || shopId).trim();
+
+    const bankInfoJson = JSON.stringify({
+      bankName,
+      accountNumber,
+      accountHolder,
+      updatedAt: new Date().toISOString(),
+    });
+
     const updRes = await client.query(
       `
       UPDATE shop_balances
       SET
         active_balance = active_balance - $2,
         total_withdrawn = total_withdrawn + $2,
+        bank_info = $3::jsonb,
         updated_at = CURRENT_TIMESTAMP
       WHERE shop_id = $1
       RETURNING active_balance;
     `,
-      [shopId, amount]
+      [shopId, amount, bankInfoJson]
+    );
+
+    const withdrawalId = `WD-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const wdRes = await client.query(
+      `
+      INSERT INTO shop_withdrawals (
+        id, shop_id, shop_name, amount, bank_name, account_number, account_holder, status, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING', CURRENT_TIMESTAMP)
+      RETURNING
+        id, shop_id as "shopId", shop_name as "shopName", amount,
+        bank_name as "bankName", account_number as "accountNumber", account_holder as "accountHolder",
+        status, admin_note as "adminNote", processed_by as "processedBy",
+        created_at as "createdAt", processed_at as "processedAt";
+      `,
+      [withdrawalId, shopId, shopName, amount, bankName, accountNumber, accountHolder]
     );
 
     await client.query("COMMIT");
+    const wdRow = wdRes.rows[0];
     return {
       success: true,
       activeBalance: Number(updRes.rows[0].active_balance || 0),
+      withdrawal: wdRow ? { ...wdRow, amount: Number(wdRow.amount || 0) } : undefined,
+    };
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Ambil daftar pengajuan penarikan saldo (semua toko untuk admin, atau per shopId untuk merchant).
+ */
+export async function getShopWithdrawals(shopId?: string): Promise<ShopWithdrawal[]> {
+  await initShopBalanceTable();
+  const res = shopId
+    ? await query(
+        `
+        SELECT
+          id, shop_id as "shopId", shop_name as "shopName", amount,
+          bank_name as "bankName", account_number as "accountNumber", account_holder as "accountHolder",
+          status, admin_note as "adminNote", processed_by as "processedBy",
+          created_at as "createdAt", processed_at as "processedAt"
+        FROM shop_withdrawals
+        WHERE shop_id = $1
+        ORDER BY created_at DESC
+        LIMIT 100;
+        `,
+        [shopId]
+      )
+    : await query(
+        `
+        SELECT
+          id, shop_id as "shopId", shop_name as "shopName", amount,
+          bank_name as "bankName", account_number as "accountNumber", account_holder as "accountHolder",
+          status, admin_note as "adminNote", processed_by as "processedBy",
+          created_at as "createdAt", processed_at as "processedAt"
+        FROM shop_withdrawals
+        ORDER BY
+          CASE WHEN status = 'PENDING' THEN 0 ELSE 1 END,
+          created_at DESC
+        LIMIT 200;
+        `
+      );
+
+  return (res.rows || []).map((r: any) => ({
+    ...r,
+    amount: Number(r.amount || 0),
+  }));
+}
+
+/**
+ * Proses persetujuan (COMPLETED) atau penolakan (REJECTED + refund saldo) oleh Admin.
+ */
+export async function processShopWithdrawal(params: {
+  withdrawalId: string;
+  status: "COMPLETED" | "REJECTED";
+  adminNote?: string;
+  processedBy?: string;
+}): Promise<{ success: boolean; withdrawal?: ShopWithdrawal; message?: string }> {
+  await initShopBalanceTable();
+  const { withdrawalId, status, adminNote = "", processedBy = "admin" } = params;
+
+  const client = await getClient();
+  try {
+    await client.query("BEGIN");
+
+    const selRes = await client.query(
+      `SELECT * FROM shop_withdrawals WHERE id = $1 FOR UPDATE`,
+      [withdrawalId]
+    );
+
+    if (selRes.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return { success: false, message: "Data penarikan tidak ditemukan." };
+    }
+
+    const row = selRes.rows[0];
+    if (row.status !== "PENDING") {
+      await client.query("ROLLBACK");
+      return { success: false, message: `Penarikan ini sudah diproses sebelumnya (${row.status}).` };
+    }
+
+    const wdAmount = Number(row.amount || 0);
+
+    // Jika ditolak, kembalikan saldo ke active_balance & kurangi total_withdrawn
+    if (status === "REJECTED" && wdAmount > 0) {
+      await client.query(
+        `
+        UPDATE shop_balances
+        SET
+          active_balance = active_balance + $2,
+          total_withdrawn = GREATEST(0, total_withdrawn - $2),
+          updated_at = CURRENT_TIMESTAMP
+        WHERE shop_id = $1;
+        `,
+        [row.shop_id, wdAmount]
+      );
+    }
+
+    const updRes = await client.query(
+      `
+      UPDATE shop_withdrawals
+      SET
+        status = $2,
+        admin_note = $3,
+        processed_by = $4,
+        processed_at = CURRENT_TIMESTAMP
+      WHERE id = $1
+      RETURNING
+        id, shop_id as "shopId", shop_name as "shopName", amount,
+        bank_name as "bankName", account_number as "accountNumber", account_holder as "accountHolder",
+        status, admin_note as "adminNote", processed_by as "processedBy",
+        created_at as "createdAt", processed_at as "processedAt";
+      `,
+      [withdrawalId, status, adminNote.trim() || null, processedBy]
+    );
+
+    await client.query("COMMIT");
+    const updated = updRes.rows[0];
+    return {
+      success: true,
+      withdrawal: updated ? { ...updated, amount: Number(updated.amount || 0) } : undefined,
     };
   } catch (err) {
     await client.query("ROLLBACK");

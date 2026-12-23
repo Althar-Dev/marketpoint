@@ -161,7 +161,7 @@ export default function ConnectedAccountsPage() {
               linkError.code === "auth/credential-already-in-use" ||
               linkError.code === "auth/email-already-in-use"
             ) {
-              throw new Error("Akun Google ini sudah terhubung ke akun MarketPoint lain.");
+              throw new Error("Akun Google ini sudah terhubung ke akun MarketPointID lain.");
             } else if (linkError.code === "auth/popup-closed-by-user") {
               setIsLoadingAction(false);
               setSelectedAccount(null);
@@ -288,7 +288,7 @@ export default function ConnectedAccountsPage() {
                   if (tempApp) {
                     try {
                       await deleteApp(tempApp);
-                    } catch (_) {}
+                    } catch (_) { }
                   }
                 }
 
@@ -396,7 +396,7 @@ export default function ConnectedAccountsPage() {
       console.error("Action account error:", error);
       let errorMsg = "Terjadi gangguan saat memproses akun. Silakan coba lagi.";
       if (error.code === "auth/credential-already-in-use") {
-        errorMsg = `Akun ${selectedAccount?.name || "ini"} sudah terhubung ke akun MarketPoint lain.`;
+        errorMsg = `Akun ${selectedAccount?.name || "ini"} sudah terhubung ke akun MarketPointID lain.`;
       } else if (error.code === "auth/popup-closed-by-user") {
         errorMsg = "Jendela penghubungan ditutup sebelum selesai.";
       } else if (error.code === "auth/provider-already-linked") {
@@ -480,8 +480,8 @@ export default function ConnectedAccountsPage() {
       description: connectedState.google
         ? googleIdentifier
         : !isGoogleLoginEnabled
-        ? "Metode Google dinonaktifkan oleh Admin"
-        : "Masuk lebih cepat dengan sekali klik",
+          ? "Metode Google dinonaktifkan oleh Admin"
+          : "Masuk lebih cepat dengan sekali klik",
       connectedIdentifier: connectedState.google ? googleIdentifier : undefined,
       isConnected: !!connectedState.google,
       canDisconnect: true,
@@ -502,8 +502,8 @@ export default function ConnectedAccountsPage() {
       description: connectedState.facebook
         ? fbIdentifier
         : !isFacebookLoginEnabled
-        ? "Metode Facebook dinonaktifkan oleh Admin"
-        : "Hubungkan akun Facebook untuk akses cepat",
+          ? "Metode Facebook dinonaktifkan oleh Admin"
+          : "Hubungkan akun Facebook untuk akses cepat",
       connectedIdentifier: connectedState.facebook ? fbIdentifier : undefined,
       isConnected: !!connectedState.facebook,
       canDisconnect: true,
@@ -555,7 +555,7 @@ export default function ConnectedAccountsPage() {
             <div className="py-0.5">
               <h3 className="text-[13px] font-bold text-[#212121]">Akun Sosial & Login</h3>
               <p className="text-[10px] text-muted-foreground mt-0.5">
-                Masuk ke MarketPoint dengan layanan pihak ketiga
+                Masuk ke MarketPointID dengan layanan pihak ketiga
               </p>
             </div>
 
@@ -609,7 +609,7 @@ export default function ConnectedAccountsPage() {
                     </div>
                   </div>
 
-                    <div className="shrink-0">
+                  <div className="shrink-0">
                     {acc.isConnected ? (
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">

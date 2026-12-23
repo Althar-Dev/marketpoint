@@ -38,14 +38,33 @@ export async function GET(req: Request) {
           p.stock_type AS "stockType",
           p.stock_count AS "stockCount",
           p.status,
-          p.sales_count AS "salesCount",
+          GREATEST(COALESCE(p.sales_count, 0), COALESCE(tx_sold.sold_count, 0))::int AS "salesCount",
           p.views_count AS "viewsCount",
-          p.rating_avg AS "ratingAvg",
-          p.rating_count AS "ratingCount",
+          COALESCE(rev.rating_avg, p.rating_avg, 0)::float AS "ratingAvg",
+          GREATEST(COALESCE(p.rating_count, 0), COALESCE(rev.rating_count, 0))::int AS "ratingCount",
           p.created_at AS "createdAt",
           p.updated_at AS "updatedAt"
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
+        LEFT JOIN (
+          SELECT
+            product_id,
+            COALESCE(SUM(COALESCE(quantity, 1)), 0)::int AS sold_count
+          FROM transactions
+          WHERE product_id IS NOT NULL
+            AND UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED')
+            AND UPPER(COALESCE(payment_category, '')) <> 'MANUAL_TRANSFER'
+          GROUP BY product_id
+        ) tx_sold ON tx_sold.product_id = p.id
+        LEFT JOIN (
+          SELECT
+            product_id,
+            ROUND(AVG(rating), 1)::float AS rating_avg,
+            COUNT(id)::int AS rating_count
+          FROM reviews
+          WHERE product_id IS NOT NULL
+          GROUP BY product_id
+        ) rev ON rev.product_id = p.id
         ORDER BY p.created_at DESC
       `),
       query(`

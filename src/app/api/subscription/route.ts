@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getShopSubscription, updateShopSubscription } from "@/lib/database/subscription";
 import { getPlatformSettings } from "@/lib/database/settings";
-import { extractBearerToken, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
+import { extractBearerToken, verifyAdminRequest, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
         );
       }
 
-      const access = await verifyShopAuthorization(auth.uid, shopId);
+      const access = await verifyShopAuthorization(auth.uid, shopId, undefined, token);
       if (!access.authorized) {
         return NextResponse.json(
           { success: false, error: access.reason || "Akses ditolak: Anda tidak memiliki wewenang untuk toko ini." },
@@ -78,12 +78,18 @@ export async function POST(req: Request) {
         );
       }
 
-      // Non-admins cannot grant themselves the 'admin' plan for free
+      // Non-admins cannot grant themselves the 'admin' plan for free.
+      // Catatan: jika admin adalah pemilik tokonya sendiri (uid === shopId),
+      // verifyShopAuthorization mengembalikan isOwner: true, isAdmin: false,
+      // sehingga kita verifikasi status admin secara eksplisit lewat verifyAdminRequest.
       if (planId === "admin" && !access.isAdmin) {
-        return NextResponse.json(
-          { success: false, error: "Akses ditolak: Paket Admin hanya dapat diaktifkan oleh Administrator Platform." },
-          { status: 403 }
-        );
+        const adminCheck = await verifyAdminRequest(req);
+        if (!adminCheck.authorized) {
+          return NextResponse.json(
+            { success: false, error: "Akses ditolak: Paket Admin hanya dapat diaktifkan oleh Administrator Platform." },
+            { status: 403 }
+          );
+        }
       }
     }
 

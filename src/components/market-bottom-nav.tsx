@@ -59,7 +59,7 @@ export function MarketBottomNav() {
     '/my-shop',
     '/dashboard',
     '/products',
-    '/topup/',
+    '/topup',
     '/admin',
     '/checkout',
     '/email',
@@ -69,6 +69,7 @@ export function MarketBottomNav() {
     '/wishlist',
     '/favorites',
     '/inbox',
+    '/chat',
   ];
   const isTransactionDetailPage = Boolean(pathname && pathname.startsWith('/transactions/') && pathname !== '/transactions');
   const segments = pathname ? pathname.split('/').filter(Boolean) : [];

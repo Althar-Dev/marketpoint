@@ -899,18 +899,20 @@ export default function MerchantAdminsPage() {
 
   if (!mounted || authLoading || merchantLoading || (shopLoading && !shop)) {
     return (
-      <div className="p-3 sm:p-5 lg:p-6 space-y-4 max-w-6xl mx-auto">
-        <div className="flex justify-between items-center">
-          <Skeleton className="h-6 w-36" />
-          <Skeleton className="h-8 w-28" />
+      <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
+        <div className="max-w-7xl mx-auto space-y-5">
+          <div className="hidden sm:flex justify-between items-center">
+            <Skeleton className="h-8 w-44 rounded-xl" />
+            <Skeleton className="h-9 w-32 rounded-xl" />
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <Skeleton key={i} className="h-24 rounded-2xl" />
+            ))}
+          </div>
+          <Skeleton className="h-64 w-full rounded-2xl" />
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-16 rounded-xl" />
-          ))}
-        </div>
-        <Skeleton className="h-64 w-full rounded-xl" />
-      </div>
+      </main>
     );
   }
 
@@ -937,19 +939,19 @@ export default function MerchantAdminsPage() {
   // Permission guard: Only Owner & Co-Owner can access Staff Management
   if (!merchantLoading && isStaff && currentStaffRole !== "CO_OWNER") {
     return (
-      <main className="flex-1 p-4 md:p-8 flex items-center justify-center min-h-[70vh]">
-        <Card className="max-w-md w-full border border-border shadow-md rounded-2xl p-6 text-center space-y-4 bg-white">
-          <div className="h-14 w-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200">
+      <main className="flex-1 p-4 md:p-8 flex items-center justify-center min-h-[70vh] bg-white dark:bg-[#0A0A0A]">
+        <Card className="max-w-md w-full border border-border/70 dark:border-white/[0.08] shadow-sm rounded-2xl p-6 text-center space-y-4 bg-white dark:bg-[#141414]">
+          <div className="h-14 w-14 rounded-2xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto border border-amber-200/70 dark:border-amber-500/20">
             <ShieldAlert className="h-7 w-7" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-foreground">Akses Halaman Dibatasi</h2>
+            <h2 className="text-base font-headline font-bold text-foreground">Akses Halaman Dibatasi</h2>
             <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
               Halaman <b>Kelola Staf Toko</b> hanya dapat diakses oleh <b>Pemilik Toko</b> dan <b>Co-Owner</b>.
               Peran Anda saat ini adalah <span className="font-bold text-foreground">{currentStaffRole || "Staf Toko"}</span>.
             </p>
           </div>
-          <Button asChild className="w-full bg-[#00AA5B] hover:bg-[#00924c] text-white rounded-xl text-xs font-bold h-9 shadow-sm">
+          <Button asChild className="w-full bg-[#00AA5B] hover:bg-[#00924c] text-white rounded-xl text-xs font-bold h-9 shadow-xs">
             <a href="/my-shop">Kembali ke Dashboard Toko</a>
           </Button>
         </Card>
@@ -958,65 +960,70 @@ export default function MerchantAdminsPage() {
   }
 
   return (
-    <div className="flex-1 min-h-screen bg-[#F8FAFC]">
-      <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 max-w-6xl mx-auto">
+    <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
+      <div className="max-w-7xl mx-auto space-y-5 pb-16">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="hidden sm:flex flex-col">
-            <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
-                <UserCog className="h-5 w-5 text-[#00AA5B]" />
-                Kelola Admin Toko
+        <div className="flex items-center justify-between gap-3">
+          <div className="hidden sm:flex flex-col space-y-1">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl lg:text-2xl font-headline font-bold tracking-tight text-foreground">
+                Kelola Staf Toko
               </h1>
-              <Badge className="bg-[#00AA5B]/10 text-[#00AA5B] border-none text-[10px] font-bold px-2 py-0.5">
+              <Badge className="bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/20 text-[11px] font-bold px-2 py-0.5">
                 Multi-Admin
               </Badge>
             </div>
-            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
+            <p className="text-xs sm:text-sm text-muted-foreground">
               Kelola staf tokomu khusus untuk <b>Keuangan</b>, <b>Produk</b>, dan <b>Customer Service</b>.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <Button
-              onClick={handleOpenAddModal}
-              className="bg-[#00AA5B] hover:bg-[#00924c] text-white gap-1.5 font-semibold shadow-sm rounded-xl shrink-0 h-8 sm:h-9 px-3 text-xs"
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              Tambah Admin
-            </Button>
+          {/* Mobile compact counter pill */}
+          <div className="flex sm:hidden items-center gap-2">
+            <Badge className="bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/20 text-[11px] font-bold px-2.5 py-1 rounded-xl tabular-nums">
+              <Users className="h-3 w-3 mr-1" />
+              {totalAdminCount}/10 Staf
+            </Badge>
           </div>
+
+          <Button
+            onClick={handleOpenAddModal}
+            className="bg-[#00AA5B] hover:bg-[#00924c] text-white gap-1.5 font-semibold shadow-xs rounded-xl shrink-0 h-9 px-3.5 text-xs cursor-pointer"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            Tambah Admin
+          </Button>
         </div>
 
-        {/* Tabs Navigation: Clean Segmented Control (tanpa garis bawah hitam) */}
+        {/* Tabs Navigation: Clean Segmented Control */}
         <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-4">
           <div className="overflow-x-auto no-scrollbar pb-0.5">
-            <TabsList className="bg-slate-200/60 dark:bg-muted/80 p-1 rounded-xl h-auto inline-flex items-center gap-1 border border-border/40">
+            <TabsList className="bg-neutral-100 dark:bg-[#141414] p-1 rounded-xl h-auto inline-flex items-center gap-1 border border-border/70 dark:border-white/[0.08]">
               <TabsTrigger
                 value="admins"
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-white data-[state=active]:text-[#00AA5B] data-[state=active]:font-bold data-[state=active]:shadow-xs transition-all flex items-center gap-1.5"
+                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-white dark:data-[state=active]:bg-[#0F0F0F] data-[state=active]:text-[#00AA5B] data-[state=active]:font-bold data-[state=active]:shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <Users className="h-3.5 w-3.5" />
                 <span>Tim & Hak Akses</span>
-                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-300/60 text-slate-700 data-[state=active]:bg-[#00AA5B]/10 data-[state=active]:text-[#00AA5B] leading-none">
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-200/80 dark:bg-white/[0.08] text-foreground/80 leading-none tabular-nums">
                   {totalAdminCount}
                 </span>
               </TabsTrigger>
 
               <TabsTrigger
                 value="activity"
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-white data-[state=active]:text-[#00AA5B] data-[state=active]:font-bold data-[state=active]:shadow-xs transition-all flex items-center gap-1.5"
+                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-white dark:data-[state=active]:bg-[#0F0F0F] data-[state=active]:text-[#00AA5B] data-[state=active]:font-bold data-[state=active]:shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <History className="h-3.5 w-3.5" />
                 <span>Log Aktivitas</span>
-                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-300/60 text-slate-700 leading-none">
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-200/80 dark:bg-white/[0.08] text-foreground/80 leading-none tabular-nums">
                   {auditLogs.length}
                 </span>
               </TabsTrigger>
 
               <TabsTrigger
                 value="quota"
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-white data-[state=active]:text-[#00AA5B] data-[state=active]:font-bold data-[state=active]:shadow-xs transition-all flex items-center gap-1.5"
+                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-white dark:data-[state=active]:bg-[#0F0F0F] data-[state=active]:text-[#00AA5B] data-[state=active]:font-bold data-[state=active]:shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>Kuota & Keamanan</span>
@@ -1026,68 +1033,68 @@ export default function MerchantAdminsPage() {
 
           {/* ================= TAB 1: ADMINS & PERMISSIONS ================= */}
           <TabsContent value="admins" className="space-y-4 mt-0">
-            {/* Stats Cards: Compact & Responsive */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
-              <Card className="rounded-xl border border-border shadow-none hover:border-[#00AA5B]/40 transition-colors">
-                <CardContent className="p-3 sm:p-3.5 flex items-center justify-between">
+            {/* Stats Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+              <Card className="rounded-2xl border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] shadow-xs">
+                <CardContent className="p-3.5 flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-[11px] font-medium text-muted-foreground leading-tight">Total Admin</p>
-                    <h3 className="text-base sm:text-lg font-bold text-foreground mt-0.5 leading-tight">{totalAdminCount}</h3>
+                    <p className="text-[11px] font-semibold text-muted-foreground leading-tight">Total Admin</p>
+                    <h3 className="text-xl font-headline font-black text-foreground mt-1 leading-tight tabular-nums">{totalAdminCount}</h3>
                     <p className="text-[10px] text-[#00AA5B] font-medium mt-0.5">Semua staf toko</p>
                   </div>
-                  <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200/70 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                     <Users className="h-4 w-4" />
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="rounded-xl border border-border shadow-none hover:border-indigo-400/40 transition-colors">
-                <CardContent className="p-3 sm:p-3.5 flex items-center justify-between">
+              <Card className="rounded-2xl border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] shadow-xs">
+                <CardContent className="p-3.5 flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-[11px] font-medium text-muted-foreground leading-tight">Co-Owner</p>
-                    <h3 className="text-base sm:text-lg font-bold text-foreground mt-0.5 leading-tight">{coOwnerCount}</h3>
-                    <p className="text-[10px] text-indigo-600 font-medium mt-0.5">Akses penuh</p>
+                    <p className="text-[11px] font-semibold text-muted-foreground leading-tight">Co-Owner</p>
+                    <h3 className="text-xl font-headline font-black text-foreground mt-1 leading-tight tabular-nums">{coOwnerCount}</h3>
+                    <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium mt-0.5">Akses penuh</p>
                   </div>
-                  <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/70 dark:border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                     <Crown className="h-4 w-4" />
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="rounded-xl border border-border shadow-none hover:border-[#00AA5B]/40 transition-colors">
-                <CardContent className="p-3 sm:p-3.5 flex items-center justify-between">
+              <Card className="rounded-2xl border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] shadow-xs">
+                <CardContent className="p-3.5 flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-[11px] font-medium text-muted-foreground leading-tight">Keuangan</p>
-                    <h3 className="text-base sm:text-lg font-bold text-foreground mt-0.5 leading-tight">{financeCount}</h3>
+                    <p className="text-[11px] font-semibold text-muted-foreground leading-tight">Keuangan</p>
+                    <h3 className="text-xl font-headline font-black text-foreground mt-1 leading-tight tabular-nums">{financeCount}</h3>
                     <p className="text-[10px] text-muted-foreground mt-0.5">Saldo & mutasi</p>
                   </div>
-                  <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <DollarSign className="h-4 w-4" />
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="rounded-xl border border-border shadow-none hover:border-[#00AA5B]/40 transition-colors">
-                <CardContent className="p-3 sm:p-3.5 flex items-center justify-between">
+              <Card className="rounded-2xl border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] shadow-xs">
+                <CardContent className="p-3.5 flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-[11px] font-medium text-muted-foreground leading-tight">Produk</p>
-                    <h3 className="text-base sm:text-lg font-bold text-foreground mt-0.5 leading-tight">{productsCount}</h3>
+                    <p className="text-[11px] font-semibold text-muted-foreground leading-tight">Produk</p>
+                    <h3 className="text-xl font-headline font-black text-foreground mt-1 leading-tight tabular-nums">{productsCount}</h3>
                     <p className="text-[10px] text-muted-foreground mt-0.5">Etalase & stok</p>
                   </div>
-                  <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                     <Package className="h-4 w-4" />
                   </div>
                 </CardContent>
               </Card>
 
-              <Card className="col-span-2 sm:col-span-1 rounded-xl border border-border shadow-none hover:border-[#00AA5B]/40 transition-colors">
-                <CardContent className="p-3 sm:p-3.5 flex items-center justify-between">
+              <Card className="col-span-2 sm:col-span-1 rounded-2xl border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] shadow-xs">
+                <CardContent className="p-3.5 flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-[11px] font-medium text-muted-foreground leading-tight">Customer Service</p>
-                    <h3 className="text-base sm:text-lg font-bold text-foreground mt-0.5 leading-tight">{csCount}</h3>
+                    <p className="text-[11px] font-semibold text-muted-foreground leading-tight">Customer Service</p>
+                    <h3 className="text-xl font-headline font-black text-foreground mt-1 leading-tight tabular-nums">{csCount}</h3>
                     <p className="text-[10px] text-muted-foreground mt-0.5">Chat & ulasan</p>
                   </div>
-                  <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                  <div className="h-9 w-9 rounded-xl bg-purple-50 dark:bg-purple-500/10 border border-purple-200/70 dark:border-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
                     <Headphones className="h-4 w-4" />
                   </div>
                 </CardContent>
@@ -1095,26 +1102,26 @@ export default function MerchantAdminsPage() {
             </div>
 
             {/* Table & Cards Container */}
-            <Card className="rounded-xl border border-border shadow-none">
-              <CardContent className="p-3 sm:p-4 md:p-5 space-y-3.5">
-                {/* Filters Bar: Stacks on mobile */}
+            <Card className="rounded-2xl border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] shadow-xs overflow-hidden">
+              <CardContent className="p-3.5 sm:p-5 space-y-4">
+                {/* Filters Bar */}
                 <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
-                  <div className="relative flex-1 max-w-sm">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <div className="relative flex-1 sm:max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
                       placeholder="Cari nama, email, nomor..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-8 h-8 sm:h-9 rounded-xl border-border text-xs"
+                      className="pl-9 h-9 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs"
                     />
                   </div>
 
-                  <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2">
                     <Select value={selectedRoleFilter} onValueChange={setSelectedRoleFilter}>
-                      <SelectTrigger className="w-full sm:w-[150px] h-8 sm:h-9 rounded-xl border-border text-xs">
+                      <SelectTrigger className="w-full sm:w-[155px] h-9 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs font-semibold">
                         <SelectValue placeholder="Semua Peran" />
                       </SelectTrigger>
-                      <SelectContent className="rounded-xl text-xs">
+                      <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] text-xs">
                         <SelectItem value="ALL">Semua Peran</SelectItem>
                         <SelectItem value="OWNER">Pemilik Toko</SelectItem>
                         <SelectItem value="CO_OWNER">Co-Owner</SelectItem>
@@ -1125,10 +1132,10 @@ export default function MerchantAdminsPage() {
                     </Select>
 
                     <Select value={selectedStatusFilter} onValueChange={setSelectedStatusFilter}>
-                      <SelectTrigger className="w-full sm:w-[130px] h-8 sm:h-9 rounded-xl border-border text-xs">
+                      <SelectTrigger className="w-full sm:w-[135px] h-9 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs font-semibold">
                         <SelectValue placeholder="Semua Status" />
                       </SelectTrigger>
-                      <SelectContent className="rounded-xl text-xs">
+                      <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] text-xs">
                         <SelectItem value="ALL">Semua Status</SelectItem>
                         <SelectItem value="ACTIVE">Aktif</SelectItem>
                         <SelectItem value="PENDING">Menunggu</SelectItem>
@@ -1139,28 +1146,28 @@ export default function MerchantAdminsPage() {
                 </div>
 
                 {/* Mobile View: Clean Card List (< md) */}
-                <div className="block md:hidden space-y-2">
+                <div className="block md:hidden space-y-2.5">
                   {filteredAdmins.length === 0 ? (
-                    <div className="py-8 text-center text-muted-foreground">
-                      <Users className="h-8 w-8 stroke-[1.5] mx-auto mb-1 text-muted-foreground/50" />
-                      <p className="text-xs font-semibold text-foreground">Tidak ada admin yang ditemukan</p>
-                      <p className="text-[10px] mt-0.5">Coba ubah kata kunci pencarian atau filter.</p>
+                    <div className="py-10 text-center text-muted-foreground">
+                      <Users className="h-8 w-8 stroke-[1.5] mx-auto mb-2 opacity-40" />
+                      <p className="text-xs font-bold text-foreground">Tidak ada admin yang ditemukan</p>
+                      <p className="text-[11px] mt-0.5">Coba ubah kata kunci pencarian atau filter.</p>
                     </div>
                   ) : (
                     filteredAdmins.map((admin) => {
-                      const isOwner = admin.role === "OWNER";
+                      const isOwnerRow = admin.role === "OWNER";
                       return (
-                        <div key={admin.id} className="p-3 rounded-xl border border-border bg-card space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <Avatar className="h-7 w-7 border border-border shrink-0">
+                        <div key={admin.id} className="p-3.5 rounded-xl border border-border/70 dark:border-white/[0.08] bg-[#FAFAFA] dark:bg-[#0F0F0F] space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <Avatar className="h-9 w-9 rounded-xl border border-border/70 dark:border-white/[0.08] shrink-0">
                                 <AvatarImage src={resolveStaffAvatar(admin.avatar, admin.email, admin.name)} alt={admin.name || admin.email} />
-                                <AvatarFallback className={cn("font-bold text-[10px]", admin.status === "PENDING" ? "bg-amber-100 text-amber-800" : "bg-[#00AA5B]/10 text-[#00AA5B]")}>
-                                  {admin.name ? admin.name.slice(0, 2).toUpperCase() : <Mail className="h-3 w-3" />}
+                                <AvatarFallback className={cn("font-bold text-xs rounded-xl", admin.status === "PENDING" ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-[#00AA5B]/10 text-[#00AA5B]")}>
+                                  {admin.name ? admin.name.slice(0, 2).toUpperCase() : <Mail className="h-3.5 w-3.5" />}
                                 </AvatarFallback>
                               </Avatar>
                               <div className="min-w-0">
-                                <div className="flex items-center gap-1 leading-tight">
+                                <div className="flex items-center gap-1.5 leading-tight flex-wrap">
                                   <span className="text-xs font-bold text-foreground truncate">
                                     {admin.name ? (
                                       admin.name
@@ -1170,29 +1177,29 @@ export default function MerchantAdminsPage() {
                                       </span>
                                     )}
                                   </span>
-                                  {isOwner && (
-                                    <Badge className="bg-amber-100 text-amber-800 border-none text-[8px] px-1 py-0 h-3.5">
+                                  {isOwnerRow && (
+                                    <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-none text-[9px] px-1.5 py-0 h-4">
                                       Owner
                                     </Badge>
                                   )}
                                   {admin.status === "PENDING" && (
-                                    <Badge className="bg-amber-100/90 text-amber-800 border-none text-[8px] px-1 py-0 h-3.5 font-semibold">
+                                    <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-none text-[9px] px-1.5 py-0 h-4 font-semibold">
                                       Undangan
                                     </Badge>
                                   )}
                                 </div>
-                                <p className="text-[10px] text-muted-foreground truncate">{admin.email}</p>
+                                <p className="text-[11px] text-muted-foreground truncate mt-0.5">{admin.email}</p>
                               </div>
                             </div>
 
                             <Badge
                               className={cn(
-                                "text-[9px] font-semibold border-none px-1.5 py-0.5 shrink-0",
-                                admin.role === "OWNER" && "bg-purple-100 text-purple-700",
-                                admin.role === "CO_OWNER" && "bg-indigo-100 text-indigo-700",
-                                admin.role === "KEUANGAN" && "bg-emerald-100 text-emerald-700",
-                                admin.role === "PRODUK" && "bg-amber-100 text-amber-700",
-                                admin.role === "CS" && "bg-blue-100 text-blue-700"
+                                "text-[10px] font-semibold border-none px-2 py-0.5 shrink-0",
+                                admin.role === "OWNER" && "bg-purple-500/15 text-purple-700 dark:text-purple-400",
+                                admin.role === "CO_OWNER" && "bg-indigo-500/15 text-indigo-700 dark:text-indigo-400",
+                                admin.role === "KEUANGAN" && "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+                                admin.role === "PRODUK" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+                                admin.role === "CS" && "bg-blue-500/15 text-blue-700 dark:text-blue-400"
                               )}
                             >
                               {admin.roleLabel}
@@ -1200,20 +1207,20 @@ export default function MerchantAdminsPage() {
                           </div>
 
                           {/* Badges & Actions row */}
-                          <div className="flex items-center justify-between pt-1.5 border-t border-border/50 text-[10px]">
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/50 dark:border-white/[0.06] text-[10px]">
                             <div className="flex flex-wrap gap-1">
                               {admin.permissions.finance && (
-                                <span className="inline-flex items-center gap-0.5 text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200/60 font-medium">
+                                <span className="inline-flex items-center gap-0.5 text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded-md border border-emerald-500/20 font-medium">
                                   <DollarSign className="h-2.5 w-2.5" /> Keuangan
                                 </span>
                               )}
                               {admin.permissions.products && (
-                                <span className="inline-flex items-center gap-0.5 text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded border border-amber-200/60 font-medium">
+                                <span className="inline-flex items-center gap-0.5 text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded-md border border-amber-500/20 font-medium">
                                   <Package className="h-2.5 w-2.5" /> Produk
                                 </span>
                               )}
                               {admin.permissions.chat && (
-                                <span className="inline-flex items-center gap-0.5 text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded border border-blue-200/60 font-medium">
+                                <span className="inline-flex items-center gap-0.5 text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-400 px-1.5 py-0.5 rounded-md border border-blue-500/20 font-medium">
                                   <MessageSquare className="h-2.5 w-2.5" /> CS
                                 </span>
                               )}
@@ -1225,36 +1232,36 @@ export default function MerchantAdminsPage() {
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handleCopyInviteLink(admin)}
-                                  className="h-6 px-1.5 text-[10px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border-amber-200 rounded-md gap-1"
+                                  className="h-7 px-2 text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/25 rounded-lg gap-1 cursor-pointer"
                                   title="Salin Tautan Undangan"
                                 >
                                   <Copy className="h-2.5 w-2.5" />
                                   Salin Link
                                 </Button>
                               )}
-                              {!isOwner && admin.status !== "PENDING" && (
+                              {!isOwnerRow && admin.status !== "PENDING" && (
                                 <Switch
                                   checked={admin.status === "ACTIVE"}
                                   onCheckedChange={() => handleToggleStatus(admin)}
-                                  className="data-[state=checked]:bg-[#00AA5B] scale-[0.65] origin-right"
+                                  className="data-[state=checked]:bg-[#00AA5B] scale-75 origin-right"
                                 />
                               )}
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleOpenEditModal(admin)}
-                                className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground rounded-md"
+                                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground rounded-lg cursor-pointer"
                               >
-                                <Edit2 className="h-3 w-3" />
+                                <Edit2 className="h-3.5 w-3.5" />
                               </Button>
-                              {!isOwner && (
+                              {!isOwnerRow && (
                                 <Button
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => setDeleteCandidate(admin)}
-                                  className="h-6 w-6 p-0 text-muted-foreground hover:text-red-600 rounded-md"
+                                  className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500 rounded-lg cursor-pointer"
                                 >
-                                  <Trash2 className="h-3 w-3" />
+                                  <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
                               )}
                             </div>
@@ -1265,9 +1272,9 @@ export default function MerchantAdminsPage() {
                   )}
 
                   {admins.length === 1 && selectedRoleFilter === "ALL" && !searchQuery && (
-                    <div className="p-4 rounded-xl border border-dashed border-border bg-muted/10 text-center space-y-2">
+                    <div className="p-5 rounded-xl border border-dashed border-border/80 dark:border-white/[0.1] bg-[#FAFAFA] dark:bg-[#0F0F0F] text-center space-y-2">
                       <Users className="h-6 w-6 text-muted-foreground/60 mx-auto" />
-                      <p className="text-xs font-semibold text-foreground">Belum Ada Staf Tambahan</p>
+                      <p className="text-xs font-bold text-foreground">Belum Ada Staf Tambahan</p>
                       <p className="text-[11px] text-muted-foreground">
                         Tambahkan staf admin untuk membantu mengelola Keuangan, Produk, atau CS tokomu.
                       </p>
@@ -1275,9 +1282,9 @@ export default function MerchantAdminsPage() {
                         onClick={handleOpenAddModal}
                         variant="outline"
                         size="sm"
-                        className="rounded-xl border-[#00AA5B] text-[#00AA5B] hover:bg-[#00AA5B]/10 text-xs font-semibold h-7"
+                        className="rounded-xl border-[#00AA5B]/60 text-[#00AA5B] hover:bg-[#00AA5B]/10 text-xs font-semibold h-8 cursor-pointer"
                       >
-                        <UserPlus className="h-3 w-3 mr-1" />
+                        <UserPlus className="h-3.5 w-3.5 mr-1.5" />
                         Tambah Staf Pertama
                       </Button>
                     </div>
@@ -1285,16 +1292,16 @@ export default function MerchantAdminsPage() {
                 </div>
 
                 {/* Desktop / Tablet View: Compact Table (>= md) */}
-                <div className="hidden md:block border border-border rounded-xl overflow-hidden overflow-x-auto">
+                <div className="hidden md:block border border-border/70 dark:border-white/[0.08] rounded-xl overflow-hidden overflow-x-auto">
                   <Table className="w-full whitespace-nowrap min-w-[760px]">
-                    <TableHeader className="bg-muted/30">
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 py-2.5 px-4 whitespace-nowrap">Admin / Staf</TableHead>
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 px-4 whitespace-nowrap">Peran</TableHead>
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 px-4 whitespace-nowrap">Hak Akses</TableHead>
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 px-4 whitespace-nowrap">Status</TableHead>
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 px-4 whitespace-nowrap">Terakhir Aktif</TableHead>
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 text-right pr-4 whitespace-nowrap">Aksi</TableHead>
+                    <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                      <TableRow className="border-b border-border/60 dark:border-white/[0.06] hover:bg-transparent">
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground py-3 px-4">Admin / Staf</TableHead>
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-4">Peran</TableHead>
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-4">Hak Akses</TableHead>
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-4">Status</TableHead>
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-4">Terakhir Aktif</TableHead>
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground text-right pr-4">Aksi</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1307,16 +1314,16 @@ export default function MerchantAdminsPage() {
                       ) : (
                         <>
                           {filteredAdmins.map((admin) => {
-                            const isOwner = admin.role === "OWNER";
+                            const isOwnerRow = admin.role === "OWNER";
 
                             return (
-                              <TableRow key={admin.id} className="hover:bg-muted/20 transition-colors">
+                              <TableRow key={admin.id} className="border-b border-border/50 dark:border-white/[0.05] hover:bg-neutral-50/70 dark:hover:bg-white/[0.03] transition-colors">
                                 {/* Profile */}
-                                <TableCell className="py-2.5 px-4 whitespace-nowrap">
-                                  <div className="flex items-center gap-2.5">
-                                    <Avatar className="h-8 w-8 border border-border">
+                                <TableCell className="py-3 px-4">
+                                  <div className="flex items-center gap-3">
+                                    <Avatar className="h-9 w-9 rounded-xl border border-border/70 dark:border-white/[0.08]">
                                       <AvatarImage src={resolveStaffAvatar(admin.avatar, admin.email, admin.name)} alt={admin.name || admin.email} />
-                                      <AvatarFallback className={cn("font-bold text-[10px]", admin.status === "PENDING" ? "bg-amber-100 text-amber-800" : "bg-[#00AA5B]/10 text-[#00AA5B]")}>
+                                      <AvatarFallback className={cn("font-bold text-xs rounded-xl", admin.status === "PENDING" ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-[#00AA5B]/10 text-[#00AA5B]")}>
                                         {admin.name ? admin.name.slice(0, 2).toUpperCase() : <Mail className="h-3.5 w-3.5" />}
                                       </AvatarFallback>
                                     </Avatar>
@@ -1329,19 +1336,19 @@ export default function MerchantAdminsPage() {
                                             Menunggu Persetujuan
                                           </span>
                                         )}
-                                        {isOwner && (
-                                          <Badge className="bg-amber-100 text-amber-800 border-none text-[8px] px-1 py-0 h-3.5">
+                                        {isOwnerRow && (
+                                          <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-none text-[9px] px-1.5 py-0 h-4">
                                             Owner
                                           </Badge>
                                         )}
                                         {admin.status === "PENDING" && (
-                                          <Badge className="bg-amber-100/90 text-amber-800 border-none text-[8px] px-1 py-0 h-3.5 font-semibold">
+                                          <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-none text-[9px] px-1.5 py-0 h-4 font-semibold">
                                             Undangan
                                           </Badge>
                                         )}
                                       </span>
                                       <span className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                                        <Mail className="h-2.5 w-2.5 inline text-muted-foreground/70" />
+                                        <Mail className="h-3 w-3 inline text-muted-foreground/70" />
                                         {admin.email}
                                       </span>
                                     </div>
@@ -1349,15 +1356,15 @@ export default function MerchantAdminsPage() {
                                 </TableCell>
 
                                 {/* Role */}
-                                <TableCell className="px-4 whitespace-nowrap">
+                                <TableCell className="px-4">
                                   <Badge
                                     className={cn(
-                                      "text-[10px] font-semibold border-none px-2 py-0.5",
-                                      admin.role === "OWNER" && "bg-purple-100 text-purple-700",
-                                      admin.role === "CO_OWNER" && "bg-indigo-100 text-indigo-700",
-                                      admin.role === "KEUANGAN" && "bg-emerald-100 text-emerald-700",
-                                      admin.role === "PRODUK" && "bg-amber-100 text-amber-700",
-                                      admin.role === "CS" && "bg-blue-100 text-blue-700"
+                                      "text-[10px] font-semibold border-none px-2 py-0.5 rounded-lg",
+                                      admin.role === "OWNER" && "bg-purple-500/15 text-purple-700 dark:text-purple-400",
+                                      admin.role === "CO_OWNER" && "bg-indigo-500/15 text-indigo-700 dark:text-indigo-400",
+                                      admin.role === "KEUANGAN" && "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+                                      admin.role === "PRODUK" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+                                      admin.role === "CS" && "bg-blue-500/15 text-blue-700 dark:text-blue-400"
                                     )}
                                   >
                                     {admin.roleLabel}
@@ -1365,46 +1372,46 @@ export default function MerchantAdminsPage() {
                                 </TableCell>
 
                                 {/* Permissions Tags */}
-                                <TableCell className="px-4 whitespace-nowrap">
+                                <TableCell className="px-4">
                                   <div className="flex flex-wrap gap-1 max-w-xs">
                                     {admin.permissions.finance && (
-                                      <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200/60 px-1.5 py-0.5 rounded font-medium">
-                                        <DollarSign className="h-2.5 w-2.5 text-emerald-600" /> Keuangan
+                                      <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded-md font-medium">
+                                        <DollarSign className="h-2.5 w-2.5" /> Keuangan
                                       </span>
                                     )}
                                     {admin.permissions.products && (
-                                      <span className="inline-flex items-center gap-1 text-[10px] bg-amber-50 text-amber-700 border border-amber-200/60 px-1.5 py-0.5 rounded font-medium">
-                                        <Package className="h-2.5 w-2.5 text-amber-600" /> Produk
+                                      <span className="inline-flex items-center gap-1 text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 px-1.5 py-0.5 rounded-md font-medium">
+                                        <Package className="h-2.5 w-2.5" /> Produk
                                       </span>
                                     )}
                                     {admin.permissions.chat && (
-                                      <span className="inline-flex items-center gap-1 text-[10px] bg-blue-50 text-blue-700 border border-blue-200/60 px-1.5 py-0.5 rounded font-medium">
-                                        <MessageSquare className="h-2.5 w-2.5 text-blue-600" /> Customer Service
+                                      <span className="inline-flex items-center gap-1 text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded-md font-medium">
+                                        <MessageSquare className="h-2.5 w-2.5" /> Customer Service
                                       </span>
                                     )}
                                   </div>
                                 </TableCell>
 
                                 {/* Status */}
-                                <TableCell className="px-4 whitespace-nowrap">
+                                <TableCell className="px-4">
                                   <div className="flex items-center gap-2">
                                     {admin.status === "ACTIVE" ? (
-                                      <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-semibold gap-1 px-1.5 py-0.5">
+                                      <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-semibold gap-1.5 px-2 py-0.5 rounded-lg">
                                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                         Aktif
                                       </Badge>
                                     ) : admin.status === "PENDING" ? (
-                                      <Badge className="bg-amber-50 text-amber-800 border border-amber-300 text-[9px] font-semibold gap-1 px-1.5 py-0.5">
-                                        <Clock className="h-2.5 w-2.5 text-amber-600" />
+                                      <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25 text-[10px] font-semibold gap-1 px-2 py-0.5 rounded-lg">
+                                        <Clock className="h-2.5 w-2.5" />
                                         Menunggu Persetujuan
                                       </Badge>
                                     ) : (
-                                      <Badge className="bg-slate-100 text-slate-600 border border-slate-200 text-[9px] font-semibold px-1.5 py-0.5">
+                                      <Badge className="bg-neutral-100 dark:bg-white/[0.06] text-muted-foreground border border-border/60 dark:border-white/[0.08] text-[10px] font-semibold px-2 py-0.5 rounded-lg">
                                         Nonaktif
                                       </Badge>
                                     )}
 
-                                    {!isOwner && admin.status !== "PENDING" && (
+                                    {!isOwnerRow && admin.status !== "PENDING" && (
                                       <Switch
                                         checked={admin.status === "ACTIVE"}
                                         onCheckedChange={() => handleToggleStatus(admin)}
@@ -1415,22 +1422,22 @@ export default function MerchantAdminsPage() {
                                 </TableCell>
 
                                 {/* Last Active */}
-                                <TableCell className="px-4 whitespace-nowrap">
-                                  <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                <TableCell className="px-4">
+                                  <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                                     <Clock className="h-3 w-3 text-muted-foreground/60" />
                                     {admin.lastActive || "Baru saja"}
                                   </span>
                                 </TableCell>
 
                                 {/* Actions */}
-                                <TableCell className="text-right px-4 whitespace-nowrap">
+                                <TableCell className="text-right px-4">
                                   <div className="flex items-center justify-end gap-1.5">
                                     {admin.status === "PENDING" && (
                                       <Button
                                         variant="outline"
                                         size="sm"
                                         onClick={() => handleCopyInviteLink(admin)}
-                                        className="h-7 px-2 text-[11px] font-semibold text-amber-800 border-amber-200 bg-amber-50 hover:bg-amber-100 rounded-lg gap-1"
+                                        className="h-7 px-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400 border-amber-500/25 bg-amber-500/10 hover:bg-amber-500/20 rounded-lg gap-1 cursor-pointer"
                                         title="Salin Tautan Undangan"
                                       >
                                         <Copy className="h-3 w-3" />
@@ -1442,18 +1449,18 @@ export default function MerchantAdminsPage() {
                                       variant="ghost"
                                       size="sm"
                                       onClick={() => handleOpenEditModal(admin)}
-                                      className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground rounded-lg"
+                                      className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground rounded-lg cursor-pointer"
                                       title="Edit Hak Akses"
                                     >
                                       <Edit2 className="h-3.5 w-3.5" />
                                     </Button>
 
-                                    {!isOwner && (
+                                    {!isOwnerRow && (
                                       <Button
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => setDeleteCandidate(admin)}
-                                        className="h-7 w-7 p-0 text-muted-foreground hover:text-red-600 rounded-lg"
+                                        className="h-8 w-8 p-0 text-muted-foreground hover:text-red-500 rounded-lg cursor-pointer"
                                         title={admin.status === "PENDING" ? "Batalkan Undangan" : "Cabut Akses Admin"}
                                       >
                                         <Trash2 className="h-3.5 w-3.5" />
@@ -1467,10 +1474,10 @@ export default function MerchantAdminsPage() {
 
                           {admins.length === 1 && selectedRoleFilter === "ALL" && !searchQuery && (
                             <TableRow className="hover:bg-transparent border-dashed">
-                              <TableCell colSpan={6} className="py-6 text-center bg-muted/10">
-                                <div className="flex flex-col items-center justify-center space-y-1.5 max-w-sm mx-auto">
+                              <TableCell colSpan={6} className="py-7 text-center bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                                <div className="flex flex-col items-center justify-center space-y-2 max-w-sm mx-auto">
                                   <Users className="h-6 w-6 text-muted-foreground/60" />
-                                  <p className="text-xs font-semibold text-foreground">Belum Ada Staf Tambahan</p>
+                                  <p className="text-xs font-bold text-foreground">Belum Ada Staf Tambahan</p>
                                   <p className="text-[11px] text-muted-foreground">
                                     Tambahkan staf admin untuk membantu mengelola Keuangan, Produk, atau Customer Service tokomu.
                                   </p>
@@ -1478,9 +1485,9 @@ export default function MerchantAdminsPage() {
                                     onClick={handleOpenAddModal}
                                     variant="outline"
                                     size="sm"
-                                    className="rounded-xl border-[#00AA5B] text-[#00AA5B] hover:bg-[#00AA5B]/10 text-xs font-semibold h-7 mt-1"
+                                    className="rounded-xl border-[#00AA5B]/60 text-[#00AA5B] hover:bg-[#00AA5B]/10 text-xs font-semibold h-8 mt-1 cursor-pointer"
                                   >
-                                    <UserPlus className="h-3 w-3 mr-1" />
+                                    <UserPlus className="h-3.5 w-3.5 mr-1.5" />
                                     Tambah Staf Pertama
                                   </Button>
                                 </div>
@@ -1498,15 +1505,15 @@ export default function MerchantAdminsPage() {
 
           {/* ================= TAB 2: AUDIT LOGS ================= */}
           <TabsContent value="activity" className="space-y-4 mt-0">
-            <Card className="rounded-xl border border-border shadow-none">
-              <CardContent className="p-3 sm:p-4 md:p-5 space-y-3.5">
+            <Card className="rounded-2xl border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] shadow-xs overflow-hidden">
+              <CardContent className="p-3.5 sm:p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-1.5">
+                    <h3 className="text-sm sm:text-base font-headline font-bold text-foreground flex items-center gap-2">
                       <History className="h-4 w-4 text-[#00AA5B]" />
                       Riwayat Aktivitas & Perubahan
                     </h3>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Catatan otomatis setiap tindakan staf di modul Keuangan, Produk, dan CS.
                     </p>
                   </div>
@@ -1515,31 +1522,31 @@ export default function MerchantAdminsPage() {
                     onClick={handleDownloadLogCSV}
                     variant="outline"
                     size="sm"
-                    className="rounded-xl gap-1.5 text-xs font-semibold h-8 self-start sm:self-auto"
+                    className="rounded-xl border-border/70 dark:border-white/[0.08] bg-transparent hover:bg-neutral-50 dark:hover:bg-white/[0.05] gap-1.5 text-xs font-semibold h-9 self-start sm:self-auto cursor-pointer"
                   >
-                    <Download className="h-3 w-3" />
+                    <Download className="h-3.5 w-3.5" />
                     Unduh CSV
                   </Button>
                 </div>
 
                 {/* Filters for Logs */}
-                <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between pt-1">
-                  <div className="relative flex-1 max-w-sm">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+                  <div className="relative flex-1 sm:max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
                       placeholder="Cari aksi, staf, atau rincian..."
                       value={logSearchQuery}
                       onChange={(e) => setLogSearchQuery(e.target.value)}
-                      className="pl-8 h-8 sm:h-9 rounded-xl border-border text-xs"
+                      className="pl-9 h-9 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs"
                     />
                   </div>
 
-                  <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2">
                     <Select value={logModuleFilter} onValueChange={setLogModuleFilter}>
-                      <SelectTrigger className="w-full sm:w-[140px] h-8 sm:h-9 rounded-xl border-border text-xs">
+                      <SelectTrigger className="w-full sm:w-[145px] h-9 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs font-semibold">
                         <SelectValue placeholder="Semua Modul" />
                       </SelectTrigger>
-                      <SelectContent className="rounded-xl text-xs">
+                      <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] text-xs">
                         <SelectItem value="ALL">Semua Modul</SelectItem>
                         <SelectItem value="KEUANGAN">Keuangan</SelectItem>
                         <SelectItem value="PRODUK">Produk</SelectItem>
@@ -1549,14 +1556,14 @@ export default function MerchantAdminsPage() {
                     </Select>
 
                     <Select value={logStaffFilter} onValueChange={setLogStaffFilter}>
-                      <SelectTrigger className="w-full sm:w-[150px] h-8 sm:h-9 rounded-xl border-border text-xs">
+                      <SelectTrigger className="w-full sm:w-[155px] h-9 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs font-semibold">
                         <SelectValue placeholder="Semua Staf" />
                       </SelectTrigger>
-                      <SelectContent className="rounded-xl text-xs">
+                      <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] text-xs">
                         <SelectItem value="ALL">Semua Staf</SelectItem>
                         {admins.map((a) => (
                           <SelectItem key={a.id} value={a.name}>
-                            {a.name}
+                            {a.name || a.email}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -1564,16 +1571,50 @@ export default function MerchantAdminsPage() {
                   </div>
                 </div>
 
-                {/* Responsive Log Table */}
-                <div className="border border-border rounded-xl overflow-x-auto">
+                {/* Mobile Log List (< md) */}
+                <div className="block md:hidden space-y-2.5">
+                  {filteredLogs.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-muted-foreground">
+                      Tidak ada riwayat aktivitas yang cocok
+                    </div>
+                  ) : (
+                    filteredLogs.map((log) => (
+                      <div key={log.id} className="p-3.5 rounded-xl border border-border/70 dark:border-white/[0.08] bg-[#FAFAFA] dark:bg-[#0F0F0F] space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Badge
+                            className={cn(
+                              "text-[9px] font-bold border-none px-1.5 py-0.5 rounded-md",
+                              log.module === "KEUANGAN" && "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+                              log.module === "PRODUK" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+                              log.module === "CS" && "bg-blue-500/15 text-blue-700 dark:text-blue-400",
+                              log.module === "ADMIN" && "bg-neutral-200/80 dark:bg-white/[0.08] text-foreground/80"
+                            )}
+                          >
+                            {log.module}
+                          </Badge>
+                          <span className="text-[10px] text-muted-foreground">{log.timestamp}</span>
+                        </div>
+                        <p className="text-xs font-bold text-foreground">{log.action}</p>
+                        <p className="text-[11px] text-muted-foreground">{log.target}</p>
+                        <div className="flex items-center justify-between pt-1.5 border-t border-border/50 dark:border-white/[0.06] text-[10px] text-muted-foreground">
+                          <span className="font-semibold text-foreground/80">{log.adminName} · {log.adminRole}</span>
+                          <span className="font-mono">{log.ip}</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop Log Table (>= md) */}
+                <div className="hidden md:block border border-border/70 dark:border-white/[0.08] rounded-xl overflow-hidden overflow-x-auto">
                   <Table className="w-full whitespace-nowrap min-w-[720px]">
-                    <TableHeader className="bg-muted/30">
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 py-2.5 px-4 whitespace-nowrap">Staf Pelaksana</TableHead>
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 px-4 whitespace-nowrap">Aksi & Modul</TableHead>
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 px-4 whitespace-nowrap">Rincian Perubahan</TableHead>
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 px-4 whitespace-nowrap">Waktu</TableHead>
-                        <TableHead className="text-[11px] font-bold text-muted-foreground/80 px-4 whitespace-nowrap">Alamat IP</TableHead>
+                    <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                      <TableRow className="border-b border-border/60 dark:border-white/[0.06] hover:bg-transparent">
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground py-3 px-4">Staf Pelaksana</TableHead>
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-4">Aksi & Modul</TableHead>
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-4">Rincian Perubahan</TableHead>
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-4">Waktu</TableHead>
+                        <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-4">Alamat IP</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1585,23 +1626,23 @@ export default function MerchantAdminsPage() {
                         </TableRow>
                       ) : (
                         filteredLogs.map((log) => (
-                          <TableRow key={log.id} className="hover:bg-muted/20 transition-colors">
-                            <TableCell className="py-2.5 px-4 whitespace-nowrap">
+                          <TableRow key={log.id} className="border-b border-border/50 dark:border-white/[0.05] hover:bg-neutral-50/70 dark:hover:bg-white/[0.03] transition-colors">
+                            <TableCell className="py-3 px-4">
                               <div className="flex flex-col leading-tight">
                                 <span className="text-xs font-bold text-foreground">{log.adminName}</span>
                                 <span className="text-[10px] text-muted-foreground">{log.adminRole}</span>
                               </div>
                             </TableCell>
 
-                            <TableCell className="px-4 whitespace-nowrap">
-                              <div className="flex items-center gap-1.5">
+                            <TableCell className="px-4">
+                              <div className="flex items-center gap-2">
                                 <Badge
                                   className={cn(
-                                    "text-[9px] font-semibold border-none px-1.5 py-0",
-                                    log.module === "KEUANGAN" && "bg-emerald-100 text-emerald-700",
-                                    log.module === "PRODUK" && "bg-amber-100 text-amber-700",
-                                    log.module === "CS" && "bg-blue-100 text-blue-700",
-                                    log.module === "ADMIN" && "bg-slate-100 text-slate-700"
+                                    "text-[9px] font-bold border-none px-1.5 py-0.5 rounded-md",
+                                    log.module === "KEUANGAN" && "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+                                    log.module === "PRODUK" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+                                    log.module === "CS" && "bg-blue-500/15 text-blue-700 dark:text-blue-400",
+                                    log.module === "ADMIN" && "bg-neutral-200/80 dark:bg-white/[0.08] text-foreground/80"
                                   )}
                                 >
                                   {log.module}
@@ -1610,16 +1651,16 @@ export default function MerchantAdminsPage() {
                               </div>
                             </TableCell>
 
-                            <TableCell className="px-4 whitespace-nowrap">
+                            <TableCell className="px-4">
                               <span className="text-xs text-muted-foreground">{log.target}</span>
                             </TableCell>
 
-                            <TableCell className="px-4 whitespace-nowrap">
-                              <span className="text-[11px] text-muted-foreground">{log.timestamp}</span>
+                            <TableCell className="px-4">
+                              <span className="text-xs text-muted-foreground">{log.timestamp}</span>
                             </TableCell>
 
-                            <TableCell className="px-4 whitespace-nowrap">
-                              <span className="text-[10px] font-mono text-muted-foreground/80">{log.ip}</span>
+                            <TableCell className="px-4">
+                              <span className="text-[11px] font-mono text-muted-foreground">{log.ip}</span>
                             </TableCell>
                           </TableRow>
                         ))
@@ -1635,99 +1676,99 @@ export default function MerchantAdminsPage() {
           <TabsContent value="quota" className="space-y-4 mt-0">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="lg:col-span-2 space-y-4">
-                <Card className="rounded-xl border border-border shadow-none">
-                  <CardContent className="p-4 sm:p-5 space-y-3.5">
-                    <div className="flex items-center justify-between">
+                <Card className="rounded-2xl border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] shadow-xs">
+                  <CardContent className="p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center justify-between gap-2">
                       <div>
-                        <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-1.5">
+                        <h3 className="text-sm sm:text-base font-headline font-bold text-foreground flex items-center gap-2">
                           <Users className="h-4 w-4 text-[#00AA5B]" />
                           Kapasitas Slot Staf Toko
                         </h3>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           Batas jumlah akun staf yang dapat mengelola tokomu.
                         </p>
                       </div>
-                      <Badge className="bg-[#00AA5B]/10 text-[#00AA5B] border-none font-bold text-[10px]">
+                      <Badge className="bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/20 font-bold text-[11px]">
                         Seller Pro
                       </Badge>
                     </div>
 
-                    <div className="space-y-1.5 p-3 rounded-xl bg-muted/30 border border-border">
+                    <div className="space-y-2 p-3.5 rounded-xl bg-[#FAFAFA] dark:bg-[#0F0F0F] border border-border/60 dark:border-white/[0.06]">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-foreground">Penggunaan Slot</span>
-                        <span className="font-bold text-[#00AA5B]">{totalAdminCount} dari 10 Terpakai</span>
+                        <span className="font-bold text-[#00AA5B] tabular-nums">{totalAdminCount} dari 10 Terpakai</span>
                       </div>
-                      <Progress value={(totalAdminCount / 10) * 100} className="h-2 bg-muted" />
-                      <p className="text-[10px] text-muted-foreground pt-0.5">
-                        Sisa {10 - totalAdminCount} slot admin pada plan saat ini.
+                      <Progress value={(totalAdminCount / 10) * 100} className="h-2 bg-neutral-200 dark:bg-white/10" />
+                      <p className="text-[11px] text-muted-foreground pt-0.5 tabular-nums">
+                        Sisa {Math.max(0, 10 - totalAdminCount)} slot admin pada plan saat ini.
                       </p>
                     </div>
 
                     {/* Plan Cards */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                      <div className="p-3 rounded-xl border border-border bg-background space-y-1">
-                        <span className="text-[10px] font-bold text-muted-foreground">Toko Reguler</span>
-                        <p className="text-base font-bold text-foreground">Free</p>
-                        <p className="text-[10px] text-muted-foreground leading-tight">• Maksimal 2 Admin</p>
+                      <div className="p-3.5 rounded-xl border border-border/70 dark:border-white/[0.08] bg-[#FAFAFA] dark:bg-[#0F0F0F] space-y-1">
+                        <span className="text-[11px] font-bold text-muted-foreground">Toko Reguler</span>
+                        <p className="text-base font-headline font-bold text-foreground">Free</p>
+                        <p className="text-[11px] text-muted-foreground leading-tight">• Maksimal 2 Admin</p>
                       </div>
 
-                      <div className="p-3 rounded-xl border-2 border-[#00AA5B] bg-[#00AA5B]/5 space-y-1 relative">
-                        <Badge className="absolute -top-2 right-2 bg-[#00AA5B] text-white text-[8px] px-1 py-0 h-3.5">
+                      <div className="p-3.5 rounded-xl border-2 border-[#00AA5B] bg-[#00AA5B]/5 space-y-1 relative">
+                        <Badge className="absolute -top-2.5 right-2.5 bg-[#00AA5B] text-white text-[9px] px-1.5 py-0 h-4 border-none">
                           Aktif
                         </Badge>
-                        <span className="text-[10px] font-bold text-[#00AA5B]">Seller Pro</span>
-                        <p className="text-base font-bold text-foreground">Rp 99rb<span className="text-[9px] font-normal text-muted-foreground">/bln</span></p>
-                        <p className="text-[10px] text-foreground leading-tight">• Maksimal 10 Admin</p>
+                        <span className="text-[11px] font-bold text-[#00AA5B]">Seller Pro</span>
+                        <p className="text-base font-headline font-bold text-foreground tabular-nums">Rp 99rb<span className="text-[10px] font-normal text-muted-foreground">/bln</span></p>
+                        <p className="text-[11px] text-foreground leading-tight">• Maksimal 10 Admin</p>
                       </div>
 
-                      <div className="p-3 rounded-xl border border-border bg-background space-y-1">
-                        <span className="text-[10px] font-bold text-purple-700">Official</span>
-                        <p className="text-base font-bold text-foreground">Rp 499rb<span className="text-[9px] font-normal text-muted-foreground">/bln</span></p>
-                        <p className="text-[10px] text-muted-foreground leading-tight">• Slot Unlimited</p>
+                      <div className="p-3.5 rounded-xl border border-border/70 dark:border-white/[0.08] bg-[#FAFAFA] dark:bg-[#0F0F0F] space-y-1">
+                        <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400">Official</span>
+                        <p className="text-base font-headline font-bold text-foreground tabular-nums">Rp 499rb<span className="text-[10px] font-normal text-muted-foreground">/bln</span></p>
+                        <p className="text-[11px] text-muted-foreground leading-tight">• Slot Unlimited</p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
 
                 {/* Security Policy */}
-                <Card className="rounded-xl border border-border shadow-none">
+                <Card className="rounded-2xl border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] shadow-xs">
                   <CardContent className="p-4 sm:p-5 space-y-3">
                     <div>
-                      <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-1.5">
+                      <h3 className="text-sm sm:text-base font-headline font-bold text-foreground flex items-center gap-2">
                         <Lock className="h-4 w-4 text-[#00AA5B]" />
                         Kebijakan Keamanan Akun
                       </h3>
                     </div>
 
-                    <div className="divide-y divide-border/60">
-                      <div className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="divide-y divide-border/60 dark:divide-white/[0.06]">
+                      <div className="py-3 flex items-center justify-between gap-3">
                         <div>
                           <p className="text-xs font-bold text-foreground">Wajibkan Verifikasi 2 Langkah (2FA)</p>
-                          <p className="text-[10px] text-muted-foreground">
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
                             Staf wajib verifikasi OTP saat masuk akun.
                           </p>
                         </div>
-                        <Switch checked={require2FA} onCheckedChange={setRequire2FA} className="data-[state=checked]:bg-[#00AA5B] scale-75" />
+                        <Switch checked={require2FA} onCheckedChange={setRequire2FA} className="data-[state=checked]:bg-[#00AA5B] scale-90" />
                       </div>
 
-                      <div className="py-2.5 flex items-center justify-between gap-3">
+                      <div className="py-3 flex items-center justify-between gap-3">
                         <div>
                           <p className="text-xs font-bold text-foreground">Peringatan Login Perangkat Baru</p>
-                          <p className="text-[10px] text-muted-foreground">
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
                             Notifikasi jika ada staf masuk dari lokasi asing.
                           </p>
                         </div>
-                        <Switch checked={loginAlerts} onCheckedChange={setLoginAlerts} className="data-[state=checked]:bg-[#00AA5B] scale-75" />
+                        <Switch checked={loginAlerts} onCheckedChange={setLoginAlerts} className="data-[state=checked]:bg-[#00AA5B] scale-90" />
                       </div>
 
-                      <div className="py-2.5 flex items-center justify-between gap-3">
+                      <div className="py-3 flex items-center justify-between gap-3">
                         <div>
                           <p className="text-xs font-bold text-foreground">Auto-Logout Sesi 30 Menit</p>
-                          <p className="text-[10px] text-muted-foreground">
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
                             Otomatis keluar jika tidak ada aktivitas.
                           </p>
                         </div>
-                        <Switch checked={autoSessionTimeout} onCheckedChange={setAutoSessionTimeout} className="data-[state=checked]:bg-[#00AA5B] scale-75" />
+                        <Switch checked={autoSessionTimeout} onCheckedChange={setAutoSessionTimeout} className="data-[state=checked]:bg-[#00AA5B] scale-90" />
                       </div>
                     </div>
                   </CardContent>
@@ -1736,13 +1777,13 @@ export default function MerchantAdminsPage() {
 
               {/* Sidebar Guide */}
               <div className="space-y-3">
-                <Card className="rounded-xl border border-border shadow-none bg-gradient-to-br from-emerald-500/5 to-white">
-                  <CardContent className="p-4 space-y-2">
-                    <div className="h-8 w-8 rounded-lg bg-[#00AA5B]/10 text-[#00AA5B] flex items-center justify-center">
+                <Card className="rounded-2xl border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] shadow-xs">
+                  <CardContent className="p-4 sm:p-5 space-y-2.5">
+                    <div className="h-9 w-9 rounded-xl bg-[#00AA5B]/10 border border-[#00AA5B]/20 text-[#00AA5B] flex items-center justify-center">
                       <Shield className="h-4 w-4" />
                     </div>
-                    <h4 className="text-xs font-bold text-foreground">Fokus 3 Peran</h4>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    <h4 className="text-xs sm:text-sm font-headline font-bold text-foreground">Fokus 3 Peran</h4>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
                       Sistem dirancang simpel: <b>Keuangan</b> untuk saldo, <b>Produk</b> untuk etalase, dan <b>Customer Service</b> untuk interaksi pembeli.
                     </p>
                   </CardContent>
@@ -1752,175 +1793,173 @@ export default function MerchantAdminsPage() {
           </TabsContent>
         </Tabs>
 
-        {/* Dialog Add / Edit Admin: Responsive */}
+        {/* Dialog Add / Edit Admin */}
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogContent className="w-[94vw] max-w-md rounded-2xl p-4 sm:p-5">
-            <DialogHeader>
-              <DialogTitle className="text-sm sm:text-base font-bold flex items-center gap-2">
+          <DialogContent className="w-[calc(100%-24px)] max-w-md max-h-[90dvh] flex flex-col p-0 rounded-2xl bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] overflow-hidden">
+            <DialogHeader className="p-4 sm:p-5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06] shrink-0 text-left">
+              <DialogTitle className="text-sm sm:text-base font-headline font-bold text-foreground flex items-center gap-2">
                 <UserCog className="h-4 w-4 text-[#00AA5B]" />
                 {editingAdmin ? "Ubah Hak Akses Admin" : "Undang Admin Toko"}
               </DialogTitle>
-              <DialogDescription className="text-[11px] text-muted-foreground">
+              <DialogDescription className="text-xs text-muted-foreground">
                 {editingAdmin
                   ? "Sesuaikan peran dan hak staf tokomu."
                   : "Kirim undangan staf melalui email. Nama admin akan muncul otomatis setelah undangan disetujui."}
               </DialogDescription>
             </DialogHeader>
 
-            <form onSubmit={handleSubmitForm} className="space-y-3 pt-1">
-              {/* Jika sedang edit, tampilkan nama & no telepon */}
-              {editingAdmin && (
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-foreground">Nama Lengkap *</Label>
-                  <Input
-                    placeholder="Contoh: Dimas Anggara"
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    required
-                    className="h-8 rounded-xl text-xs"
-                  />
-                </div>
-              )}
-
-              {/* Email Akun */}
-              <div className="space-y-1">
-                <Label className="text-[11px] font-semibold text-foreground">
-                  {editingAdmin ? "Email Akun" : "Email Calon Admin *"}
-                </Label>
-                <Input
-                  type="email"
-                  placeholder="staf@gmail.com"
-                  value={formEmail}
-                  onChange={(e) => setFormEmail(e.target.value)}
-                  required
-                  disabled={editingAdmin?.role === "OWNER"}
-                  className="h-8 rounded-xl text-xs"
-                  autoFocus={!editingAdmin}
-                />
-                {!editingAdmin && (
-                  <p className="text-[10px] text-muted-foreground">
-                    Cukup masukkan email calon admin. Staf akan diminta menyetujui undangan melalui tautan.
-                  </p>
+            <form onSubmit={handleSubmitForm} className="flex flex-col flex-1 overflow-hidden">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+                {editingAdmin && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-foreground">Nama Lengkap *</Label>
+                    <Input
+                      placeholder="Contoh: Dimas Anggara"
+                      value={formName}
+                      onChange={(e) => setFormName(e.target.value)}
+                      required
+                      className="h-9 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs"
+                    />
+                  </div>
                 )}
-              </div>
 
-              {/* No. Telepon hanya saat editing admin yang sudah disetujui */}
-              {editingAdmin && (
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-foreground">No. Telepon</Label>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-foreground">
+                    {editingAdmin ? "Email Akun" : "Email Calon Admin *"}
+                  </Label>
                   <Input
-                    placeholder="08123456789"
-                    value={formPhone}
-                    onChange={(e) => setFormPhone(e.target.value)}
-                    className="h-8 rounded-xl text-xs"
+                    type="email"
+                    placeholder="staf@gmail.com"
+                    value={formEmail}
+                    onChange={(e) => setFormEmail(e.target.value)}
+                    required
+                    disabled={editingAdmin?.role === "OWNER"}
+                    className="h-9 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs"
+                    autoFocus={!editingAdmin}
                   />
+                  {!editingAdmin && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Cukup masukkan email calon admin. Staf akan diminta menyetujui undangan melalui tautan.
+                    </p>
+                  )}
                 </div>
-              )}
 
-              {/* Info Wajib Persetujuan saat mengundang admin baru */}
-              {!editingAdmin && (
-                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-300/40 text-[11px] text-amber-800 space-y-0.5">
-                  <span className="font-bold flex items-center gap-1 text-[11px]">
-                    <Clock className="h-3 w-3 text-amber-600" /> Wajib Persetujuan
-                  </span>
-                  <p className="text-[10px] text-amber-900/80 leading-relaxed">
-                    Status admin akan diawali dengan <b>Menunggu Persetujuan</b>. Nama lengkap staf akan otomatis muncul di sistem setelah admin menyetujui undangan.
-                  </p>
-                </div>
-              )}
+                {editingAdmin && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-foreground">No. Telepon</Label>
+                    <Input
+                      placeholder="08123456789"
+                      value={formPhone}
+                      onChange={(e) => setFormPhone(e.target.value)}
+                      className="h-9 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs"
+                    />
+                  </div>
+                )}
 
-              {/* Role Preset Selection */}
-              {editingAdmin?.role !== "OWNER" && (
-                <div className="space-y-1.5 pt-0.5">
-                  <Label className="text-[11px] font-semibold text-foreground">Pilih Peran Staf</Label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    {(["CO_OWNER", "KEUANGAN", "PRODUK", "CS"] as const).map((rKey) => {
-                      const preset = ROLE_PRESETS[rKey];
-                      const isSelected = formRole === rKey;
-                      return (
-                        <button
-                          key={rKey}
-                          type="button"
-                          onClick={() => handleRoleChange(rKey)}
-                          className={cn(
-                            "p-2 rounded-xl border text-left transition-all flex flex-col justify-between",
-                            isSelected
-                              ? "border-[#00AA5B] bg-[#00AA5B]/5 ring-1 ring-[#00AA5B]"
-                              : "border-border hover:border-border/80 bg-background"
-                          )}
-                        >
-                          <span className="text-[11px] font-bold text-foreground flex items-center justify-between">
-                            {rKey === "CO_OWNER" ? "Co-Owner" : rKey === "KEUANGAN" ? "Keuangan" : rKey === "PRODUK" ? "Produk" : "CS"}
-                            {isSelected && <CheckCircle2 className="h-3 w-3 text-[#00AA5B]" />}
-                          </span>
-                          <span className="text-[9px] text-muted-foreground mt-0.5 line-clamp-1 leading-tight">
-                            {preset.description}
-                          </span>
-                        </button>
-                      );
-                    })}
+                {!editingAdmin && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 space-y-1">
+                    <span className="font-bold flex items-center gap-1.5 text-xs">
+                      <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" /> Wajib Persetujuan
+                    </span>
+                    <p className="text-[11px] opacity-90 leading-relaxed">
+                      Status admin akan diawali dengan <b>Menunggu Persetujuan</b>. Nama lengkap staf akan otomatis muncul di sistem setelah admin menyetujui undangan.
+                    </p>
+                  </div>
+                )}
+
+                {/* Role Preset Selection */}
+                {editingAdmin?.role !== "OWNER" && (
+                  <div className="space-y-2 pt-0.5">
+                    <Label className="text-xs font-semibold text-foreground">Pilih Peran Staf</Label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["CO_OWNER", "KEUANGAN", "PRODUK", "CS"] as const).map((rKey) => {
+                        const preset = ROLE_PRESETS[rKey];
+                        const isSelected = formRole === rKey;
+                        return (
+                          <button
+                            key={rKey}
+                            type="button"
+                            onClick={() => handleRoleChange(rKey)}
+                            className={cn(
+                              "p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer",
+                              isSelected
+                                ? "border-[#00AA5B] bg-[#00AA5B]/10 ring-1 ring-[#00AA5B]"
+                                : "border-border/70 dark:border-white/[0.08] hover:border-[#00AA5B]/40 bg-neutral-50 dark:bg-[#0F0F0F]"
+                            )}
+                          >
+                            <span className="text-xs font-bold text-foreground flex items-center justify-between">
+                              {rKey === "CO_OWNER" ? "Co-Owner" : rKey === "KEUANGAN" ? "Keuangan" : rKey === "PRODUK" ? "Produk" : "CS"}
+                              {isSelected && <CheckCircle2 className="h-3.5 w-3.5 text-[#00AA5B]" />}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1 leading-tight">
+                              {preset.description}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Checkboxes: Keuangan, Produk, CS */}
+                <div className="space-y-2 pt-2 border-t border-border/60 dark:border-white/[0.06]">
+                  <Label className="text-xs font-semibold text-foreground">
+                    Rincian Izin Akses
+                  </Label>
+
+                  <div className="grid grid-cols-1 gap-2 bg-neutral-50 dark:bg-[#0F0F0F] p-3 rounded-xl border border-border/60 dark:border-white/[0.06]">
+                    <label className="flex items-center gap-2.5 cursor-pointer text-xs">
+                      <Checkbox
+                        checked={formPermissions.finance}
+                        disabled={editingAdmin?.role === "OWNER"}
+                        onCheckedChange={(checked) => {
+                          setFormPermissions((prev) => ({ ...prev, finance: !!checked }));
+                        }}
+                        className="data-[state=checked]:bg-[#00AA5B] data-[state=checked]:border-[#00AA5B]"
+                      />
+                      <span className="font-medium text-foreground flex items-center gap-1.5 text-xs">
+                        <DollarSign className="h-3.5 w-3.5 text-emerald-500" /> Keuangan (Saldo & Laporan Mutasi)
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2.5 cursor-pointer text-xs">
+                      <Checkbox
+                        checked={formPermissions.products}
+                        disabled={editingAdmin?.role === "OWNER"}
+                        onCheckedChange={(checked) => {
+                          setFormPermissions((prev) => ({ ...prev, products: !!checked }));
+                        }}
+                        className="data-[state=checked]:bg-[#00AA5B] data-[state=checked]:border-[#00AA5B]"
+                      />
+                      <span className="font-medium text-foreground flex items-center gap-1.5 text-xs">
+                        <Package className="h-3.5 w-3.5 text-amber-500" /> Produk (Kelola Produk, Varian & Etalase)
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2.5 cursor-pointer text-xs">
+                      <Checkbox
+                        checked={formPermissions.chat}
+                        disabled={editingAdmin?.role === "OWNER"}
+                        onCheckedChange={(checked) => {
+                          setFormPermissions((prev) => ({ ...prev, chat: !!checked }));
+                        }}
+                        className="data-[state=checked]:bg-[#00AA5B] data-[state=checked]:border-[#00AA5B]"
+                      />
+                      <span className="font-medium text-foreground flex items-center gap-1.5 text-xs">
+                        <MessageSquare className="h-3.5 w-3.5 text-blue-500" /> Customer Service (Chat & Ulasan Pembeli)
+                      </span>
+                    </label>
                   </div>
                 </div>
-              )}
-
-              {/* Checkboxes: Keuangan, Produk, CS */}
-              <div className="space-y-1.5 pt-1 border-t border-border/60">
-                <Label className="text-[11px] font-semibold text-foreground">
-                  Rincian Izin Akses
-                </Label>
-
-                <div className="grid grid-cols-1 gap-1.5 bg-muted/30 p-2.5 rounded-xl border border-border">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs">
-                    <Checkbox
-                      checked={formPermissions.finance}
-                      disabled={editingAdmin?.role === "OWNER"}
-                      onCheckedChange={(checked) => {
-                        setFormPermissions((prev) => ({ ...prev, finance: !!checked }));
-                      }}
-                      className="data-[state=checked]:bg-[#00AA5B] data-[state=checked]:border-[#00AA5B]"
-                    />
-                    <span className="font-medium text-foreground flex items-center gap-1.5 text-[11px]">
-                      <DollarSign className="h-3 w-3 text-emerald-600" /> Keuangan (Saldo & Laporan Mutasi)
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer text-xs">
-                    <Checkbox
-                      checked={formPermissions.products}
-                      disabled={editingAdmin?.role === "OWNER"}
-                      onCheckedChange={(checked) => {
-                        setFormPermissions((prev) => ({ ...prev, products: !!checked }));
-                      }}
-                      className="data-[state=checked]:bg-[#00AA5B] data-[state=checked]:border-[#00AA5B]"
-                    />
-                    <span className="font-medium text-foreground flex items-center gap-1.5 text-[11px]">
-                      <Package className="h-3 w-3 text-amber-600" /> Produk (Kelola Produk, Varian & Etalase)
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer text-xs">
-                    <Checkbox
-                      checked={formPermissions.chat}
-                      disabled={editingAdmin?.role === "OWNER"}
-                      onCheckedChange={(checked) => {
-                        setFormPermissions((prev) => ({ ...prev, chat: !!checked }));
-                      }}
-                      className="data-[state=checked]:bg-[#00AA5B] data-[state=checked]:border-[#00AA5B]"
-                    />
-                    <span className="font-medium text-foreground flex items-center gap-1.5 text-[11px]">
-                      <MessageSquare className="h-3 w-3 text-blue-600" /> Customer Service (Chat & Ulasan Pembeli)
-                    </span>
-                  </label>
-                </div>
               </div>
 
-              <DialogFooter className="pt-2 gap-2 flex-row justify-end">
+              <DialogFooter className="p-3.5 sm:p-4 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-t border-border/60 dark:border-white/[0.06] shrink-0 gap-2 flex-row justify-end">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => setIsDialogOpen(false)}
-                  className="rounded-xl text-xs h-8"
+                  className="rounded-xl text-xs h-9 border-border/70 dark:border-white/[0.08] cursor-pointer"
                 >
                   Batal
                 </Button>
@@ -1928,7 +1967,7 @@ export default function MerchantAdminsPage() {
                   type="submit"
                   size="sm"
                   disabled={isSubmitting}
-                  className="bg-[#00AA5B] hover:bg-[#00924c] text-white rounded-xl text-xs h-8 font-semibold gap-1.5"
+                  className="bg-[#00AA5B] hover:bg-[#00924c] text-white rounded-xl text-xs h-9 font-bold gap-1.5 cursor-pointer"
                 >
                   {isSubmitting
                     ? "Memproses..."
@@ -1943,22 +1982,24 @@ export default function MerchantAdminsPage() {
 
         {/* Delete Confirmation Dialog */}
         <Dialog open={!!deleteCandidate} onOpenChange={(open) => !open && setDeleteCandidate(null)}>
-          <DialogContent className="w-[90vw] max-w-sm rounded-2xl p-4">
-            <DialogHeader>
-              <div className="h-9 w-9 rounded-full bg-red-100 text-red-600 flex items-center justify-center mb-1">
+          <DialogContent className="w-[calc(100%-24px)] max-w-sm rounded-2xl p-0 bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] overflow-hidden">
+            <DialogHeader className="p-4 sm:p-5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06] text-left">
+              <div className="h-9 w-9 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 flex items-center justify-center mb-2">
                 <ShieldAlert className="h-4 w-4" />
               </div>
-              <DialogTitle className="text-sm font-bold">Keluarkan Staf dari Toko?</DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+              <DialogTitle className="text-sm sm:text-base font-headline font-bold text-foreground">
+                Keluarkan Staf dari Toko?
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground mt-1 leading-relaxed">
                 Apakah Anda yakin ingin mengeluarkan <b>{deleteCandidate?.name || deleteCandidate?.email}</b>? Seluruh hak akses Seller Center untuk akun ini akan dicabut seketika dan ia tidak akan dapat lagi mengelola toko Anda.
               </DialogDescription>
             </DialogHeader>
-            <DialogFooter className="pt-2 gap-2 flex-row justify-end">
+            <DialogFooter className="p-3.5 sm:p-4 gap-2 flex-row justify-end">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setDeleteCandidate(null)}
-                className="rounded-xl text-xs h-8"
+                className="rounded-xl text-xs h-9 border-border/70 dark:border-white/[0.08] cursor-pointer"
               >
                 Batal
               </Button>
@@ -1966,7 +2007,7 @@ export default function MerchantAdminsPage() {
                 variant="destructive"
                 size="sm"
                 onClick={handleConfirmDelete}
-                className="rounded-xl text-xs h-8 font-semibold"
+                className="rounded-xl text-xs h-9 font-bold cursor-pointer"
               >
                 Keluarkan Staf
               </Button>
@@ -1976,26 +2017,26 @@ export default function MerchantAdminsPage() {
 
         {/* Success Invitation Modal */}
         <Dialog open={isInviteSuccessModalOpen} onOpenChange={setIsInviteSuccessModalOpen}>
-          <DialogContent className="w-[94vw] max-w-sm rounded-2xl p-5 text-center space-y-3.5">
-            <div className="h-12 w-12 rounded-full bg-emerald-100 text-[#00AA5B] flex items-center justify-center mx-auto">
+          <DialogContent className="w-[calc(100%-24px)] max-w-sm rounded-2xl p-5 bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] text-center space-y-4">
+            <div className="h-12 w-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 text-[#00AA5B] flex items-center justify-center mx-auto">
               <Mail className="h-6 w-6" />
             </div>
             <div>
-              <DialogTitle className="text-sm sm:text-base font-bold text-foreground">
-                Undangan Berhasil Dibuat! 🎉
+              <DialogTitle className="text-sm sm:text-base font-headline font-bold text-foreground">
+                Undangan Berhasil Dibuat!
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-1">
+              <DialogDescription className="text-xs text-muted-foreground mt-1 leading-relaxed">
                 Tautan undangan untuk <b>{newlyInvited?.admin.email}</b> telah siap. Calon staf wajib membuka tautan ini untuk menyetujui dan mengisi nama mereka.
               </DialogDescription>
             </div>
 
             <div className="space-y-1.5 text-left">
-              <Label className="text-[11px] font-semibold text-foreground">Tautan Persetujuan</Label>
+              <Label className="text-xs font-semibold text-foreground">Tautan Persetujuan</Label>
               <div className="flex items-center gap-1.5">
                 <Input
                   readOnly
                   value={newlyInvited?.url || ""}
-                  className="h-8 text-xs font-mono bg-muted/40 border-border select-all"
+                  className="h-9 text-xs font-mono bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08] select-all rounded-xl"
                 />
                 <Button
                   onClick={() => {
@@ -2007,7 +2048,7 @@ export default function MerchantAdminsPage() {
                       });
                     }
                   }}
-                  className="bg-[#00AA5B] hover:bg-[#00924c] text-white h-8 px-2.5 text-xs font-semibold rounded-xl shrink-0 gap-1"
+                  className="bg-[#00AA5B] hover:bg-[#00924c] text-white h-9 px-3 text-xs font-bold rounded-xl shrink-0 gap-1 cursor-pointer"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   Salin
@@ -2018,7 +2059,7 @@ export default function MerchantAdminsPage() {
             <DialogFooter className="pt-1">
               <Button
                 onClick={() => setIsInviteSuccessModalOpen(false)}
-                className="w-full rounded-xl text-xs font-semibold h-8 bg-slate-900 text-white hover:bg-slate-800"
+                className="w-full rounded-xl text-xs font-bold h-9 bg-foreground text-background hover:opacity-90 cursor-pointer"
               >
                 Selesai
               </Button>
@@ -2026,6 +2067,6 @@ export default function MerchantAdminsPage() {
           </DialogContent>
         </Dialog>
       </div>
-    </div>
+    </main>
   );
 }

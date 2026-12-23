@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { TopUpHeader } from "@/components/topup-header";
 import { MarketFooter } from "@/components/market-footer";
@@ -17,12 +17,16 @@ export function TopUpClientWrapper({
   }, [pathname]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-body text-[#212121]">
-      <TopUpHeader />
+    <div className="min-h-screen bg-background flex flex-col font-body text-foreground">
+      <Suspense fallback={<div className="h-14 sm:h-16 w-full bg-white border-b border-slate-200/70" />}>
+        <TopUpHeader />
+      </Suspense>
       <div className="flex-1">
         {children}
       </div>
-      <MarketFooter />
+      <div className="hidden lg:block">
+        <MarketFooter />
+      </div>
     </div>
   );
 }

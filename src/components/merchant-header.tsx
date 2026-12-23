@@ -12,8 +12,16 @@ import {
   Check,
   Plus,
   ShieldCheck,
-  Crown
+  Crown,
+  Sun,
+  Moon
 } from "lucide-react";
+import {
+  THEME_EVENT_NAME,
+  applyThemeToDocument,
+  getStoredTheme,
+  resolveEffectiveTheme,
+} from "@/lib/theme";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -51,6 +59,27 @@ export function MerchantHeader() {
     activePlanId,
     switchShopPlan,
   } = useMerchantShop();
+
+  const [theme, setTheme] = React.useState<"light" | "dark">("light");
+
+  React.useEffect(() => {
+    const syncTheme = () => {
+      setTheme(resolveEffectiveTheme(getStoredTheme()));
+    };
+    syncTheme();
+    window.addEventListener(THEME_EVENT_NAME, syncTheme);
+    window.addEventListener("storage", syncTheme);
+    return () => {
+      window.removeEventListener(THEME_EVENT_NAME, syncTheme);
+      window.removeEventListener("storage", syncTheme);
+    };
+  }, []);
+
+  const handleToggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    applyThemeToDocument(next);
+  };
 
   const userDocRef = useMemoFirebase(() => {
     if (!user) return null;
@@ -111,33 +140,49 @@ export function MerchantHeader() {
   const info = getPageInfo(pathname);
 
   return (
-    <header className="h-16 border-b border-border bg-white sticky top-0 z-40 px-3 md:px-6 flex items-center justify-between gap-3 shrink-0">
+    <header className="h-16 border-b border-border dark:border-white/[0.08] bg-white dark:bg-[#0A0A0A] sticky top-0 z-40 px-3 md:px-6 flex items-center justify-between gap-3 shrink-0">
       <div className="flex items-center gap-4 flex-1 min-w-0">
         <Button
           variant="ghost"
           size="icon"
           onClick={toggleSidebar}
-          className="h-8 w-8 text-muted-foreground shrink-0"
+          className="h-8 w-8 text-muted-foreground hover:text-foreground shrink-0"
         >
           <PanelLeft className="h-4 w-4" />
         </Button>
 
         <div className="flex flex-col min-w-0">
-          <h1 className="text-sm md:text-base font-bold tracking-tight text-[#212121] truncate leading-tight">
+          <h1 className="text-sm md:text-base font-bold tracking-tight text-[#212121] dark:text-white truncate leading-tight">
             {info.title}
           </h1>
         </div>
       </div>
 
       <div className="flex items-center gap-2 md:gap-3 shrink-0">
-        {/* Admin Plan Real Switcher Dropdown */}
-        {isAdmin && (
+        {/* Theme Toggle Button */}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={handleToggleTheme}
+          title={theme === "dark" ? "Ganti ke Tema Terang" : "Ganti ke Tema Gelap"}
+          className="h-8 w-8 rounded-xl border border-border/70 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
+        >
+          {theme === "dark" ? (
+            <Sun className="w-4 h-4 text-amber-400" />
+          ) : (
+            <Moon className="w-4 h-4 text-slate-600" />
+          )}
+        </Button>
+
+        {/* Admin Plan Real Switcher Dropdown (hanya tampil di halaman Subscription & Products) */}
+        {isAdmin && (pathname === "/my-shop/subscription" || pathname === "/my-shop/products") && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold bg-amber-500/10 border-amber-500/30 text-amber-800 hover:bg-amber-500/20 transition-all outline-none cursor-pointer shadow-2xs group"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 transition-all outline-none cursor-pointer shadow-2xs group"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span className="hidden sm:inline font-bold">
                   {activePlanId === "admin" ? "Admin: Full Unlock" : `Paket: ${activePlanId.toUpperCase()}`}
                 </span>

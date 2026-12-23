@@ -338,6 +338,16 @@ export default function MerchantStatsPage() {
     });
   }, [transactions, period, parseTxDate]);
 
+  const getSafeTxNet = useCallback((tx: any): number => {
+    const subtotal = Number(tx?.itemsSubtotal || (Number(tx?.unitPrice || 0) * Number(tx?.quantity || 1)) || tx?.totalAmount || tx?.amount || 0);
+    const discount = Number(tx?.voucherDiscount ?? tx?.discount ?? 0);
+    const fee = Number(tx?.platformFee ?? tx?.platform_fee ?? 0);
+    if (subtotal > 0) {
+      return Math.max(0, subtotal - discount - fee);
+    }
+    return Number(tx?.netAmount ?? tx?.totalAmount ?? tx?.amount) || 0;
+  }, []);
+
   // Aggregate Key Metrics
   const metrics = useMemo(() => {
     const paidTxs = filteredTransactions.filter(
@@ -350,7 +360,7 @@ export default function MerchantStatsPage() {
     );
 
     const totalRevenue = paidTxs.reduce(
-      (sum, tx) => sum + (Number(tx.netAmount ?? tx.totalAmount ?? tx.amount) || 0),
+      (sum, tx) => sum + getSafeTxNet(tx),
       0
     );
 
@@ -375,7 +385,7 @@ export default function MerchantStatsPage() {
 
     const prevRevenue = prevPeriodTransactions
       .filter((tx) => tx.status === "PAID" || tx.status === "SETTLED" || tx.status === "COMPLETED")
-      .reduce((sum, tx) => sum + (Number(tx.netAmount ?? tx.totalAmount ?? tx.amount) || 0), 0);
+      .reduce((sum, tx) => sum + getSafeTxNet(tx), 0);
 
     let growthPct = 0;
     if (prevRevenue > 0) {
@@ -479,7 +489,7 @@ export default function MerchantStatsPage() {
 
       const dateKey = txDate.toISOString().split("T")[0];
       if (dateBuckets[dateKey]) {
-        dateBuckets[dateKey].revenue += Number(tx.netAmount ?? tx.totalAmount ?? tx.amount) || 0;
+        dateBuckets[dateKey].revenue += getSafeTxNet(tx);
         dateBuckets[dateKey].orders += 1;
       }
     }
@@ -533,7 +543,7 @@ export default function MerchantStatsPage() {
           };
         }
         productSalesMap[pId].unitsSold += Number(tx.quantity) || 1;
-        productSalesMap[pId].revenue += Number(tx.netAmount ?? tx.totalAmount ?? tx.amount) || 0;
+        productSalesMap[pId].revenue += getSafeTxNet(tx);
         productSalesMap[pId].ordersCount += 1;
       }
     }
@@ -1049,7 +1059,7 @@ export default function MerchantStatsPage() {
           doc.setFontSize(7.5);
           doc.setTextColor(148, 163, 184);
           doc.text(
-            "MarketPoint Official Seller Statement  •  Dokumen Rekapitulasi Pembukuan Toko Resmi",
+            "MarketPointID Official Seller Statement  •  Dokumen Rekapitulasi Pembukuan Toko Resmi",
             36,
             footerY
           );
@@ -1132,26 +1142,24 @@ export default function MerchantStatsPage() {
   }
 
   return (
-    <main className="flex-1 p-3.5 sm:p-5 md:p-6 lg:p-8 bg-[#F8FAFC]">
+    <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
       <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
 
         {/* Top Header Section */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="hidden sm:flex flex-col">
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">
-                Statistik & Analisis Bisnis
-              </h1>
-            </div>
-            <p className="text-xs text-muted-foreground font-normal">
+            <h1 className="font-headline text-xl font-extrabold tracking-tight text-[#212121] dark:text-white">
+              Statistik & Analisis Bisnis
+            </h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
               Pantau omzet penjualan, konversi pesanan, dan tren performa toko Anda.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <Select value={period} onValueChange={handlePeriodChange}>
-              <SelectTrigger className="h-9 w-[160px] sm:w-[175px] rounded-xl border border-border bg-white text-xs font-semibold shadow-2xs hover:bg-slate-50 transition-all">
-                <Calendar className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+              <SelectTrigger className="h-9 flex-1 sm:flex-initial sm:w-[175px] rounded-xl border border-border dark:border-white/10 bg-white dark:bg-[#141414] text-xs font-semibold hover:bg-slate-50 dark:hover:bg-[#1C1C1C] transition-all">
+                <Calendar className="w-3.5 h-3.5 mr-1.5 text-muted-foreground shrink-0" />
                 <SelectValue placeholder="Pilih Periode" />
               </SelectTrigger>
               <SelectContent className="rounded-xl border-border p-1">
@@ -1162,7 +1170,7 @@ export default function MerchantStatsPage() {
                   <div className="flex items-center justify-between w-full gap-2">
                     <span>30 Hari Terakhir</span>
                     {!canAccess30Days && (
-                      <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-800 bg-amber-100/80 border border-amber-200/80 px-1.5 py-0.2 rounded-md shrink-0">
+                      <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-800 bg-amber-100/80 border border-amber-200/80 px-1.5 py-0.5 rounded-md shrink-0">
                         <Lock className="w-2.5 h-2.5 text-amber-600" />
                         Pro
                       </span>
@@ -1173,7 +1181,7 @@ export default function MerchantStatsPage() {
                   <div className="flex items-center justify-between w-full gap-2">
                     <span>Bulan Ini</span>
                     {!canAccess30Days && (
-                      <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-800 bg-amber-100/80 border border-amber-200/80 px-1.5 py-0.2 rounded-md shrink-0">
+                      <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-800 bg-amber-100/80 border border-amber-200/80 px-1.5 py-0.5 rounded-md shrink-0">
                         <Lock className="w-2.5 h-2.5 text-amber-600" />
                         Pro
                       </span>
@@ -1184,7 +1192,7 @@ export default function MerchantStatsPage() {
                   <div className="flex items-center justify-between w-full gap-2">
                     <span>Semua Waktu</span>
                     {!canAccessAllTime && (
-                      <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-800 bg-amber-100/80 border border-amber-200/80 px-1.5 py-0.2 rounded-md shrink-0">
+                      <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-800 bg-amber-100/80 border border-amber-200/80 px-1.5 py-0.5 rounded-md shrink-0">
                         <Lock className="w-2.5 h-2.5 text-amber-600" />
                         Prime
                       </span>
@@ -1203,22 +1211,22 @@ export default function MerchantStatsPage() {
                     `Toko Anda saat ini menggunakan Plan ${subInfo.planName}. Tingkatkan ke Plan Prime untuk mengunduh laporan pembukuan transaksi toko lengkap dalam format CSV, Excel, Word, atau PDF.`
                   )
                 }
-                className="h-9 px-3 sm:px-3.5 rounded-xl text-xs font-semibold border border-amber-200/80 bg-amber-50/50 hover:bg-amber-100/50 text-amber-800 gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98] transition-all"
+                className="h-9 px-3 sm:px-3.5 rounded-xl text-xs font-semibold border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 gap-1.5 cursor-pointer shrink-0"
               >
-                <Lock className="w-3.5 h-3.5 text-amber-600" />
-                <span className="hidden sm:inline">Ekspor Laporan</span>
-                <span className="text-[9px] font-bold bg-amber-200/60 text-amber-800 px-1.5 py-0.2 rounded-md">Prime</span>
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Ekspor</span>
+                <span className="text-[9px] font-bold bg-amber-500/20 px-1.5 py-0.5 rounded-md">Prime</span>
               </Button>
             ) : (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="outline"
-                    className="h-9 px-3 sm:px-3.5 rounded-xl text-xs font-semibold border border-border bg-white hover:bg-slate-50 text-slate-700 gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98] transition-all"
+                    className="h-9 px-3 sm:px-3.5 rounded-xl text-xs font-semibold border border-border dark:border-white/10 bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1C1C1C] text-foreground gap-1.5 cursor-pointer shrink-0"
                   >
-                    <Download className="w-3.5 h-3.5 text-[#00AA5B]" />
+                    <Download className="w-3.5 h-3.5 text-[#00AA5B] shrink-0" />
                     <span className="hidden sm:inline">Ekspor Laporan</span>
-                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
+                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60 rounded-xl border-border p-1.5 shadow-lg">
@@ -1285,7 +1293,7 @@ export default function MerchantStatsPage() {
               variant="outline"
               onClick={handleManualRefresh}
               disabled={isRefreshing || isLoadingData}
-              className="h-9 px-3.5 rounded-xl text-xs font-semibold border border-border bg-white hover:bg-slate-50 text-slate-700 gap-2 cursor-pointer shadow-2xs active:scale-[0.98] transition-all"
+              className="h-9 px-3 sm:px-3.5 rounded-xl text-xs font-semibold border border-border dark:border-white/10 bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-[#1C1C1C] text-foreground gap-1.5 cursor-pointer shrink-0"
             >
               <RotateCw className={cn("w-3.5 h-3.5 text-muted-foreground", (isRefreshing || isLoadingData) && "animate-spin text-[#00AA5B]")} />
               <span className="hidden sm:inline">{isRefreshing ? "Menyinkronkan..." : "Perbarui"}</span>
@@ -1294,19 +1302,19 @@ export default function MerchantStatsPage() {
         </div>
 
         {/* 4 Key Performance Metrics Cards: Dasar & Lanjutan */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {/* Metric 1: Total Omzet */}
-          <Card className="border-border border shadow-xs rounded-2xl bg-white overflow-hidden p-4 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+          <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden p-3.5 sm:p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider truncate">
                 Total Omzet
               </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 text-[#00AA5B] flex items-center justify-center">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#00AA5B]/10 border border-[#00AA5B]/20 text-[#00AA5B] flex items-center justify-center shrink-0">
                 <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
             <div>
-              <p className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight">
+              <p className="text-base sm:text-2xl font-black text-[#212121] dark:text-white tracking-tight tabular-nums">
                 {formatCompactRupiah(metrics.totalRevenue)}
               </p>
               {subInfo.hasAdvancedStats ? (
@@ -1348,17 +1356,17 @@ export default function MerchantStatsPage() {
           </Card>
 
           {/* Metric 2: Completed Orders */}
-          <Card className="border-border border shadow-xs rounded-2xl bg-white overflow-hidden p-4 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+          <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden p-3.5 sm:p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider truncate">
                 Total Pesanan
               </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-500 flex items-center justify-center shrink-0">
                 <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
             <div>
-              <p className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight">
+              <p className="text-base sm:text-2xl font-black text-[#212121] dark:text-white tracking-tight tabular-nums">
                 {metrics.totalOrders}
               </p>
               {subInfo.hasAdvancedStats ? (
@@ -1390,18 +1398,18 @@ export default function MerchantStatsPage() {
           </Card>
 
           {/* Metric 3: Units Sold */}
-          <Card className="border-border border shadow-xs rounded-2xl bg-white overflow-hidden p-4 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+          <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden p-3.5 sm:p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider truncate">
                 Produk Terjual
               </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-500 flex items-center justify-center shrink-0">
                 <Package className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
             <div>
-              <p className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight">
-                {metrics.totalUnitsSold} <span className="text-xs font-semibold text-muted-foreground">unit</span>
+              <p className="text-base sm:text-2xl font-black text-[#212121] dark:text-white tracking-tight tabular-nums">
+                {metrics.totalUnitsSold} <span className="text-[11px] sm:text-xs font-semibold text-muted-foreground">unit</span>
               </p>
               {subInfo.hasAdvancedStats ? (
                 <div className="flex items-center gap-1.5 mt-1 text-[11px] text-muted-foreground font-medium">
@@ -1432,21 +1440,21 @@ export default function MerchantStatsPage() {
           </Card>
 
           {/* Metric 4: Store Rating */}
-          <Card className="border-border border shadow-xs rounded-2xl bg-white overflow-hidden p-4 sm:p-5 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+          <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden p-3.5 sm:p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider truncate">
                 Rating & Ulasan
               </span>
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-50 text-[#FFC400] flex items-center justify-center">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[#FFC400] flex items-center justify-center shrink-0">
                 <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-[#FFC400]" />
               </div>
             </div>
             <div>
               <div className="flex items-baseline gap-1">
-                <span className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight">
+                <span className="text-base sm:text-2xl font-black text-[#212121] dark:text-white tracking-tight tabular-nums">
                   {metrics.avgRating}
                 </span>
-                <span className="text-xs font-bold text-muted-foreground">/ 5.0</span>
+                <span className="text-[11px] sm:text-xs font-bold text-muted-foreground">/ 5.0</span>
               </div>
               <p className="text-[11px] text-muted-foreground font-medium mt-1 truncate">
                 {subInfo.hasAdvancedStats ? (
@@ -1462,24 +1470,26 @@ export default function MerchantStatsPage() {
         </div>
 
         {/* Banner Penghematan Komisi Plan */}
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-border shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#00AA5B] flex items-center justify-center shrink-0 border border-emerald-100">
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] flex items-center justify-center shrink-0 border border-[#00AA5B]/20">
               <Percent className="w-4 h-4 stroke-[2.5]" />
             </div>
             <div className="space-y-0.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs sm:text-sm font-extrabold text-[#212121]">
+                <span className="text-xs sm:text-sm font-extrabold text-[#212121] dark:text-white">
                   Tarif Komisi Toko: {subInfo.commissionRate}%
                 </span>
-                <Badge variant="outline" className="text-[10px] font-bold border-emerald-300 bg-emerald-50 text-emerald-800 px-2 py-0">
+                <Badge variant="outline" className="text-[10px] font-bold border-[#00AA5B]/30 bg-[#00AA5B]/10 text-[#00AA5B] px-2 py-0.5">
                   Plan {subInfo.planName}
                 </Badge>
               </div>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
-                {subInfo.planId === "prime" || subInfo.planId === "pro" || subInfo.planId === "plus"
-                  ? `Dengan tarif komisi ${subInfo.commissionRate}%, toko Anda telah menghemat ${formatRupiah(commissionMetrics.amountSaved)} dibandingkan tarif Free 7.0%.`
-                  : `Toko Anda menggunakan tarif Free 7.0%. Upgrade ke Pro (3.5%) atau Prime (2.0%) untuk memangkas potongan komisi hingga 70%!`}
+                {subInfo.planId === "admin"
+                  ? "Toko Admin menikmati tarif komisi 0% (bebas potongan biaya layanan platform)."
+                  : subInfo.planId === "prime" || subInfo.planId === "pro" || subInfo.planId === "plus"
+                    ? `Dengan tarif komisi ${subInfo.commissionRate}%, toko Anda telah menghemat ${formatRupiah(commissionMetrics.amountSaved)} dibandingkan tarif Free 7.0%.`
+                    : `Toko Anda menggunakan tarif Free 7.0%. Upgrade ke Pro (3.5%) atau Prime (2.0%) untuk memangkas potongan komisi hingga 70%!`}
               </p>
             </div>
           </div>
@@ -1488,9 +1498,9 @@ export default function MerchantStatsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="h-8 rounded-xl text-xs font-bold gap-1.5 border-border hover:bg-slate-50 text-slate-800 shadow-2xs"
+              className="h-8 rounded-xl text-xs font-bold gap-1.5 border-border dark:border-white/10 hover:bg-slate-50 dark:hover:bg-[#1C1C1C] text-foreground"
             >
-              <Crown className="w-3.5 h-3.5 text-amber-600" />
+              <Crown className="w-3.5 h-3.5 text-amber-500" />
               Kelola Plan
             </Button>
           </Link>
@@ -1499,26 +1509,26 @@ export default function MerchantStatsPage() {
         {/* Charts & Breakdown Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           {/* Main Chart (2 cols on lg) */}
-          <Card className="lg:col-span-2 border-border border shadow-xs rounded-2xl bg-white p-4 sm:p-6 flex flex-col justify-between">
+          <Card className="lg:col-span-2 border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden flex flex-col justify-between">
             <div>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-border/50 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-[#212121] dark:text-white">
                     Tren Penjualan & Pesanan
                   </h3>
-                  <p className="text-xs text-muted-foreground">
-                    Grafik pergerakan performa transaksi tokomu.
+                  <p className="text-[11px] text-muted-foreground">
+                    Grafik pergerakan performa transaksi toko Anda
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl self-start sm:self-auto">
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#1A1A1A] p-0.5 rounded-xl border border-border/60 dark:border-white/10 self-start sm:self-auto">
                   <button
                     onClick={() => setChartMetric("revenue")}
                     className={cn(
-                      "px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                      "px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer",
                       chartMetric === "revenue"
-                        ? "bg-white text-slate-900 shadow-2xs"
-                        : "text-muted-foreground hover:text-slate-900"
+                        ? "bg-white dark:bg-[#2A2A2A] text-[#212121] dark:text-white shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     Omzet (Rp)
@@ -1526,10 +1536,10 @@ export default function MerchantStatsPage() {
                   <button
                     onClick={() => setChartMetric("orders")}
                     className={cn(
-                      "px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                      "px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer",
                       chartMetric === "orders"
-                        ? "bg-white text-slate-900 shadow-2xs"
-                        : "text-muted-foreground hover:text-slate-900"
+                        ? "bg-white dark:bg-[#2A2A2A] text-[#212121] dark:text-white shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     Pesanan
@@ -1538,7 +1548,7 @@ export default function MerchantStatsPage() {
               </div>
 
               {/* Responsive Recharts Container */}
-              <div className="h-[260px] sm:h-[300px] w-full pt-2">
+              <div className="h-[240px] sm:h-[290px] w-full p-4 sm:p-5">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={chartData}
@@ -1546,41 +1556,41 @@ export default function MerchantStatsPage() {
                   >
                     <defs>
                       <linearGradient id="metricGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#00AA5B" stopOpacity={0.25} />
+                        <stop offset="5%" stopColor="#00AA5B" stopOpacity={0.28} />
                         <stop offset="95%" stopColor="#00AA5B" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" className="text-slate-200/70 dark:text-white/[0.06]" />
                     <XAxis
                       dataKey="label"
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 11, fill: "#64748B", fontWeight: 600 }}
+                      tick={{ fontSize: 10, fill: "#8A8A8A", fontWeight: 600 }}
                       dy={8}
                     />
                     <YAxis
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 11, fill: "#64748B", fontWeight: 600 }}
+                      tick={{ fontSize: 10, fill: "#8A8A8A", fontWeight: 600 }}
                       tickFormatter={(val) =>
                         chartMetric === "revenue" ? formatCompactRupiah(val) : String(val)
                       }
-                      width={chartMetric === "revenue" ? 70 : 35}
+                      width={chartMetric === "revenue" ? 64 : 32}
                     />
                     <Tooltip
                       content={({ active, payload }) => {
                         if (active && payload && payload.length) {
                           const data = payload[0].payload;
                           return (
-                            <div className="bg-slate-900 text-white p-2.5 rounded-xl shadow-lg text-xs space-y-1">
-                              <p className="font-semibold text-slate-300">{data.label}</p>
-                              <p className="font-black text-[#00AA5B] text-sm">
+                            <div className="bg-[#181818] border border-white/10 text-white p-2.5 rounded-xl shadow-lg text-xs space-y-1">
+                              <p className="font-semibold text-zinc-400">{data.label}</p>
+                              <p className="font-black text-[#00AA5B] text-sm tabular-nums">
                                 {chartMetric === "revenue"
                                   ? formatRupiah(data.revenue)
                                   : `${data.orders} Pesanan`}
                               </p>
                               {chartMetric === "revenue" && (
-                                <p className="text-[11px] text-slate-400">
+                                <p className="text-[11px] text-zinc-400">
                                   {data.orders} pesanan berhasil
                                 </p>
                               )}
@@ -1603,15 +1613,15 @@ export default function MerchantStatsPage() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
-              <span>Status Pesanan:</span>
+            <div className="px-4 sm:px-5 py-3 border-t border-border/60 dark:border-white/[0.06] flex items-center justify-between text-xs text-muted-foreground">
+              <span>Status Pesanan</span>
               <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1 font-semibold text-emerald-700">
-                  <CheckCircle2 className="w-3 h-3" /> {metrics.totalOrders} Berhasil
+                <span className="flex items-center gap-1 font-bold text-[#00AA5B]">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {metrics.totalOrders} Berhasil
                 </span>
                 {metrics.pendingOrders > 0 && (
-                  <span className="flex items-center gap-1 font-semibold text-amber-700">
-                    <Clock className="w-3 h-3" /> {metrics.pendingOrders} Pending
+                  <span className="flex items-center gap-1 font-bold text-amber-500">
+                    <Clock className="w-3.5 h-3.5" /> {metrics.pendingOrders} Pending
                   </span>
                 )}
               </div>
@@ -1621,48 +1631,50 @@ export default function MerchantStatsPage() {
           {/* Secondary Column: Breakdown & Quick Insights */}
           <div className="space-y-4 sm:space-y-5">
             {/* Payment Methods Card */}
-            <Card className="border-border border shadow-xs rounded-2xl bg-white p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+            <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-border/50 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] flex items-center justify-between">
+                <h4 className="text-xs font-bold text-[#212121] dark:text-white uppercase tracking-wider">
                   Metode Pembayaran
                 </h4>
                 <CreditCard className="w-4 h-4 text-muted-foreground" />
               </div>
 
-              {paymentMethodsBreakdown.length === 0 ? (
-                <div className="py-6 text-center text-xs text-muted-foreground">
-                  Belum ada transaksi pembayaran pada periode ini.
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {paymentMethodsBreakdown.slice(0, 4).map((pm, idx) => (
-                    <div key={idx} className="space-y-1">
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="font-semibold text-slate-700">{pm.name}</span>
-                        <span className="font-bold text-slate-900">
-                          {pm.count}x ({pm.percentage}%)
-                        </span>
+              <div className="p-4 sm:p-5">
+                {paymentMethodsBreakdown.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-muted-foreground">
+                    Belum ada transaksi pembayaran pada periode ini.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {paymentMethodsBreakdown.slice(0, 4).map((pm, idx) => (
+                      <div key={idx} className="space-y-1.5">
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="font-semibold text-[#2E3137] dark:text-slate-200">{pm.name}</span>
+                          <span className="font-bold text-[#212121] dark:text-white tabular-nums">
+                            {pm.count}x ({pm.percentage}%)
+                          </span>
+                        </div>
+                        <Progress value={pm.percentage} className="h-1.5 rounded-full bg-slate-100 dark:bg-white/10" />
                       </div>
-                      <Progress value={pm.percentage} className="h-1.5 rounded-full bg-slate-100" />
-                    </div>
-                  ))}
-                </div>
-              )}
+                    ))}
+                  </div>
+                )}
+              </div>
             </Card>
 
             {/* Smart Insight Card */}
-            <Card className="border-border border shadow-xs rounded-2xl bg-emerald-50/60 p-4 sm:p-5 space-y-3">
+            <Card className="border border-emerald-200/70 dark:border-[#00AA5B]/25 shadow-xs rounded-2xl bg-emerald-50/60 dark:bg-[#00AA5B]/10 p-4 sm:p-5 space-y-3">
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-xl bg-[#00AA5B] text-white flex items-center justify-center shrink-0">
                   <TrendingUp className="w-4 h-4" />
                 </div>
                 <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-slate-900">
+                  <h4 className="text-xs font-bold text-[#212121] dark:text-white">
                     Insight Pertumbuhan Toko
                   </h4>
-                  <p className="text-[11px] text-slate-600 leading-relaxed font-normal">
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
                     {metrics.totalOrders > 0
-                      ? `Tingkat penyelesaian transaksi tokomu mencapai ${metrics.completionRate}%. Terus jaga respon cepat ulasan agar pembeli makin percaya.`
+                      ? `Tingkat penyelesaian transaksi toko mencapai ${metrics.completionRate}%. Terus jaga respon cepat ulasan agar pembeli makin percaya.`
                       : "Toko Anda siap menerima pesanan! Bagikan tautan produk dan pasang voucher promosi untuk memancing pesanan pertama."}
                   </p>
                 </div>
@@ -1673,7 +1685,7 @@ export default function MerchantStatsPage() {
                   asChild
                   variant="outline"
                   size="sm"
-                  className="w-full h-8 text-xs font-semibold rounded-xl border-emerald-300/80 bg-white hover:bg-emerald-100/50 text-[#00AA5B] cursor-pointer"
+                  className="w-full h-9 text-xs font-bold rounded-xl border-[#00AA5B]/35 bg-white dark:bg-[#141414] hover:bg-[#00AA5B]/10 text-[#00AA5B] cursor-pointer"
                 >
                   <Link href="/my-shop/vouchers">
                     Buat Voucher Promosi Toko
@@ -1685,14 +1697,14 @@ export default function MerchantStatsPage() {
         </div>
 
         {/* Top Products Performance Section */}
-        <Card className="border-border border shadow-xs rounded-2xl bg-white overflow-hidden">
-          <CardHeader className="p-4 sm:p-5 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+          <CardHeader className="px-4 sm:px-5 py-4 border-b border-border/50 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div>
-              <CardTitle className="text-sm sm:text-base font-bold text-slate-900">
+              <CardTitle className="text-sm font-bold text-[#212121] dark:text-white">
                 Performa Produk Unggulan
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Produk dengan kontribusi penjualan dan perputaran omzet tertinggi.
+              <CardDescription className="text-[11px] text-muted-foreground">
+                Produk dengan kontribusi penjualan dan perputaran omzet tertinggi
               </CardDescription>
             </div>
 
@@ -1700,10 +1712,10 @@ export default function MerchantStatsPage() {
               asChild
               variant="ghost"
               size="sm"
-              className="h-8 text-xs font-semibold text-[#00AA5B] hover:text-[#00AA5B] hover:bg-[#00AA5B]/10 rounded-xl self-start sm:self-auto gap-1 cursor-pointer"
+              className="h-8 text-xs font-bold text-[#00AA5B] hover:text-[#00AA5B] hover:bg-[#00AA5B]/10 rounded-xl self-start sm:self-auto gap-1 cursor-pointer"
             >
               <Link href="/my-shop/products">
-                <span>Kelola Semua Produk</span>
+                <span>Kelola Produk</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </Button>
@@ -1711,90 +1723,105 @@ export default function MerchantStatsPage() {
 
           <CardContent className="p-0">
             {topProducts.length === 0 ? (
-              <div className="py-12 text-center space-y-2">
-                <div className="w-12 h-12 rounded-2xl bg-slate-50 text-slate-300 flex items-center justify-center mx-auto border border-border">
+              <div className="py-12 px-4 text-center space-y-2">
+                <div className="w-12 h-12 rounded-2xl bg-muted/30 text-muted-foreground/40 flex items-center justify-center mx-auto border border-border/60">
                   <Package className="w-6 h-6" />
                 </div>
-                <h4 className="text-xs sm:text-sm font-bold text-slate-800">
+                <h4 className="text-xs sm:text-sm font-bold text-[#212121] dark:text-white">
                   Belum Ada Data Penjualan Produk
                 </h4>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  Data peringkat produk terlaris akan otomatis dihitung berdasarkan transaksi sukses pembeli.
+                  Data peringkat produk terlaris otomatis dihitung berdasarkan transaksi sukses pembeli.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-border/60">
-                {topProducts.map((p, idx) => (
-                  <div
-                    key={p.productId || idx}
-                    className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="w-6 text-center font-black text-xs text-slate-400">
-                        #{idx + 1}
-                      </span>
+              <div className="divide-y divide-border/50 dark:divide-white/[0.06]">
+                {topProducts.map((p, idx) => {
+                  const rankClass =
+                    idx === 0
+                      ? "bg-amber-500 text-white"
+                      : idx === 1
+                        ? "bg-slate-400 text-white"
+                        : idx === 2
+                          ? "bg-orange-500 text-white"
+                          : "bg-zinc-700 text-zinc-200";
 
-                      <div className="w-10 h-10 rounded-xl bg-slate-100 border border-border flex items-center justify-center shrink-0 overflow-hidden">
-                        {p.image ? (
-                          <img
-                            src={p.image}
-                            alt={p.title}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <Package className="w-4 h-4 text-muted-foreground" />
+                  return (
+                    <div
+                      key={p.productId || idx}
+                      className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="relative w-11 h-11 rounded-xl bg-muted border border-border/60 dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+                          {p.image ? (
+                            <img
+                              src={p.image}
+                              alt={p.title}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Package className="w-4 h-4 text-muted-foreground" />
+                          )}
+                          <span
+                            className={cn(
+                              "absolute top-0 left-0 text-[9px] font-black leading-none px-1.5 py-0.5 rounded-br-lg",
+                              rankClass
+                            )}
+                          >
+                            #{idx + 1}
+                          </span>
+                        </div>
+
+                        <div className="space-y-0.5 min-w-0 flex-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <p className="text-xs sm:text-[13px] font-bold text-[#212121] dark:text-white truncate">
+                              {p.title}
+                            </p>
+                            {p.isTrending && (
+                              <Badge className="bg-amber-500 text-white text-[9px] font-bold px-1.5 py-0.5 gap-0.5 border-none shrink-0">
+                                <Flame className="w-2.5 h-2.5 fill-white" /> Trending
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground font-medium">
+                            {p.ordersCount}x dipesan • {p.unitsSold} unit terjual
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-right">
+                          <p className="text-xs sm:text-sm font-black text-[#00AA5B] tabular-nums whitespace-nowrap">
+                            {formatRupiah(p.revenue)}
+                          </p>
+                          <p className="text-[9.5px] text-muted-foreground font-semibold uppercase">
+                            Total Omzet
+                          </p>
+                        </div>
+
+                        {p.productId && p.productId !== "general" && (
+                          <Button
+                            asChild
+                            variant="outline"
+                            size="icon"
+                            className="hidden sm:inline-flex h-8 w-8 rounded-xl border-border dark:border-white/10 hover:text-[#00AA5B] hover:border-[#00AA5B] cursor-pointer"
+                          >
+                            <Link href={`/products/${p.productId}`} target="_blank">
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </Link>
+                          </Button>
                         )}
                       </div>
-
-                      <div className="space-y-0.5 max-w-sm sm:max-w-md">
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                            {p.title}
-                          </p>
-                          {p.isTrending && (
-                            <Badge className="bg-amber-500 hover:bg-amber-600 text-white text-[9px] font-bold px-1.5 py-0 gap-1 border-none shadow-2xs shrink-0">
-                              <Flame className="w-2.5 h-2.5 fill-white" /> Trending
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-muted-foreground font-medium">
-                          {p.ordersCount}x dipesan • {p.unitsSold} unit terjual
-                        </p>
-                      </div>
                     </div>
-
-                    <div className="flex items-center justify-between sm:justify-end gap-4 pl-9 sm:pl-0">
-                      <div className="text-right">
-                        <p className="text-xs sm:text-sm font-black text-[#00AA5B]">
-                          {formatRupiah(p.revenue)}
-                        </p>
-                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">
-                          Total Omzet
-                        </p>
-                      </div>
-
-                      {p.productId && p.productId !== "general" && (
-                        <Button
-                          asChild
-                          variant="outline"
-                          size="sm"
-                          className="h-8 px-2.5 rounded-xl border-border text-xs font-semibold hover:text-[#00AA5B] hover:border-[#00AA5B] cursor-pointer"
-                        >
-                          <Link href={`/products/${p.productId}`} target="_blank">
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </Link>
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </CardContent>
 
           {/* Footer Notice if on Free / Plus plan */}
           {!subInfo.hasAdvancedStats && (
-            <div className="p-3 bg-slate-50/70 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div className="px-4 sm:px-5 py-3 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-t border-border/50 dark:border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
               <span className="text-[11px]">
                 Menampilkan 3 produk teratas (Plan {subInfo.planName})
               </span>
@@ -1806,9 +1833,9 @@ export default function MerchantStatsPage() {
                     "Dapatkan wawasan performa hingga 10 produk terlaris lengkap dengan indikator produk yang sedang tren naik di toko Anda."
                   )
                 }
-                className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[10.5px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
               >
-                <Lock className="w-3 h-3 text-amber-600" />
+                <Lock className="w-3 h-3" />
                 <span>Buka Top 10 & Analisis Tren (Pro)</span>
               </button>
             </div>
@@ -1818,29 +1845,29 @@ export default function MerchantStatsPage() {
 
       {/* Modal Dialog Upgrade Plan untuk Fitur Statistik Lanjutan */}
       <Dialog open={showUpgradeModal} onOpenChange={setShowUpgradeModal}>
-        <DialogContent className="max-w-md rounded-2xl p-6 bg-white border border-border shadow-xl">
-          <DialogHeader className="space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-amber-600 shadow-2xs">
-              <Crown className="w-6 h-6 text-amber-600" />
+        <DialogContent className="w-[calc(100%-24px)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 bg-white dark:bg-[#141414] border border-border dark:border-white/10 shadow-xl">
+          <DialogHeader className="space-y-2 text-left">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-500">
+              <Crown className="w-5 h-5" />
             </div>
-            <DialogTitle className="text-base font-extrabold text-[#212121]">
+            <DialogTitle className="text-sm sm:text-base font-extrabold text-[#212121] dark:text-white">
               {upgradeModalFeature.title}
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground font-medium leading-relaxed">
+            <DialogDescription className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed">
               {upgradeModalFeature.description}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-2 my-1">
-            <div className="flex items-center justify-between text-slate-600">
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0F0F0F] border border-border/70 dark:border-white/10 text-xs space-y-2 my-1">
+            <div className="flex items-center justify-between text-muted-foreground">
               <span className="font-medium">Plan Toko Saat Ini:</span>
-              <span className="font-extrabold text-slate-800 bg-white px-2.5 py-0.5 rounded-lg border border-slate-200 shadow-2xs">
+              <span className="font-extrabold text-foreground bg-white dark:bg-[#1A1A1A] px-2.5 py-0.5 rounded-lg border border-border/70 dark:border-white/10">
                 {subInfo.planName}
               </span>
             </div>
-            <div className="flex items-center justify-between text-slate-600">
+            <div className="flex items-center justify-between text-muted-foreground">
               <span className="font-medium">Mulai Tersedia Pada:</span>
-              <span className="font-extrabold text-amber-800 bg-amber-100/70 px-2.5 py-0.5 rounded-lg border border-amber-300 shadow-2xs">
+              <span className="font-extrabold text-amber-700 dark:text-amber-400 bg-amber-500/15 px-2.5 py-0.5 rounded-lg border border-amber-500/30">
                 {upgradeModalFeature.title.includes("Semua Waktu") || upgradeModalFeature.title.includes("Ekspor")
                   ? "Paket Prime"
                   : "Paket Pro atau Prime"}
@@ -1848,7 +1875,7 @@ export default function MerchantStatsPage() {
             </div>
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-3 border-t mt-2">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-3 border-t border-border/60 dark:border-white/10 mt-2">
             <Button
               type="button"
               variant="outline"
@@ -1860,7 +1887,7 @@ export default function MerchantStatsPage() {
             <Link href="/my-shop/subscription" onClick={() => setShowUpgradeModal(false)}>
               <Button
                 type="button"
-                className="w-full sm:w-auto rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white font-extrabold text-xs gap-1.5 shadow-md shadow-[#00AA5B]/20 h-9 px-4"
+                className="w-full sm:w-auto rounded-xl bg-[#00AA5B] hover:bg-[#009950] text-white font-bold text-xs gap-1.5 h-9 px-4"
               >
                 <Crown className="w-3.5 h-3.5" />
                 Upgrade Plan Toko

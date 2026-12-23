@@ -56,6 +56,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { useUserBalance } from "@/hooks/use-user-balance";
 import { doc, collection, addDoc, updateDoc, setDoc, getDoc, getDocs, query, where, limit, serverTimestamp, increment } from "firebase/firestore";
 import { PaymentChannel as AdminPaymentChannel, DEFAULT_CHANNELS } from "@/app/admin/xendit/channels/page";
 import { CheckoutLoadingSkeleton } from "./loading";
@@ -231,6 +232,21 @@ function CheckoutContent() {
   const { toast } = useToast();
   const { user } = useUser();
   const db = useFirestore();
+  const { balance: pgBalance, loading: balanceLoading, refreshBalance } = useUserBalance();
+
+  const WALLET_METHOD: AdminPaymentChannel = useMemo(
+    () => ({
+      id: "wallet_balance",
+      name: "Saldo MarketPoint Pay",
+      category: "WALLET" as any,
+      channelCode: "WALLET_BALANCE",
+      isActive: true,
+      feeType: "fixed",
+      customFee: 0,
+      minAmount: 1,
+    }),
+    []
+  );
 
   // Firestore Admin Channels Binding
   const xenditDocRef = useMemoFirebase(() => doc(db, "settings", "xendit"), [db]);
@@ -327,6 +343,7 @@ function CheckoutContent() {
   const [selectedMethodId, setSelectedMethodId] = useState<string>("qris");
 
   useEffect(() => {
+    if (selectedMethodId === "wallet_balance") return;
     if (activeChannels.length > 0) {
       if (!activeChannels.some((c) => c.id === selectedMethodId)) {
         setSelectedMethodId(activeChannels[0].id);
@@ -335,8 +352,9 @@ function CheckoutContent() {
   }, [activeChannels, selectedMethodId]);
 
   const selectedMethod = useMemo(() => {
-    return activeChannels.find((c) => c.id === selectedMethodId) || activeChannels[0] || null;
-  }, [activeChannels, selectedMethodId]);
+    if (selectedMethodId === "wallet_balance") return WALLET_METHOD;
+    return activeChannels.find((c) => c.id === selectedMethodId) || activeChannels[0] || WALLET_METHOD;
+  }, [activeChannels, selectedMethodId, WALLET_METHOD]);
 
   // Group active channels into categories (omit empty categories)
   const paymentCategories = useMemo(() => {
@@ -776,21 +794,22 @@ function CheckoutContent() {
             }
 
             // Hitung pendapatan bersih toko (Net Sales):
-            // Nilai riil yang diterima toko adalah harga produk dikurangi diskon voucher dan potongan flash sale,
-            // lalu dipotong biaya komisi platform sesuai tingkatan tier toko penjual (Free 5%, Plus 3%, Pro 1.5%, Prime 0%)
+            // Catatan: itemsSubtotal sudah menggunakan harga Flash Sale (unitPrice),
+            // sehingga hanya dikurangi diskon voucher (bukan dikurangi flashSaleDiscount lagi),
+            // lalu dipotong biaya komisi platform sesuai tingkatan tier toko penjual.
             const rawSubtotal = Number(
               invoiceData?.itemsSubtotal ||
               (Number(invoiceData?.unitPrice || product?.price || 0) * Number(invoiceData?.quantity || quantity || 1)) ||
               0
             );
             const totalDiscount = Number(
-              invoiceData?.discount ||
-              invoiceData?.voucherDiscount ||
-              appliedDiscount ||
+              invoiceData?.voucherDiscount ??
+              invoiceData?.discount ??
+              appliedDiscount ??
               0
-            ) + Number(invoiceData?.flashSaleDiscount || 0);
+            );
 
-            // Nilai dasar penjualan setelah diskon
+            // Nilai dasar penjualan setelah diskon voucher
             const baseAmount = Math.max(0, rawSubtotal - totalDiscount);
 
             // Tier toko dan persentase komisi platform
@@ -996,8 +1015,20 @@ function CheckoutContent() {
       return;
     }
 
+    const isWalletPay = selectedMethod?.id === "wallet_balance";
+    if (isWalletPay) {
+      if (typeof pgBalance !== "number" || pgBalance < grandTotal) {
+        toast({
+          variant: "destructive",
+          title: "Saldo Tidak Mencukupi",
+          description: `Saldo MarketPoint Pay Anda Rp ${(pgBalance ?? 0).toLocaleString("id-ID")}, sedangkan total tagihan Rp ${grandTotal.toLocaleString("id-ID")}. Silakan Top Up atau pilih metode pembayaran lain.`,
+        });
+        return;
+      }
+    }
+
     const isQris = selectedMethod?.id === "qris" || selectedMethod?.category === "QRIS" || selectedMethod?.channelCode === "QRIS";
-    const minAmount = isQris
+    const minAmount = isWalletPay || isQris
       ? 1
       : Number(selectedMethod?.minAmount || (selectedMethod?.category === "VIRTUAL_ACCOUNT" || selectedMethod?.category === "RETAIL_OUTLET" ? 10000 : 1000));
 
@@ -1005,7 +1036,7 @@ function CheckoutContent() {
       toast({
         variant: "destructive",
         title: "Minimal Nominal Tidak Terpenuhi",
-        description: `Minimal pembayaran untuk ${selectedMethod?.name || "metode ini"} adalah Rp ${minAmount.toLocaleString("id-ID")}.${!isQris ? " Silakan pilih metode QRIS (mulai Rp 1)." : ""}`
+        description: `Minimal pembayaran untuk ${selectedMethod?.name || "metode ini"} adalah Rp ${minAmount.toLocaleString("id-ID")}.${!isQris ? " Silakan pilih metode Saldo atau QRIS (mulai Rp 1)." : ""}`
       });
       return;
     }
@@ -1014,6 +1045,173 @@ function CheckoutContent() {
 
     try {
       const invoiceNumber = generateMPointInvoiceNumber(product?.id || productId || "item");
+      const sId = product?.shopId || product?.shop_id;
+
+      // Hitung komisi platform berdasarkan tier toko penjual
+      // Catatan: itemsSubtotal sudah menggunakan harga Flash Sale (unitPrice),
+      // jadi hanya dikurangi diskon voucher (appliedDiscount), bukan dikurangi orderFlashDiscount lagi.
+      const orderSubtotal = itemsSubtotal;
+      const orderFlashDiscount = activeFlashSale
+        ? Math.max(0, ((originalUnitPrice || activeFlashSale.originalPrice) - unitPrice) * quantity)
+        : 0;
+      const orderVoucherDiscount = appliedDiscount || 0;
+      const orderBaseAmount = Math.max(0, orderSubtotal - orderVoucherDiscount);
+      const orderPlatformFee = Math.round(orderBaseAmount * (sellerCommissionRate / 100));
+      const orderNetAmount = Math.max(0, orderBaseAmount - orderPlatformFee);
+
+      // --- DIRECT WALLET BALANCE PAYMENT FLOW ---
+      if (isWalletPay) {
+        const idToken = await user.getIdToken();
+        const walletPayRes = await fetch("/api/payments/wallet", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            invoiceNumber,
+            amount: grandTotal,
+            transaction: {
+              shopId: sId,
+              productId: product?.id || productId || "item-1",
+              productTitle: product?.title || "Produk Digital",
+              productImage: product?.images?.[0]?.imageUrl || null,
+              variant: selectedVariant || null,
+              unitPrice,
+              quantity,
+              itemsSubtotal,
+              paymentFee: 0,
+              discount: appliedDiscount,
+              voucherCode: appliedVoucher?.code || promoCode.trim().toUpperCase() || null,
+              voucherDiscount: appliedDiscount || 0,
+              isFlashSale: Boolean(activeFlashSale),
+              flashSaleSessionId: activeFlashSale?.session?.id || null,
+              flashSaleDiscount: orderFlashDiscount,
+              platformFee: orderPlatformFee,
+              platformFeeRate: sellerCommissionRate,
+              shopTier: sellerPlanId,
+              netAmount: orderNetAmount,
+              buyerName: buyerName.trim(),
+              buyerEmail: buyerEmail.trim(),
+              buyerPhone: buyerPhone.trim(),
+              notes: orderNotes.trim(),
+            },
+          }),
+        });
+
+        const walletPayData = await walletPayRes.json();
+        if (!walletPayRes.ok || !walletPayData.success) {
+          throw new Error(walletPayData.message || "Gagal memproses pembayaran dengan saldo.");
+        }
+
+        const paidOrderPayload = {
+          invoiceNumber,
+          productId: product?.id || productId || "item-1",
+          productTitle: product?.title || "Produk Marketplace",
+          productImage: product?.images?.[0]?.imageUrl || "/assets/img/logo.png",
+          variant: selectedVariant || null,
+          unitPrice,
+          quantity,
+          itemsSubtotal,
+          paymentFee: 0,
+          discount: appliedDiscount,
+          voucherCode: appliedVoucher?.code || promoCode.trim().toUpperCase() || null,
+          voucherDiscount: appliedDiscount || 0,
+          isFlashSale: Boolean(activeFlashSale),
+          flashSaleSessionId: activeFlashSale?.session?.id || null,
+          flashSaleDiscount: orderFlashDiscount,
+          platformFee: orderPlatformFee,
+          platformFeeRate: sellerCommissionRate,
+          shopTier: sellerPlanId,
+          netAmount: orderNetAmount,
+          totalAmount: grandTotal,
+          paymentMethod: "wallet_balance",
+          paymentMethodName: "Saldo MarketPoint Pay",
+          paymentCategory: "WALLET",
+          channelCode: "WALLET_BALANCE",
+          paymentCode: invoiceNumber,
+          status: "PAID",
+          buyerName: buyerName.trim(),
+          buyerEmail: buyerEmail.trim(),
+          buyerPhone: buyerPhone.trim(),
+          notes: orderNotes.trim(),
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+          paidAt: serverTimestamp(),
+        };
+
+        let userOrderId = "";
+        let shopOrderId = "";
+
+        if (db) {
+          try {
+            const userOrderRef = await addDoc(collection(db, "users", user.uid, "transactions"), {
+              ...paidOrderPayload,
+              type: "PURCHASE",
+              description: `Pembelian ${product?.title || "Produk"}`,
+              amount: grandTotal,
+              timestamp: serverTimestamp(),
+            });
+            userOrderId = userOrderRef.id;
+          } catch { }
+
+          if (sId) {
+            try {
+              const shopOrderRef = await addDoc(collection(db, "shops", sId, "orders"), {
+                ...paidOrderPayload,
+                buyer: buyerName.trim(),
+                amount: grandTotal,
+              });
+              shopOrderId = shopOrderRef.id;
+            } catch { }
+
+            try {
+              const sellerWalletRef = doc(db, "users", sId, "wallet", "info");
+              await setDoc(
+                sellerWalletRef,
+                {
+                  pendingBalance: increment(orderNetAmount),
+                  updatedAt: serverTimestamp(),
+                },
+                { merge: true }
+              );
+            } catch { }
+          }
+
+          try {
+            await setDoc(
+              doc(db, "transactions", invoiceNumber),
+              {
+                ...paidOrderPayload,
+                userOrderId,
+                shopOrderId,
+              },
+              { merge: true }
+            );
+          } catch { }
+        }
+
+        // Trigger instant digital delivery if supported
+        fetch("/api/payments/deliver", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            invoiceNumber,
+            productId: product?.id || productId,
+            quantity,
+            buyerEmail: buyerEmail.trim(),
+            buyerName: buyerName.trim(),
+          }),
+        }).catch(() => { });
+
+        refreshBalance();
+        toast({
+          title: "Pembayaran Berhasil dengan Saldo! 🎉",
+          description: `Pesanan ${invoiceNumber} telah lunas dan sedang diproses.`,
+        });
+        router.push(`/transactions/${encodeURIComponent(invoiceNumber)}`);
+        return;
+      }
 
       const methodType = getMethodType(selectedMethod?.category);
 
@@ -1047,14 +1245,6 @@ function CheckoutContent() {
 
       let userOrderId = "";
       let shopOrderId = "";
-
-      // Hitung komisi platform berdasarkan tier toko penjual
-      const orderSubtotal = itemsSubtotal;
-      const orderFlashDiscount = activeFlashSale ? (activeFlashSale.originalPrice - activeFlashSale.discountPrice) * quantity : 0;
-      const orderTotalDiscount = (appliedDiscount || 0) + orderFlashDiscount;
-      const orderBaseAmount = Math.max(0, orderSubtotal - orderTotalDiscount);
-      const orderPlatformFee = Math.round(orderBaseAmount * (sellerCommissionRate / 100));
-      const orderNetAmount = Math.max(0, orderBaseAmount - orderPlatformFee);
 
       const orderPayload = {
         invoiceNumber,
@@ -1104,7 +1294,6 @@ function CheckoutContent() {
       }
 
       // Simpan riwayat pesanan ke toko penjual agar tampil di /my-shop/orders
-      const sId = product?.shopId || product?.shop_id;
       if (db && sId) {
         try {
           const shopOrderRef = await addDoc(collection(db, "shops", sId, "orders"), {
@@ -1262,16 +1451,16 @@ function CheckoutContent() {
   const productImage = product?.images?.find((img: any) => img.isPrimary)?.imageUrl || product?.images?.[0]?.imageUrl || "https://picsum.photos/seed/placeholder/400/400";
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-body text-[#212121]">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0A0A0A] flex flex-col font-body text-[#212121] dark:text-slate-100">
       {/* Top Checkout Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-border shadow-xs">
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#111111]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-white/[0.07]">
         <div className="max-w-screen-xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
               onClick={() => router.back()}
-              className="h-9 w-9 rounded-xl text-muted-foreground hover:text-foreground hover:bg-slate-100"
+              className="h-9 w-9 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06]"
             >
               <ArrowLeft className="w-4 h-4" />
             </Button>
@@ -1283,13 +1472,13 @@ function CheckoutContent() {
                 className="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"
               />
             </Link>
-            <div className="h-4 w-[1px] bg-border mx-1 hidden sm:block" />
-            <h1 className="text-sm md:text-base font-extrabold text-[#212121] hidden sm:block">
+            <div className="h-4 w-[1px] bg-slate-200 dark:bg-white/[0.1] mx-1 hidden sm:block" />
+            <h1 className="text-sm md:text-base font-extrabold font-headline text-slate-900 dark:text-white hidden sm:block">
               Checkout Pembelian
             </h1>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#00AA5B] bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200/60">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#00AA5B] bg-emerald-50 dark:bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-200/60 dark:border-emerald-500/25">
             <ShieldCheck className="w-4 h-4 text-[#00AA5B]" />
             <span className="hidden sm:inline">100% Transaksi Aman & Terenkripsi</span>
             <span className="sm:hidden">Aman & Terenkripsi</span>
@@ -1305,24 +1494,24 @@ function CheckoutContent() {
           <div className="lg:col-span-8 space-y-6">
 
             {/* CARD 1: DATA PEMBELI & DETAIL PESANAN (DIGABUNG) */}
-            <Card className="border-border bg-white rounded-2xl shadow-xs overflow-hidden">
-              <div className="p-4 sm:p-5 border-b border-border/60 bg-slate-50/50 flex items-center justify-between">
+            <Card className="border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-[#141414] rounded-2xl shadow-xs overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02] flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <User className="w-4 h-4 text-[#00AA5B]" />
-                  <h2 className="text-sm font-extrabold text-[#212121]">Data Pembeli & Detail Pesanan</h2>
+                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">Data Pembeli & Detail Pesanan</h2>
                 </div>
-                <Badge variant="outline" className="text-[10px] font-bold text-muted-foreground bg-white">
+                <Badge variant="outline" className="text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#1C1C1C] border-slate-200/80 dark:border-white/[0.09]">
                   Instan / Digital
                 </Badge>
               </div>
 
               <CardContent className="p-4 sm:p-6 space-y-6">
                 {/* Rincian Toko & Produk */}
-                <div className="space-y-3 pb-5 border-b border-border/60">
+                <div className="space-y-3 pb-5 border-b border-slate-100 dark:border-white/[0.06]">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     {/* Thumbnail & Info Produk */}
                     <div className="flex items-start gap-3.5 flex-1 min-w-0">
-                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-100 overflow-hidden border border-border/80 shrink-0">
+                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-100 dark:bg-white/[0.06] overflow-hidden border border-slate-200/80 dark:border-white/[0.08] shrink-0">
                         <Image
                           src={productImage}
                           alt={product?.title || "Produk"}
@@ -1331,31 +1520,35 @@ function CheckoutContent() {
                         />
                       </div>
                       <div className="space-y-1 min-w-0 flex-1">
-                        <h3 className="text-xs sm:text-sm font-bold text-[#212121] leading-snug line-clamp-2">
+                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">
                           {product?.title}
                         </h3>
-                        {selectedVariant && (
-                          <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-[#00AA5B] text-[10px] font-bold">
-                            <span>Varian: {selectedVariant}</span>
-                          </div>
-                        )}
-                        {activeFlashSale && (
-                          <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-50 text-red-600 text-[10px] font-extrabold border border-red-200">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src="/assets/icon/bolt.gif"
-                              alt="Flash Sale"
-                              className="w-3.5 h-3.5 object-contain shrink-0"
-                            />
-                            <span>Flash Sale Hemat {activeFlashSale.discountPercentage}%</span>
+                        {(selectedVariant || activeFlashSale) && (
+                          <div className="flex items-center flex-wrap gap-1.5 pt-0.5">
+                            {selectedVariant && (
+                              <span className="inline-flex items-center h-5 px-2 rounded-md bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/25 text-[#00AA5B] text-[10px] font-bold leading-none">
+                                Varian: {selectedVariant}
+                              </span>
+                            )}
+                            {activeFlashSale && (
+                              <span className="inline-flex items-center gap-1 h-5 px-2 rounded-md bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 text-[10px] font-extrabold border border-red-200/80 dark:border-red-500/25 leading-none">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src="/assets/icon/bolt.gif"
+                                  alt="Flash Sale"
+                                  className="w-3 h-3 object-contain shrink-0"
+                                />
+                                <span>Flash Sale Hemat {activeFlashSale.discountPercentage}%</span>
+                              </span>
+                            )}
                           </div>
                         )}
                         <div className="flex items-center gap-1.5 pt-0.5">
-                          <span className={cn("text-xs font-extrabold", activeFlashSale ? "text-red-600" : "text-[#00AA5B]")}>
+                          <span className={cn("text-xs font-extrabold tabular-nums", activeFlashSale ? "text-red-600 dark:text-red-400" : "text-[#00AA5B]")}>
                             Rp {unitPrice.toLocaleString("id-ID")}
                           </span>
                           {originalUnitPrice && originalUnitPrice > unitPrice && (
-                            <span className="text-[10px] text-muted-foreground line-through opacity-60">
+                            <span className="text-[10px] text-slate-400 line-through">
                               Rp {originalUnitPrice.toLocaleString("id-ID")}
                             </span>
                           )}
@@ -1363,19 +1556,19 @@ function CheckoutContent() {
                       </div>
                     </div>
 
-                    {/* Quantity Selector (Tanpa Subtotal) */}
-                    <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-border/60 shrink-0 self-end sm:self-center">
+                    {/* Quantity Selector */}
+                    <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-[#1C1C1C] p-1 rounded-xl border border-slate-200/70 dark:border-white/[0.08] shrink-0 self-end sm:self-center">
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
                         onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
                         disabled={quantity <= 1}
-                        className="h-7 w-7 rounded-lg text-slate-700 hover:bg-white disabled:opacity-30"
+                        className="h-7 w-7 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.08] disabled:opacity-30"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </Button>
-                      <span className="w-8 text-center text-xs font-extrabold text-[#212121]">
+                      <span className="w-8 text-center text-xs font-extrabold text-slate-900 dark:text-white tabular-nums">
                         {quantity}
                       </span>
                       <Button
@@ -1383,7 +1576,7 @@ function CheckoutContent() {
                         variant="ghost"
                         size="icon"
                         onClick={() => setQuantity((prev) => prev + 1)}
-                        className="h-7 w-7 rounded-lg text-slate-700 hover:bg-white"
+                        className="h-7 w-7 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.08]"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </Button>
@@ -1393,14 +1586,14 @@ function CheckoutContent() {
 
                 {/* Status Login Pengguna */}
                 {!user ? (
-                  <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-900">
+                  <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-900 dark:text-amber-200">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="h-9 w-9 rounded-xl bg-amber-100 flex items-center justify-center shrink-0 text-amber-700 shadow-2xs">
+                      <div className="h-9 w-9 rounded-xl bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center shrink-0 text-amber-700 dark:text-amber-400 shadow-2xs">
                         <Lock className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-black text-amber-950">Wajib Masuk Sebelum Melanjutkan</p>
-                        <p className="text-[11px] text-amber-800 leading-snug">
+                        <p className="text-xs font-black text-amber-950 dark:text-amber-300">Wajib Masuk Sebelum Melanjutkan</p>
+                        <p className="text-[11px] text-amber-800 dark:text-amber-200/80 leading-snug">
                           Masuk ke akun MarketPointID Anda agar transaksi tercatat aman dan lisensi produk dapat langsung diklaim.
                         </p>
                       </div>
@@ -1418,19 +1611,19 @@ function CheckoutContent() {
                     </Button>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200/60 flex items-center justify-between gap-2 text-emerald-900 text-xs">
+                  <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/25 flex items-center justify-between gap-2 text-emerald-900 dark:text-emerald-200 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="h-7 w-7 rounded-lg bg-emerald-100 flex items-center justify-center shrink-0 text-emerald-700">
+                      <div className="h-7 w-7 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center shrink-0 text-emerald-700 dark:text-emerald-400">
                         <CheckCircle2 className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 truncate">
-                        <p className="text-[11px] font-bold text-emerald-950 truncate">
+                        <p className="text-[11px] font-bold text-emerald-950 dark:text-emerald-200 truncate">
                           Masuk sebagai: <span className="font-black text-[#00AA5B]">{user.displayName || user.email}</span>
                         </p>
-                        <p className="text-[10px] text-emerald-700 truncate">{user.email}</p>
+                        <p className="text-[10px] text-emerald-700 dark:text-emerald-400/80 truncate">{user.email}</p>
                       </div>
                     </div>
-                    <Badge variant="outline" className="text-[9px] font-bold text-emerald-700 bg-emerald-100/60 border-emerald-300 shrink-0">
+                    <Badge variant="outline" className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/60 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/30 shrink-0">
                       Terverifikasi
                     </Badge>
                   </div>
@@ -1440,7 +1633,7 @@ function CheckoutContent() {
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-[#212121] flex items-center gap-1">
+                      <label className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1">
                         Nama Lengkap <span className="text-rose-500">*</span>
                       </label>
                       <div className="relative">
@@ -1448,14 +1641,14 @@ function CheckoutContent() {
                           placeholder="Contoh: Budi Santoso"
                           value={buyerName}
                           onChange={(e) => setBuyerName(e.target.value)}
-                          className="h-10 text-xs rounded-xl pl-9 bg-slate-50/50 focus:bg-white"
+                          className="h-10 text-xs rounded-xl pl-9 bg-slate-50/50 dark:bg-[#1C1C1C] border-slate-200/80 dark:border-white/[0.08] focus:bg-white dark:focus:bg-[#161616]"
                         />
-                        <User className="w-4 h-4 text-muted-foreground/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-[#212121] flex items-center gap-1">
+                      <label className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1">
                         Nomor WhatsApp / HP <span className="text-rose-500">*</span>
                       </label>
                       <div className="relative">
@@ -1463,15 +1656,15 @@ function CheckoutContent() {
                           placeholder="08123456789"
                           value={buyerPhone}
                           onChange={(e) => setBuyerPhone(e.target.value)}
-                          className="h-10 text-xs rounded-xl pl-9 bg-slate-50/50 focus:bg-white"
+                          className="h-10 text-xs rounded-xl pl-9 bg-slate-50/50 dark:bg-[#1C1C1C] border-slate-200/80 dark:border-white/[0.08] focus:bg-white dark:focus:bg-[#161616]"
                         />
-                        <Phone className="w-4 h-4 text-muted-foreground/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-[#212121] flex items-center gap-1">
+                    <label className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1">
                       Alamat Email (Pengiriman Lisensi / Data Produk)
                     </label>
                     <div className="relative">
@@ -1480,11 +1673,11 @@ function CheckoutContent() {
                         placeholder="nama@email.com"
                         value={buyerEmail}
                         onChange={(e) => setBuyerEmail(e.target.value)}
-                        className="h-10 text-xs rounded-xl pl-9 bg-slate-50/50 focus:bg-white"
+                        className="h-10 text-xs rounded-xl pl-9 bg-slate-50/50 dark:bg-[#1C1C1C] border-slate-200/80 dark:border-white/[0.08] focus:bg-white dark:focus:bg-[#161616]"
                       />
-                      <Mail className="w-4 h-4 text-muted-foreground/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
                       Bukti transaksi, kode lisensi atau invoice otomatis dikirimkan ke email ini.
                     </p>
                   </div>
@@ -1492,21 +1685,115 @@ function CheckoutContent() {
               </CardContent>
             </Card>
 
-            {/* CARD 3: METODE PEMBAYARAN (ACCORDION STYLE) */}
-            <Card className="border-border bg-white rounded-2xl shadow-xs overflow-hidden">
-              <div className="p-4 sm:p-5 border-b border-border/60 bg-slate-50/50 flex items-center justify-between">
+            {/* CARD 3: METODE PEMBAYARAN (SALDO + ACCORDION) */}
+            <Card className="border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-[#141414] rounded-2xl shadow-xs overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02] flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-[#00AA5B]" />
-                  <h2 className="text-sm font-extrabold text-[#212121]">Pilih Metode Pembayaran</h2>
+                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">Pilih Metode Pembayaran</h2>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold text-muted-foreground hidden sm:inline">
-                    <strong className="text-[#00AA5B]">{selectedMethod.name}</strong>
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hidden sm:inline">
+                    <strong className="text-[#00AA5B]">{selectedMethod?.name}</strong>
                   </span>
-                  <Badge variant="outline" className="text-[10px] font-bold text-[#00AA5B] bg-emerald-50 border-emerald-200">
+                  <Badge variant="outline" className="text-[10px] font-bold text-[#00AA5B] bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/25">
                     Otomatis Terverifikasi
                   </Badge>
                 </div>
+              </div>
+
+              {/* Dedicated MarketPoint Pay Wallet Balance Option */}
+              <div className="p-4 sm:px-6 border-b border-slate-100 dark:border-white/[0.06] bg-emerald-50/30 dark:bg-emerald-500/[0.04]">
+                {(() => {
+                  const isWalletSelected = selectedMethodId === "wallet_balance";
+                  const currentBalance = typeof pgBalance === "number" ? pgBalance : 0;
+                  const canAfford = Boolean(user && currentBalance >= grandTotal);
+                  return (
+                    <div
+                      onClick={() => {
+                        if (!user) {
+                          toast({
+                            title: "Masuk Diperlukan",
+                            description: "Masuk ke akun Anda untuk membayar dengan Saldo MarketPoint Pay.",
+                          });
+                          return;
+                        }
+                        if (!canAfford) {
+                          toast({
+                            variant: "destructive",
+                            title: "Saldo Belum Mencukupi",
+                            description: `Saldo Anda Rp ${currentBalance.toLocaleString("id-ID")}. Silakan Top Up terlebih dahulu atau pilih metode lain.`,
+                          });
+                          return;
+                        }
+                        setSelectedMethodId("wallet_balance");
+                      }}
+                      className={cn(
+                        "p-3.5 rounded-xl border-2 transition-all flex items-center justify-between gap-3 select-none",
+                        isWalletSelected
+                          ? "border-[#00AA5B] bg-[#00AA5B]/10 dark:bg-[#00AA5B]/15 ring-1 ring-[#00AA5B]/20 cursor-pointer"
+                          : canAfford
+                            ? "border-slate-200/80 dark:border-white/[0.1] bg-white dark:bg-[#1A1A1A] hover:border-[#00AA5B]/60 cursor-pointer"
+                            : "border-slate-200/70 dark:border-white/[0.07] bg-white/80 dark:bg-[#181818] opacity-85 cursor-pointer"
+                      )}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-500/25 flex items-center justify-center shrink-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src="/assets/icon/wallets.png" alt="Saldo MarketPoint Pay" className="w-6 h-6 object-contain" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="text-xs sm:text-[13px] font-extrabold text-slate-900 dark:text-white">
+                              Saldo MarketPoint Pay
+                            </p>
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-[#00AA5B] text-[9px] font-extrabold leading-none">
+                              BEBAS BIAYA • INSTAN
+                            </span>
+                          </div>
+                          {!user ? (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              Masuk akun untuk melihat dan menggunakan saldo Anda
+                            </p>
+                          ) : balanceLoading ? (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              Memuat saldo...
+                            </p>
+                          ) : (
+                            <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                              <p className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold tabular-nums">
+                                Saldo tersedia:{" "}
+                                <span className={cn("font-extrabold", canAfford ? "text-[#00AA5B]" : "text-rose-500")}>
+                                  Rp {currentBalance.toLocaleString("id-ID")}
+                                </span>
+                              </p>
+                              {!canAfford && (
+                                <Link
+                                  href="/wallet"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-[10.5px] font-bold text-[#00AA5B] hover:underline"
+                                >
+                                  + Top Up Saldo
+                                </Link>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div
+                        className={cn(
+                          "h-5 w-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors",
+                          isWalletSelected
+                            ? "border-[#00AA5B] bg-[#00AA5B]"
+                            : "border-slate-300 dark:border-slate-600"
+                        )}
+                      >
+                        {isWalletSelected && <Check className="w-3 h-3 text-white stroke-[3]" />}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <CardContent className="p-0">
@@ -1520,17 +1807,17 @@ function CheckoutContent() {
                       <AccordionItem
                         key={cat.id}
                         value={cat.id}
-                        className="border-b border-border/50 last:border-b-0"
+                        className="border-b border-slate-100 dark:border-white/[0.06] last:border-b-0"
                       >
                         <AccordionTrigger className="hover:no-underline py-4 sm:py-5 px-4 sm:px-6 w-full">
                           {/* Left: Icon & Title */}
                           <div className="flex items-center gap-3 min-w-0">
                             <cat.icon className="w-5 h-5 text-[#00AA5B] shrink-0" />
-                            <span className="text-xs sm:text-sm font-black tracking-wider text-[#2E3137] uppercase">
+                            <span className="text-xs sm:text-sm font-black tracking-wider text-slate-800 dark:text-slate-100 uppercase">
                               {cat.label}
                             </span>
                             {hasSelectedMethod && (
-                              <span className="hidden sm:inline-flex items-center gap-1 text-[9px] font-bold text-[#00AA5B] bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                              <span className="hidden sm:inline-flex items-center gap-1 text-[9px] font-bold text-[#00AA5B] bg-emerald-50 dark:bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/25">
                                 <Check className="w-2.5 h-2.5 stroke-[3]" /> Terpilih
                               </span>
                             )}
@@ -1559,7 +1846,7 @@ function CheckoutContent() {
                         </AccordionTrigger>
 
                         {/* Expanded Payment Options */}
-                        <AccordionContent className="px-4 sm:px-6 pb-4 pt-1 border-t border-slate-100/90 bg-slate-50/30">
+                        <AccordionContent className="px-4 sm:px-6 pb-4 pt-1 border-t border-slate-100/90 dark:border-white/[0.06] bg-slate-50/30 dark:bg-white/[0.015]">
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                             {cat.channels.map((method) => {
                               const isSelected = selectedMethod?.id === method.id;
@@ -1573,12 +1860,12 @@ function CheckoutContent() {
                                   className={cn(
                                     "relative p-3 rounded-xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 select-none",
                                     isSelected
-                                      ? "border-[#00AA5B] bg-[#00AA5B]/5 shadow-xs ring-1 ring-[#00AA5B]/20"
-                                      : "border-border/70 hover:border-slate-300 bg-white hover:bg-slate-50/70"
+                                      ? "border-[#00AA5B] bg-[#00AA5B]/5 dark:bg-[#00AA5B]/10 shadow-xs ring-1 ring-[#00AA5B]/20"
+                                      : "border-slate-200/80 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/[0.18] bg-white dark:bg-[#1A1A1A] hover:bg-slate-50/70 dark:hover:bg-[#222222]"
                                   )}
                                 >
                                   <div className="flex items-center gap-3 min-w-0">
-                                    <div className="h-8 w-14 flex items-center justify-center shrink-0">
+                                    <div className="h-8 w-14 flex items-center justify-center shrink-0 rounded-lg bg-white p-1">
                                       {meta?.logoUrl ? (
                                         <img
                                           src={meta.logoUrl}
@@ -1590,10 +1877,10 @@ function CheckoutContent() {
                                       )}
                                     </div>
                                     <div className="space-y-0.5 min-w-0">
-                                      <p className="text-xs font-bold text-[#212121] truncate">
+                                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                                         {method.name}
                                       </p>
-                                      <p className="text-[10px] font-semibold text-muted-foreground">
+                                      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                                         {feeInfo.feeAmount === 0 ? (
                                           <span className="text-[#00AA5B] font-bold">Bebas Biaya</span>
                                         ) : (
@@ -1608,7 +1895,7 @@ function CheckoutContent() {
                                       "h-5 w-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors",
                                       isSelected
                                         ? "border-[#00AA5B] bg-[#00AA5B]"
-                                        : "border-slate-300"
+                                        : "border-slate-300 dark:border-slate-600"
                                     )}
                                   >
                                     {isSelected && <Check className="w-3 h-3 text-white stroke-[3]" />}
@@ -1629,14 +1916,14 @@ function CheckoutContent() {
 
           {/* RIGHT COLUMN: Sticky Summary & Pay Button (4 Cols) */}
           <div className="lg:col-span-4 sticky top-24 space-y-4">
-            <Card className="border-border bg-white rounded-2xl shadow-md overflow-hidden">
-              <div className="p-4 sm:p-5 border-b border-border/60 bg-slate-50/50">
-                <h2 className="text-sm font-extrabold text-[#212121]">Ringkasan Pembayaran</h2>
+            <Card className="border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-[#141414] rounded-2xl shadow-md overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02]">
+                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">Ringkasan Pembayaran</h2>
               </div>
               <CardContent className="p-4 sm:p-5 space-y-4">
                 {/* Kode Promo Section */}
-                <div className="space-y-2 pb-3.5 border-b border-border/60">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#212121]">
+                <div className="space-y-2 pb-3.5 border-b border-slate-100 dark:border-white/[0.06]">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
                     <Tag className="w-3.5 h-3.5 text-[#00AA5B]" />
                     <span>Punya Kode Promo?</span>
                   </div>
@@ -1645,13 +1932,13 @@ function CheckoutContent() {
                       placeholder="Masukkan kode promo"
                       value={promoCode}
                       onChange={(e) => setPromoCode(e.target.value)}
-                      className="h-9 !text-[12px] rounded-xl bg-slate-50/70 focus:bg-white uppercase tracking-wider"
+                      className="h-9 !text-[12px] rounded-xl bg-slate-50/70 dark:bg-[#1C1C1C] border-slate-200/80 dark:border-white/[0.08] focus:bg-white dark:focus:bg-[#161616] uppercase tracking-wider"
                     />
                     <Button
                       type="button"
                       disabled={checkingPromo || !promoCode.trim()}
                       onClick={handleApplyPromo}
-                      className="h-9 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shrink-0 disabled:opacity-50"
+                      className="h-9 px-3.5 rounded-xl bg-slate-800 dark:bg-[#00AA5B] hover:bg-slate-900 dark:hover:bg-[#00924E] text-white font-bold text-xs shrink-0 disabled:opacity-50"
                     >
                       {checkingPromo ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1677,14 +1964,14 @@ function CheckoutContent() {
                 </div>
 
                 <div className="space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between text-muted-foreground">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                     <span>Total Harga ({quantity} Barang)</span>
-                    <span className="font-bold text-[#212121]">Rp {itemsSubtotal.toLocaleString("id-ID")}</span>
+                    <span className="font-bold text-slate-900 dark:text-white tabular-nums">Rp {itemsSubtotal.toLocaleString("id-ID")}</span>
                   </div>
 
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span>Biaya Layanan ({selectedMethod.name.split(" ")[0]})</span>
-                    <span className="font-bold text-[#212121]">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                    <span>Biaya Layanan ({selectedMethod?.name?.split(" ")[0] || "Bayar"})</span>
+                    <span className="font-bold text-slate-900 dark:text-white tabular-nums">
                       {paymentFee > 0 ? `Rp ${paymentFee.toLocaleString("id-ID")}` : "Gratis"}
                     </span>
                   </div>
@@ -1692,17 +1979,17 @@ function CheckoutContent() {
                   {appliedDiscount > 0 && (
                     <div className="flex items-center justify-between text-[#00AA5B] font-bold">
                       <span>Diskon Promo</span>
-                      <span>- Rp {appliedDiscount.toLocaleString("id-ID")}</span>
+                      <span className="tabular-nums">- Rp {appliedDiscount.toLocaleString("id-ID")}</span>
                     </div>
                   )}
 
-                  <div className="pt-2 border-t border-border/80 flex items-baseline justify-between">
+                  <div className="pt-2 border-t border-slate-100 dark:border-white/[0.08] flex items-baseline justify-between">
                     <div>
-                      <p className="text-xs font-bold text-[#212121]">Total Tagihan</p>
-                      <p className="text-[10px] text-muted-foreground">Sudah termasuk PPN</p>
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">Total Tagihan</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">Sudah termasuk PPN</p>
                     </div>
                     <div className="text-right">
-                      <span className="text-xl font-black text-[#00AA5B]">
+                      <span className="text-xl font-black text-[#00AA5B] tabular-nums">
                         Rp {grandTotal.toLocaleString("id-ID")}
                       </span>
                     </div>
@@ -1772,12 +2059,12 @@ function CheckoutContent() {
             </p>
           </div>
 
-          <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+          <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto bg-white dark:bg-[#141414]">
             {/* Total Amount Box */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-border/80 flex items-center justify-between">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#1C1C1C] border border-slate-200/80 dark:border-white/[0.08] flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Total Tagihan</p>
-                <p className="text-2xl font-black text-[#00AA5B]">
+                <p className="text-2xl font-black text-[#00AA5B] tabular-nums">
                   Rp {grandTotal.toLocaleString("id-ID")}
                 </p>
               </div>
@@ -1785,7 +2072,7 @@ function CheckoutContent() {
                 variant="outline"
                 size="sm"
                 onClick={() => handleCopy(grandTotal.toString(), "amount")}
-                className="h-8 rounded-xl text-xs font-bold gap-1 border-border bg-white"
+                className="h-8 rounded-xl text-xs font-bold gap-1 border-slate-200/80 dark:border-white/[0.1] bg-white dark:bg-[#141414]"
               >
                 {copiedField === "amount" ? <Check className="w-3.5 h-3.5 text-[#00AA5B]" /> : <Copy className="w-3.5 h-3.5" />}
                 Salin
@@ -1794,8 +2081,8 @@ function CheckoutContent() {
 
             {/* If QRIS */}
             {selectedMethod?.category === "QRIS" && (
-              <div className="flex flex-col items-center text-center space-y-3 p-4 rounded-2xl bg-white border border-border/80">
-                <p className="text-xs font-bold text-[#212121]">Pindai Kode QRIS di Bawah Ini:</p>
+              <div className="flex flex-col items-center text-center space-y-3 p-4 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-slate-200/80 dark:border-white/[0.08]">
+                <p className="text-xs font-bold text-slate-900 dark:text-white">Pindai Kode QRIS di Bawah Ini:</p>
 
                 {/* QR Code Container */}
                 <div className="p-3 bg-white border-2 border-slate-200 rounded-2xl shadow-sm">
@@ -1833,7 +2120,7 @@ function CheckoutContent() {
 
             {/* If Virtual Account */}
             {selectedMethod?.category === "VIRTUAL_ACCOUNT" && (
-              <div className="space-y-3 p-4 rounded-2xl bg-white border border-border/80">
+              <div className="space-y-3 p-4 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-slate-200/80 dark:border-white/[0.08]">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-muted-foreground">
                     Nomor Virtual Account:
@@ -1842,12 +2129,12 @@ function CheckoutContent() {
                   <img
                     src={ADMIN_CHANNEL_METADATA[selectedMethod?.id || ""]?.logoUrl || "/assets/payments/qris.png"}
                     alt={selectedMethod?.name}
-                    className="h-5 w-auto object-contain"
+                    className="h-5 w-auto object-contain bg-white rounded px-1"
                   />
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                  <span className="text-lg font-black tracking-wider text-[#212121]">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-white/[0.08] flex items-center justify-between">
+                  <span className="text-lg font-black tracking-wider text-slate-900 dark:text-white">
                     {invoiceData?.account_number || invoiceData?.paymentCode || "Membuat VA..."}
                   </span>
                   <Button
@@ -1865,7 +2152,7 @@ function CheckoutContent() {
 
             {/* If Retail Outlet */}
             {selectedMethod?.category === "RETAIL_OUTLET" && (
-              <div className="space-y-3 p-4 rounded-2xl bg-white border border-border/80">
+              <div className="space-y-3 p-4 rounded-2xl bg-white dark:bg-[#1A1A1A] border border-slate-200/80 dark:border-white/[0.08]">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-muted-foreground">
                     Kode Pembayaran di Kasir:
@@ -1874,12 +2161,12 @@ function CheckoutContent() {
                   <img
                     src={ADMIN_CHANNEL_METADATA[selectedMethod?.id || ""]?.logoUrl || "/assets/payments/alfamart.png"}
                     alt={selectedMethod?.name}
-                    className="h-5 w-auto object-contain"
+                    className="h-5 w-auto object-contain bg-white rounded px-1"
                   />
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                  <span className="text-lg font-black tracking-wider text-[#212121]">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-white/[0.08] flex items-center justify-between">
+                  <span className="text-lg font-black tracking-wider text-slate-900 dark:text-white">
                     {invoiceData?.payment_code || invoiceData?.paymentCode || "Membuat Kode..."}
                   </span>
                   <Button

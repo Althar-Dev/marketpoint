@@ -416,7 +416,7 @@ export default function DigiFlazzConfigPage() {
   if (!mounted) return null;
 
   return (
-    <main className="p-4 md:p-6 lg:p-8 space-y-6 bg-[#F9FAFB] min-h-screen">
+    <main className="p-4 md:p-6 lg:p-8 space-y-6 bg-white dark:bg-[#0A0A0A] min-h-screen">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

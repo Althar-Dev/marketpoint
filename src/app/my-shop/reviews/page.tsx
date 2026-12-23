@@ -396,62 +396,69 @@ export default function MerchantReviewsPage() {
 
   if (isLoadingInitial) {
     return (
-      <div className="flex-1 p-4 md:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <Skeleton className="h-7 w-48 rounded-lg" />
-            <Skeleton className="h-4 w-72 rounded-lg" />
+      <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
+        <div className="max-w-7xl mx-auto space-y-5">
+          <div className="hidden sm:flex items-center justify-between gap-4">
+            <div className="space-y-2">
+              <Skeleton className="h-7 w-48 rounded-lg" />
+              <Skeleton className="h-4 w-72 rounded-lg" />
+            </div>
+            <Skeleton className="h-9 w-28 rounded-xl" />
           </div>
-          <Skeleton className="h-9 w-28 rounded-lg" />
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-          <Skeleton className="h-48 md:col-span-4 rounded-2xl" />
-          <Skeleton className="h-48 md:col-span-5 rounded-2xl" />
-          <Skeleton className="h-48 md:col-span-3 rounded-2xl" />
-        </div>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <Skeleton className="h-48 md:col-span-4 rounded-2xl" />
+            <Skeleton className="h-48 md:col-span-5 rounded-2xl" />
+            <Skeleton className="h-48 md:col-span-3 rounded-2xl" />
+          </div>
 
-        <Skeleton className="h-14 w-full rounded-2xl" />
+          <Skeleton className="h-24 w-full rounded-2xl" />
 
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-36 w-full rounded-2xl" />
-          ))}
+          <div className="space-y-3.5">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-36 w-full rounded-2xl" />
+            ))}
+          </div>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <main className="flex-1 p-3.5 sm:p-5 md:p-6 lg:p-8 bg-[#F8FAFC]">
-      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
+    <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 pb-16">
 
         {/* Top Header Section */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-border shadow-xs">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] flex items-center justify-center">
-                <Star className="w-4 h-4 fill-[#00AA5B]" />
-              </div>
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-                Ulasan Pelanggan
+        <div className="flex items-center justify-between gap-3">
+          <div className="hidden sm:block space-y-1">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl lg:text-2xl font-headline font-bold tracking-tight text-foreground">
+                Ulasan Pembeli
               </h1>
-              <Badge className="bg-[#00AA5B]/10 text-[#00AA5B] hover:bg-[#00AA5B]/15 border-none font-bold text-[11px] px-2 py-0.5">
+              <Badge className="bg-[#00AA5B]/10 text-[#00AA5B] hover:bg-[#00AA5B]/15 border border-[#00AA5B]/20 font-bold text-[11px] px-2 py-0.5 tabular-nums">
                 {totalReviews} Total
               </Badge>
             </div>
-            <p className="text-xs text-muted-foreground font-normal">
+            <p className="text-xs sm:text-sm text-muted-foreground">
               Pantau kepuasan pembeli, tanggapi ulasan, dan tingkatkan reputasi toko Anda.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          {/* Mobile compact counter pill */}
+          <div className="flex sm:hidden items-center gap-2">
+            <Badge className="bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/20 font-bold text-[11px] px-2.5 py-1 rounded-xl tabular-nums">
+              <Star className="w-3 h-3 fill-[#00AA5B] mr-1" />
+              {avgRating} · {totalReviews} Ulasan
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={handleManualRefresh}
               disabled={isRefreshing || pgLoading}
-              className="h-8.5 rounded-xl text-xs font-semibold border-border hover:bg-slate-50 gap-1.5 cursor-pointer"
+              className="h-9 rounded-xl text-xs font-semibold border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] hover:bg-neutral-50 dark:hover:bg-white/[0.05] gap-1.5 cursor-pointer"
             >
               <RotateCw className={cn("w-3.5 h-3.5", (isRefreshing || pgLoading) && "animate-spin text-[#00AA5B]")} />
               <span>{isRefreshing ? "Menyinkronkan..." : "Sinkronkan"}</span>
@@ -460,9 +467,9 @@ export default function MerchantReviewsPage() {
             {shop?.slug && (
               <Button
                 asChild
-                variant="ghost"
+                variant="outline"
                 size="sm"
-                className="h-8.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-[#00AA5B] gap-1.5 cursor-pointer"
+                className="h-9 rounded-xl text-xs font-semibold border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] text-muted-foreground hover:text-[#00AA5B] hover:border-[#00AA5B]/40 gap-1.5 cursor-pointer"
               >
                 <Link href={`/${shop.slug}?tab=reviews`} target="_blank">
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -474,49 +481,49 @@ export default function MerchantReviewsPage() {
         </div>
 
         {/* Rating Statistics Dashboard */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 sm:gap-4">
           {/* Card 1: Score & Overall Satisfaction */}
-          <Card className="md:col-span-4 border-border border shadow-xs rounded-2xl bg-white overflow-hidden p-5 sm:p-6 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                  Skor Rating Toko
-                </span>
-                <span className="text-[11px] font-semibold text-[#00AA5B] bg-[#00AA5B]/10 px-2 py-0.5 rounded-full">
-                  {positiveRate}% Positif
-                </span>
-              </div>
+          <Card className="md:col-span-4 border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden p-4 sm:p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                Skor Rating Toko
+              </span>
+              <span className="text-[11px] font-bold text-[#00AA5B] bg-[#00AA5B]/10 border border-[#00AA5B]/20 px-2 py-0.5 rounded-full tabular-nums">
+                {positiveRate}% Positif
+              </span>
+            </div>
 
-              <div className="flex items-baseline gap-2 mb-2">
-                <span className="text-4xl sm:text-5xl font-black text-slate-900 tracking-tight">
+            <div className="flex-1 flex flex-col items-center justify-center py-5 text-center">
+              <div className="flex items-baseline justify-center gap-1.5 mb-2.5">
+                <span className="text-5xl sm:text-6xl font-headline font-black text-foreground tracking-tight leading-none tabular-nums">
                   {avgRating}
                 </span>
                 <span className="text-sm font-bold text-muted-foreground">/ 5.0</span>
               </div>
 
-              <div className="flex items-center gap-1.5 mb-3">
+              <div className="flex items-center justify-center gap-1.5">
                 {[1, 2, 3, 4, 5].map((s) => (
                   <Star
                     key={s}
                     className={cn(
-                      "w-4.5 h-4.5",
+                      "w-5 h-5",
                       s <= Math.round(Number(avgRating))
                         ? "text-[#FFC400] fill-[#FFC400]"
-                        : "text-slate-200 fill-slate-100"
+                        : "text-neutral-200 fill-neutral-100 dark:text-neutral-700 dark:fill-neutral-800"
                     )}
                   />
                 ))}
               </div>
             </div>
 
-            <div className="pt-3 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
+            <div className="pt-3 border-t border-border/60 dark:border-white/[0.06] flex items-center justify-between text-xs text-muted-foreground">
               <span>Berdasarkan ulasan pembeli</span>
-              <span className="font-bold text-slate-800">{totalReviews} Ulasan</span>
+              <span className="font-bold text-foreground tabular-nums">{totalReviews} Ulasan</span>
             </div>
           </Card>
 
           {/* Card 2: Star Distribution Bars */}
-          <Card className="md:col-span-5 border-border border shadow-xs rounded-2xl bg-white p-5 sm:p-6 flex flex-col justify-between">
+          <Card className="md:col-span-5 border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] p-4 sm:p-5 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
@@ -525,7 +532,7 @@ export default function MerchantReviewsPage() {
                 <span className="text-[11px] text-muted-foreground">Klik bar untuk filter</span>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {([5, 4, 3, 2, 1] as const).map((star) => {
                   const count = starCounts[star] || 0;
                   const pct = totalReviews > 0 ? Math.round((count / totalReviews) * 100) : 0;
@@ -536,24 +543,26 @@ export default function MerchantReviewsPage() {
                       key={star}
                       onClick={() => setActiveFilter(activeFilter === star ? "all" : star)}
                       className={cn(
-                        "w-full flex items-center gap-3 text-left py-1 px-1.5 rounded-lg transition-colors cursor-pointer group",
-                        isFiltered ? "bg-[#00AA5B]/10 font-bold" : "hover:bg-slate-50"
+                        "w-full flex items-center gap-3 text-left py-1 px-2 rounded-xl transition-colors cursor-pointer group",
+                        isFiltered
+                          ? "bg-[#00AA5B]/10 font-bold"
+                          : "hover:bg-neutral-50 dark:hover:bg-white/[0.04]"
                       )}
                     >
                       <div className="flex items-center gap-1 w-8 shrink-0">
-                        <span className="text-xs font-bold text-slate-800">{star}</span>
+                        <span className="text-xs font-bold text-foreground tabular-nums">{star}</span>
                         <Star className="w-3.5 h-3.5 text-[#FFC400] fill-[#FFC400]" />
                       </div>
 
                       <div className="flex-1">
                         <Progress
                           value={pct}
-                          className="h-2 rounded-full bg-slate-100"
+                          className="h-2 rounded-full bg-neutral-100 dark:bg-white/10"
                         />
                       </div>
 
-                      <span className="text-[11px] font-semibold text-slate-500 w-14 text-right">
-                        {count} <span className="text-[10px] text-muted-foreground">({pct}%)</span>
+                      <span className="text-[11px] font-semibold text-muted-foreground w-16 text-right tabular-nums">
+                        {count} <span className="text-[10px] opacity-75">({pct}%)</span>
                       </span>
                     </button>
                   );
@@ -563,157 +572,156 @@ export default function MerchantReviewsPage() {
           </Card>
 
           {/* Card 3: Reply Performance & Pending Counter */}
-          <Card className="md:col-span-3 border-border border shadow-xs rounded-2xl bg-white p-5 sm:p-6 flex flex-col justify-between">
+          <Card className="md:col-span-3 border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] p-4 sm:p-5 flex flex-col justify-between">
             <div>
               <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-3">
                 Respon Ulasan
               </span>
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
+              <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50/80 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/20">
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-semibold text-amber-800">Perlu Dibalas</p>
-                    <p className="text-2xl font-black text-amber-900">{needReplyCount}</p>
+                    <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">Perlu Dibalas</p>
+                    <p className="text-2xl font-headline font-black text-amber-900 dark:text-amber-400 tabular-nums">{needReplyCount}</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                    <MessageSquare className="w-4.5 h-4.5" />
+                  <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <MessageSquare className="w-4 h-4" />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20">
                   <div className="space-y-0.5">
-                    <p className="text-[11px] font-semibold text-emerald-800">Telah Dibalas</p>
-                    <p className="text-2xl font-black text-emerald-900">{repliedCount}</p>
+                    <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">Telah Dibalas</p>
+                    <p className="text-2xl font-headline font-black text-emerald-900 dark:text-emerald-400 tabular-nums">{repliedCount}</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-4.5 h-4.5" />
+                  <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-4 h-4" />
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
-              <span>Tingkat Balasan:</span>
-              <span className="font-bold text-[#00AA5B]">{replyRate}%</span>
+            <div className="pt-3 mt-3 border-t border-border/60 dark:border-white/[0.06] flex items-center justify-between text-xs text-muted-foreground">
+              <span>Tingkat Balasan</span>
+              <span className="font-bold text-[#00AA5B] tabular-nums">{replyRate}%</span>
             </div>
           </Card>
         </div>
 
-        {/* Filter Tabs, Search & Sort Bar */}
-        <div className="space-y-3 bg-white p-4 sm:p-4.5 rounded-2xl border border-border shadow-xs">
-          {/* Scrollable Filter Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-            <Button
-              variant={activeFilter === "all" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActiveFilter("all")}
-              className={cn(
-                "h-8 rounded-xl text-xs font-semibold shrink-0 cursor-pointer",
-                activeFilter === "all"
-                  ? "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white shadow-xs"
-                  : "border-border text-slate-700 hover:bg-slate-50"
-              )}
-            >
-              Semua ({totalReviews})
-            </Button>
-
-            <Button
-              variant={activeFilter === "need_reply" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActiveFilter("need_reply")}
-              className={cn(
-                "h-8 rounded-xl text-xs font-semibold shrink-0 cursor-pointer gap-1.5",
-                activeFilter === "need_reply"
-                  ? "bg-amber-600 hover:bg-amber-700 text-white shadow-xs"
-                  : "border-border text-slate-700 hover:bg-slate-50"
-              )}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              Perlu Dibalas ({needReplyCount})
-            </Button>
-
-            <Button
-              variant={activeFilter === "replied" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActiveFilter("replied")}
-              className={cn(
-                "h-8 rounded-xl text-xs font-semibold shrink-0 cursor-pointer gap-1.5",
-                activeFilter === "replied"
-                  ? "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white shadow-xs"
-                  : "border-border text-slate-700 hover:bg-slate-50"
-              )}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Sudah Dibalas ({repliedCount})
-            </Button>
-
-            {([5, 4, 3, 2, 1] as const).map((star) => (
+        {/* Unified Reviews Card: Filter Bar + List / Empty State */}
+        <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+          <div className="space-y-3 p-3.5 sm:p-5 border-b border-border/60 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+            {/* Scrollable Filter Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               <Button
-                key={star}
-                variant={activeFilter === star ? "default" : "outline"}
+                variant={activeFilter === "all" ? "default" : "outline"}
                 size="sm"
-                onClick={() => setActiveFilter(star)}
+                onClick={() => setActiveFilter("all")}
                 className={cn(
-                  "h-8 rounded-xl text-xs font-semibold shrink-0 cursor-pointer gap-1",
-                  activeFilter === star
-                    ? "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white shadow-xs"
-                    : "border-border text-slate-700 hover:bg-slate-50"
+                  "h-8 rounded-xl text-xs font-semibold shrink-0 cursor-pointer tabular-nums",
+                  activeFilter === "all"
+                    ? "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white border-transparent shadow-xs"
+                    : "border-border/70 dark:border-white/[0.08] bg-transparent text-muted-foreground hover:text-foreground hover:bg-neutral-50 dark:hover:bg-white/[0.05]"
                 )}
               >
-                <span>{star}</span>
-                <Star className="w-3 h-3 fill-current text-[#FFC400]" />
-                <span className="opacity-80">({starCounts[star] || 0})</span>
+                Semua ({totalReviews})
               </Button>
-            ))}
-          </div>
 
-          {/* Search & Sort Controls */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-border/60">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-              <Input
-                placeholder="Cari produk, pembeli, invoice, atau ulasan..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-9 pl-9 pr-8 rounded-xl border-border text-xs bg-slate-50/70 focus:bg-white"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-slate-800"
+              <Button
+                variant={activeFilter === "need_reply" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setActiveFilter("need_reply")}
+                className={cn(
+                  "h-8 rounded-xl text-xs font-semibold shrink-0 cursor-pointer gap-1.5 tabular-nums",
+                  activeFilter === "need_reply"
+                    ? "bg-amber-600 hover:bg-amber-700 text-white border-transparent shadow-xs"
+                    : "border-border/70 dark:border-white/[0.08] bg-transparent text-muted-foreground hover:text-foreground hover:bg-neutral-50 dark:hover:bg-white/[0.05]"
+                )}
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                Perlu Dibalas ({needReplyCount})
+              </Button>
+
+              <Button
+                variant={activeFilter === "replied" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setActiveFilter("replied")}
+                className={cn(
+                  "h-8 rounded-xl text-xs font-semibold shrink-0 cursor-pointer gap-1.5 tabular-nums",
+                  activeFilter === "replied"
+                    ? "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white border-transparent shadow-xs"
+                    : "border-border/70 dark:border-white/[0.08] bg-transparent text-muted-foreground hover:text-foreground hover:bg-neutral-50 dark:hover:bg-white/[0.05]"
+                )}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Sudah Dibalas ({repliedCount})
+              </Button>
+
+              {([5, 4, 3, 2, 1] as const).map((star) => (
+                <Button
+                  key={star}
+                  variant={activeFilter === star ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setActiveFilter(star)}
+                  className={cn(
+                    "h-8 rounded-xl text-xs font-semibold shrink-0 cursor-pointer gap-1 tabular-nums",
+                    activeFilter === star
+                      ? "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white border-transparent shadow-xs"
+                      : "border-border/70 dark:border-white/[0.08] bg-transparent text-muted-foreground hover:text-foreground hover:bg-neutral-50 dark:hover:bg-white/[0.05]"
+                  )}
                 >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+                  <span>{star}</span>
+                  <Star className="w-3 h-3 fill-current text-[#FFC400]" />
+                  <span className="opacity-80">({starCounts[star] || 0})</span>
+                </Button>
+              ))}
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground font-medium hidden sm:inline">
-                Urutkan:
-              </span>
-              <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
-                <SelectTrigger className="h-9 w-full sm:w-48 rounded-xl border-border text-xs font-semibold bg-white">
-                  <SelectValue placeholder="Urutan Ulasan" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-border">
-                  <SelectItem value="newest" className="text-xs">Terbaru</SelectItem>
-                  <SelectItem value="unreplied_first" className="text-xs">Belum Dibalas Dahulu</SelectItem>
-                  <SelectItem value="highest" className="text-xs">Rating Tertinggi (5★)</SelectItem>
-                  <SelectItem value="lowest" className="text-xs">Rating Terendah (1★)</SelectItem>
-                </SelectContent>
-              </Select>
+            {/* Search & Sort Controls */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2.5 border-t border-border/60 dark:border-white/[0.06]">
+              <div className="relative flex-1 sm:max-w-md">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                <Input
+                  placeholder="Cari produk, pembeli, invoice, atau ulasan..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-9 pl-9 pr-8 rounded-xl border-border/70 dark:border-white/[0.08] text-xs bg-white dark:bg-[#141414]"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground font-medium hidden sm:inline">
+                  Urutkan:
+                </span>
+                <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
+                  <SelectTrigger className="h-9 w-full sm:w-48 rounded-xl border-border/70 dark:border-white/[0.08] text-xs font-semibold bg-white dark:bg-[#141414]">
+                    <SelectValue placeholder="Urutan Ulasan" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414]">
+                    <SelectItem value="newest" className="text-xs">Terbaru</SelectItem>
+                    <SelectItem value="unreplied_first" className="text-xs">Belum Dibalas Dahulu</SelectItem>
+                    <SelectItem value="highest" className="text-xs">Rating Tertinggi (5★)</SelectItem>
+                    <SelectItem value="lowest" className="text-xs">Rating Terendah (1★)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Reviews List & Empty State */}
-        <div className="space-y-4">
           {filteredReviews.length === 0 ? (
-            <Card className="border-border border shadow-xs rounded-2xl bg-white p-12 text-center">
-              <div className="w-16 h-16 bg-slate-50 text-slate-300 rounded-2xl flex items-center justify-center mx-auto border border-border/80 mb-3">
-                <Star className="w-8 h-8 text-slate-300" />
+            <div className="p-10 sm:p-12 text-center">
+              <div className="w-14 h-14 bg-neutral-50 dark:bg-white/[0.04] text-muted-foreground rounded-2xl flex items-center justify-center mx-auto border border-border/70 dark:border-white/[0.08] mb-3.5">
+                <Star className="w-7 h-7 opacity-40" />
               </div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+              <h3 className="text-sm sm:text-base font-bold text-foreground">
                 {totalReviews === 0
                   ? "Belum Ada Ulasan Pembeli"
                   : "Tidak Ada Ulasan yang Sesuai"}
@@ -732,35 +740,35 @@ export default function MerchantReviewsPage() {
                       setActiveFilter("all");
                       setSearchQuery("");
                     }}
-                    className="h-8 rounded-xl text-xs font-semibold border-border cursor-pointer"
+                    className="h-9 rounded-xl text-xs font-semibold border-border/70 dark:border-white/[0.08] cursor-pointer"
                   >
                     Reset Filter
                   </Button>
                 </div>
               )}
-            </Card>
+            </div>
           ) : (
-            filteredReviews.map((review) => {
-              const ratingNum = Math.max(1, Math.min(5, Math.round(Number(review.rating) || 5)));
-              const isAnonymous = Boolean(review.isAnonymous);
-              const displayName = isAnonymous
-                ? "Pembeli Anonim"
-                : review.userName || "Pembeli MarketPointID";
+            <div className="divide-y divide-border/60 dark:divide-white/[0.06]">
+              {filteredReviews.map((review) => {
+                const ratingNum = Math.max(1, Math.min(5, Math.round(Number(review.rating) || 5)));
+                const isAnonymous = Boolean(review.isAnonymous);
+                const displayName = isAnonymous
+                  ? "Pembeli Anonim"
+                  : review.userName || "Pembeli MarketPointID";
 
-              return (
-                <Card
-                  key={review.id}
-                  className="border-border border shadow-xs rounded-2xl bg-white overflow-hidden hover:border-[#00AA5B]/40 transition-all"
-                >
-                  <CardContent className="p-4 sm:p-6 space-y-4">
+                return (
+                  <div
+                    key={review.id}
+                    className="p-4 sm:p-5 space-y-3.5 hover:bg-neutral-50/40 dark:hover:bg-white/[0.02] transition-colors"
+                  >
                     {/* Review Header: User & Rating */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10 rounded-xl border border-border shadow-xs shrink-0">
+                        <Avatar className="h-10 w-10 rounded-xl border border-border/70 dark:border-white/[0.08] shrink-0">
                           {review.userAvatar && !review.userAvatar.includes("duck") && !isAnonymous ? (
                             <AvatarImage src={review.userAvatar} referrerPolicy="no-referrer" />
                           ) : null}
-                          <AvatarFallback className="bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold">
+                          <AvatarFallback className="bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold rounded-xl">
                             {isAnonymous ? (
                               <User className="w-4 h-4 text-[#00AA5B]" />
                             ) : (
@@ -769,18 +777,18 @@ export default function MerchantReviewsPage() {
                           </AvatarFallback>
                         </Avatar>
 
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs sm:text-sm font-bold text-slate-900">
+                            <span className="text-xs sm:text-sm font-bold text-foreground truncate">
                               {displayName}
                             </span>
-                            <Badge className="bg-emerald-50 text-[#00AA5B] border-emerald-200/60 font-semibold text-[10px] px-1.5 py-0 h-4.5 gap-1">
+                            <Badge className="bg-emerald-50 dark:bg-emerald-500/10 text-[#00AA5B] border border-emerald-200/70 dark:border-emerald-500/20 font-semibold text-[10px] px-1.5 py-0 h-5 gap-1">
                               <CheckCircle2 className="w-2.5 h-2.5" />
                               Terverifikasi
                             </Badge>
                           </div>
 
-                          <div className="flex items-center gap-2 mt-0.5">
+                          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div className="flex items-center gap-0.5">
                               {[1, 2, 3, 4, 5].map((s) => (
                                 <Star
@@ -789,13 +797,13 @@ export default function MerchantReviewsPage() {
                                     "w-3.5 h-3.5",
                                     s <= ratingNum
                                       ? "text-[#FFC400] fill-[#FFC400]"
-                                      : "text-slate-200 fill-slate-100"
+                                      : "text-neutral-200 fill-neutral-100 dark:text-neutral-700 dark:fill-neutral-800"
                                   )}
                                 />
                               ))}
                             </div>
                             <span className="text-[11px] text-muted-foreground font-medium">
-                              • {formatDateDisplay(review.createdAt)}
+                              · {formatDateDisplay(review.createdAt)}
                             </span>
                           </div>
                         </div>
@@ -806,7 +814,7 @@ export default function MerchantReviewsPage() {
                         <div className="flex items-center gap-1.5 self-start sm:self-auto">
                           <button
                             onClick={() => handleCopyInvoice(review.invoiceNumber!)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-border text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-50 dark:bg-[#0F0F0F] hover:bg-neutral-100 dark:hover:bg-white/[0.06] border border-border/70 dark:border-white/[0.08] text-[11px] font-mono font-semibold text-foreground/80 transition-colors cursor-pointer"
                             title="Klik untuk salin invoice"
                           >
                             <span>{review.invoiceNumber}</span>
@@ -822,21 +830,21 @@ export default function MerchantReviewsPage() {
 
                     {/* Product Chip */}
                     {review.productName && (
-                      <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50/80 border border-border/80 w-fit max-w-full">
-                        <div className="h-6 w-6 rounded-lg bg-white border border-border flex items-center justify-center shrink-0">
+                      <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-neutral-50 dark:bg-[#0F0F0F] border border-border/60 dark:border-white/[0.06] w-fit max-w-full">
+                        <div className="h-6 w-6 rounded-lg bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] flex items-center justify-center shrink-0">
                           <Package className="w-3.5 h-3.5 text-[#00AA5B]" />
                         </div>
                         {review.productId && review.productId !== "general" ? (
                           <Link
                             href={`/products/${review.productId}`}
                             target="_blank"
-                            className="text-[11px] font-semibold text-slate-800 hover:text-[#00AA5B] truncate max-w-[280px] sm:max-w-md inline-flex items-center gap-1"
+                            className="text-[11px] font-semibold text-foreground hover:text-[#00AA5B] truncate max-w-[240px] sm:max-w-md inline-flex items-center gap-1"
                           >
-                            <span>{review.productName}</span>
+                            <span className="truncate">{review.productName}</span>
                             <ExternalLink className="w-2.5 h-2.5 opacity-60 shrink-0" />
                           </Link>
                         ) : (
-                          <span className="text-[11px] font-semibold text-slate-800 truncate max-w-[280px] sm:max-w-md">
+                          <span className="text-[11px] font-semibold text-foreground truncate max-w-[240px] sm:max-w-md">
                             {review.productName}
                           </span>
                         )}
@@ -844,7 +852,7 @@ export default function MerchantReviewsPage() {
                     )}
 
                     {/* Review Comment Content */}
-                    <div className="text-slate-800 text-xs sm:text-[13px] leading-relaxed font-normal bg-white">
+                    <div className="text-foreground/90 text-xs sm:text-[13px] leading-relaxed font-normal">
                       {review.comment ? (
                         <p className="whitespace-pre-line">&quot;{review.comment}&quot;</p>
                       ) : (
@@ -856,28 +864,28 @@ export default function MerchantReviewsPage() {
 
                     {/* Seller Reply Box OR Reply Action Button */}
                     {review.sellerReply ? (
-                      <div className="mt-3 p-3.5 sm:p-4 rounded-xl bg-slate-50/90 border-l-4 border-[#00AA5B] border-y border-r border-border/60 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <div className="h-5 w-5 rounded-md bg-[#00AA5B] flex items-center justify-center text-white">
+                      <div className="mt-2 p-3.5 sm:p-4 rounded-xl bg-[#FAFAFA] dark:bg-[#0F0F0F] border border-border/60 dark:border-white/[0.06] border-l-4 border-l-[#00AA5B] space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="h-5 w-5 rounded-md bg-[#00AA5B] flex items-center justify-center text-white shrink-0">
                               <Store className="w-3 h-3" />
                             </div>
-                            <span className="text-xs font-bold text-[#00AA5B]">
+                            <span className="text-xs font-bold text-[#00AA5B] truncate">
                               Respon Toko Anda
                             </span>
                             {review.sellerRepliedAt && (
-                              <span className="text-[10px] text-muted-foreground font-medium hidden sm:inline">
-                                • {formatDateDisplay(review.sellerRepliedAt)}
+                              <span className="text-[10px] text-muted-foreground font-medium hidden sm:inline shrink-0">
+                                · {formatDateDisplay(review.sellerRepliedAt)}
                               </span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 shrink-0">
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => handleOpenReplyModal(review)}
-                              className="h-7 px-2 text-[11px] font-semibold text-slate-600 hover:text-[#00AA5B] hover:bg-white rounded-lg cursor-pointer"
+                              className="h-7 px-2 text-[11px] font-semibold text-muted-foreground hover:text-[#00AA5B] hover:bg-neutral-100 dark:hover:bg-white/[0.06] rounded-lg cursor-pointer"
                             >
                               Edit
                             </Button>
@@ -888,39 +896,39 @@ export default function MerchantReviewsPage() {
                                 setReviewToDeleteReply(review);
                                 setDeleteConfirmOpen(true);
                               }}
-                              className="h-7 px-2 text-[11px] font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
+                              className="h-7 px-2 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg cursor-pointer"
                             >
                               Hapus
                             </Button>
                           </div>
                         </div>
 
-                        <p className="text-xs text-slate-700 leading-relaxed font-medium whitespace-pre-line">
+                        <p className="text-xs text-foreground/85 leading-relaxed font-medium whitespace-pre-line">
                           {review.sellerReply}
                         </p>
                       </div>
                     ) : (
-                      <div className="pt-2 flex items-center gap-2">
+                      <div className="pt-1 flex flex-wrap items-center gap-2.5">
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => handleOpenReplyModal(review)}
-                          className="h-8 px-3.5 rounded-xl text-xs font-semibold border-[#00AA5B] text-[#00AA5B] hover:bg-[#00AA5B] hover:text-white transition-all gap-1.5 cursor-pointer shadow-2xs"
+                          className="h-8 px-3.5 rounded-xl text-xs font-semibold border-[#00AA5B]/60 text-[#00AA5B] bg-transparent hover:bg-[#00AA5B] hover:text-white transition-all gap-1.5 cursor-pointer"
                         >
                           <Reply className="w-3.5 h-3.5" />
                           <span>Balas Ulasan</span>
                         </Button>
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-[11px] text-muted-foreground hidden sm:inline">
                           Balasan Anda membantu membangun kepercayaan calon pembeli.
                         </span>
                       </div>
                     )}
-                  </CardContent>
-                </Card>
-              );
-            })
+                  </div>
+                );
+              })}
+            </div>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* Modal Balas / Edit Balasan Ulasan */}
@@ -933,10 +941,10 @@ export default function MerchantReviewsPage() {
           }
         }}
       >
-        <DialogContent className="w-[94vw] sm:max-w-lg max-h-[85vh] sm:max-h-[88vh] flex flex-col p-0 rounded-2xl bg-white border border-border shadow-xl overflow-hidden">
-          <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border/60 shrink-0 text-left">
-            <DialogTitle className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#00AA5B]" />
+        <DialogContent className="w-[calc(100%-24px)] sm:max-w-lg max-h-[90dvh] flex flex-col p-0 rounded-2xl bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] shadow-xl overflow-hidden">
+          <DialogHeader className="p-4 sm:p-5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06] shrink-0 text-left">
+            <DialogTitle className="text-sm sm:text-base font-headline font-bold text-foreground flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-[#00AA5B]" />
               {selectedReview?.sellerReply ? "Edit Balasan Ulasan" : "Balas Ulasan Pembeli"}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -947,9 +955,9 @@ export default function MerchantReviewsPage() {
           {selectedReview && (
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
               {/* Review Context Box */}
-              <div className="p-3 sm:p-3.5 bg-slate-50 rounded-xl border border-border/80 space-y-2">
+              <div className="p-3 sm:p-3.5 bg-neutral-50 dark:bg-[#0F0F0F] rounded-xl border border-border/60 dark:border-white/[0.06] space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-800">
+                  <span className="font-bold text-foreground">
                     {selectedReview.isAnonymous
                       ? "Pembeli Anonim"
                       : selectedReview.userName || "Pembeli MarketPointID"}
@@ -962,7 +970,7 @@ export default function MerchantReviewsPage() {
                           "w-3 h-3",
                           s <= Math.round(Number(selectedReview.rating) || 5)
                             ? "text-[#FFC400] fill-[#FFC400]"
-                            : "text-slate-200 fill-slate-100"
+                            : "text-neutral-200 fill-neutral-100 dark:text-neutral-700 dark:fill-neutral-800"
                         )}
                       />
                     ))}
@@ -975,19 +983,19 @@ export default function MerchantReviewsPage() {
                   </p>
                 )}
 
-                <p className="text-xs text-slate-700 italic leading-relaxed">
+                <p className="text-xs text-foreground/85 italic leading-relaxed">
                   &quot;{selectedReview.comment || "Tidak ada komentar tertulis."}&quot;
                 </p>
               </div>
 
               {/* Quick Template Buttons */}
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                  <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
                     Template Balasan Cepat
                   </label>
-                  <span className="text-[10px] text-muted-foreground font-normal">
-                    Pilih untuk mengisi otomatis
+                  <span className="text-[10px] text-muted-foreground">
+                    Klik untuk mengisi otomatis
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1001,22 +1009,22 @@ export default function MerchantReviewsPage() {
                         className={cn(
                           "w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between group",
                           isSelected
-                            ? "bg-[#00AA5B]/10 border-[#00AA5B] text-slate-900 shadow-2xs"
-                            : "bg-slate-50 hover:bg-white hover:border-[#00AA5B]/50 border-border text-slate-700"
+                            ? "bg-[#00AA5B]/10 border-[#00AA5B] text-foreground"
+                            : "bg-neutral-50 dark:bg-[#0F0F0F] hover:border-[#00AA5B]/50 border-border/60 dark:border-white/[0.06] text-foreground/85"
                         )}
                       >
                         <div className="flex items-center justify-between w-full mb-1">
                           <span
                             className={cn(
-                              "text-[10px] font-bold tracking-tight",
-                              isSelected ? "text-[#00AA5B]" : "text-slate-900 group-hover:text-[#00AA5B]"
+                              "text-[11px] font-bold tracking-tight",
+                              isSelected ? "text-[#00AA5B]" : "text-foreground group-hover:text-[#00AA5B]"
                             )}
                           >
                             {tmpl.title}
                           </span>
-                          {isSelected && <Check className="w-3 h-3 text-[#00AA5B] shrink-0" />}
+                          {isSelected && <Check className="w-3.5 h-3.5 text-[#00AA5B] shrink-0" />}
                         </div>
-                        <p className="text-[11px] text-slate-600 leading-snug">
+                        <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">
                           &quot;{tmpl.text}&quot;
                         </p>
                       </button>
@@ -1028,10 +1036,10 @@ export default function MerchantReviewsPage() {
               {/* Reply Textarea */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                  <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                     Tanggapan Toko Anda
                   </label>
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-[10px] text-muted-foreground tabular-nums">
                     {replyText.length} / 500 karakter
                   </span>
                 </div>
@@ -1041,13 +1049,13 @@ export default function MerchantReviewsPage() {
                   maxLength={500}
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
-                  className="text-xs rounded-xl border-border resize-none focus-visible:ring-[#00AA5B]"
+                  className="text-xs rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] resize-none focus-visible:ring-[#00AA5B]"
                 />
               </div>
             </div>
           )}
 
-          <DialogFooter className="p-3.5 sm:p-4 border-t border-border/60 bg-slate-50/70 shrink-0 flex flex-row items-center justify-end gap-2">
+          <DialogFooter className="p-3.5 sm:p-4 border-t border-border/60 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] shrink-0 flex flex-row items-center justify-end gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -1056,7 +1064,7 @@ export default function MerchantReviewsPage() {
                 setReplyText("");
               }}
               disabled={isSubmittingReply}
-              className="h-8 text-xs font-semibold rounded-xl border-border cursor-pointer"
+              className="h-9 text-xs font-semibold rounded-xl border-border/70 dark:border-white/[0.08] cursor-pointer"
             >
               Batal
             </Button>
@@ -1064,7 +1072,7 @@ export default function MerchantReviewsPage() {
               size="sm"
               disabled={isSubmittingReply || !replyText.trim()}
               onClick={handleSubmitReply}
-              className="h-8 text-xs font-bold bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white rounded-xl shadow-xs cursor-pointer gap-1.5"
+              className="h-9 text-xs font-bold bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white rounded-xl shadow-xs cursor-pointer gap-1.5"
             >
               {isSubmittingReply ? (
                 <>
@@ -1084,10 +1092,10 @@ export default function MerchantReviewsPage() {
 
       {/* Confirmation Dialog for Deleting Reply */}
       <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <DialogContent className="w-[94vw] sm:max-w-md max-h-[85vh] rounded-2xl bg-white p-5 border border-border">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <AlertCircle className="w-4.5 h-4.5 text-red-600" />
+        <DialogContent className="w-[calc(100%-24px)] sm:max-w-md max-h-[90dvh] rounded-2xl bg-white dark:bg-[#141414] p-0 border border-border/70 dark:border-white/[0.08] overflow-hidden">
+          <DialogHeader className="p-4 sm:p-5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06] text-left">
+            <DialogTitle className="text-sm sm:text-base font-headline font-bold text-foreground flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400" />
               Hapus Balasan Ulasan?
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground pt-1">
@@ -1095,12 +1103,12 @@ export default function MerchantReviewsPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter className="pt-4 flex flex-row items-center justify-end gap-2">
+          <DialogFooter className="p-3.5 sm:p-4 flex flex-row items-center justify-end gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setDeleteConfirmOpen(false)}
-              className="text-xs font-semibold rounded-xl border-border cursor-pointer"
+              className="h-9 text-xs font-semibold rounded-xl border-border/70 dark:border-white/[0.08] cursor-pointer"
             >
               Batal
             </Button>
@@ -1108,7 +1116,7 @@ export default function MerchantReviewsPage() {
               variant="destructive"
               size="sm"
               onClick={handleConfirmDeleteReply}
-              className="text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-xs cursor-pointer"
+              className="h-9 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-xs cursor-pointer"
             >
               Ya, Hapus Balasan
             </Button>

@@ -33,8 +33,12 @@ import {
   Loader2,
   Package,
   Trash2,
-  AlertTriangle
+  AlertTriangle,
+  Clock,
+  ShieldAlert,
+  Award,
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -73,6 +77,10 @@ interface AdminShopRow {
   totalReviews: number;
   planId: string;
   planName: string;
+  settlementPartnerApproved?: boolean;
+  isRiskRestricted?: boolean;
+  settlementDaysOverride?: number | null;
+  riskNote?: string;
 }
 
 const ITEMS_PER_PAGE = 15;
@@ -88,6 +96,14 @@ export default function AdminShopsPage() {
   const [deleteCandidate, setDeleteCandidate] = useState<AdminShopRow | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // State Modal Kurasi Settlement & Risk Control
+  const [curationShop, setCurationShop] = useState<AdminShopRow | null>(null);
+  const [curationPartnerApproved, setCurationPartnerApproved] = useState(false);
+  const [curationRestricted, setCurationRestricted] = useState(false);
+  const [curationOverrideDays, setCurationOverrideDays] = useState("");
+  const [curationRiskNote, setCurationRiskNote] = useState("");
+  const [isSavingCuration, setIsSavingCuration] = useState(false);
 
   const [apiShops, setApiShops] = useState<AdminShopRow[]>([]);
   const [fsShops, setFsShops] = useState<Record<string, any>>({});
@@ -202,6 +218,10 @@ export default function AdminShopsPage() {
         totalReviews: existing?.totalReviews ?? 0,
         planId: existing?.planId || fs.subscription?.planId || "free",
         planName: existing?.planName || fs.subscription?.planName || "Free",
+        settlementPartnerApproved: Boolean(fs.settlementPartnerApproved || fs.isOfficialPartner),
+        isRiskRestricted: Boolean(fs.isRiskRestricted),
+        settlementDaysOverride: fs.settlementDaysOverride ? Number(fs.settlementDaysOverride) : null,
+        riskNote: typeof fs.riskNote === "string" ? fs.riskNote : "",
       });
     }
 
@@ -332,6 +352,115 @@ export default function AdminShopsPage() {
     }
   };
 
+  const openCurationModal = (shop: AdminShopRow) => {
+    setCurationShop(shop);
+    setCurationPartnerApproved(Boolean(shop.settlementPartnerApproved));
+    setCurationRestricted(Boolean(shop.isRiskRestricted));
+    setCurationOverrideDays(shop.settlementDaysOverride ? String(shop.settlementDaysOverride) : "");
+    setCurationRiskNote(shop.riskNote || "");
+  };
+
+  const handleSaveCuration = async () => {
+    if (!user || !curationShop) return;
+    setIsSavingCuration(true);
+    try {
+      const token = await user.getIdToken();
+      const parsedOverride = curationOverrideDays.trim() ? Number(curationOverrideDays.trim()) : null;
+      if (parsedOverride !== null && (Number.isNaN(parsedOverride) || parsedOverride < 2 || parsedOverride > 60)) {
+        toast({
+          variant: "destructive",
+          title: "Override Masa Tahan Tidak Valid",
+          description: "Isi antara 2 sampai 60 hari, atau kosongkan untuk perhitungan otomatis.",
+        });
+        setIsSavingCuration(false);
+        return;
+      }
+
+      const res = await fetch("/api/admin/shops", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          shopId: curationShop.id,
+          settlementPartnerApproved: curationRestricted ? false : curationPartnerApproved,
+          isRiskRestricted: curationRestricted,
+          settlementDaysOverride: parsedOverride,
+          riskNote: curationRiskNote,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Gagal menyimpan pengaturan settlement & risiko.");
+      }
+
+      toast({
+        title: "Kurasi Settlement Disimpan",
+        description: `Pengaturan settlement & risiko untuk ${curationShop.name} berhasil diperbarui.`,
+      });
+      setCurationShop(null);
+      await fetchShopAggregations(true);
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal menyimpan kurasi",
+        description: err.message,
+      });
+    } finally {
+      setIsSavingCuration(false);
+    }
+  };
+
+  const getShopSettlementPreview = (s: AdminShopRow) => {
+    if ((s.planId || "").toLowerCase() === "admin") {
+      return {
+        label: "Admin Store",
+        days: 0,
+        badgeClass: "bg-amber-50 text-amber-700 border-amber-300",
+      };
+    }
+    if (s.isRiskRestricted) {
+      return {
+        label: "Restricted",
+        days: s.settlementDaysOverride || 15,
+        badgeClass: "bg-red-50 text-red-700 border-red-200",
+      };
+    }
+    const ageDays = s.createdAt
+      ? Math.max(0, Math.floor((Date.now() - new Date(s.createdAt).getTime()) / (24 * 60 * 60 * 1000)))
+      : 0;
+    const isSub = s.isVerified || s.isOfficial || ["plus", "pro", "prime", "admin"].includes((s.planId || "").toLowerCase());
+    const rating = s.totalReviews > 0 ? s.ratingAvg : 5.0;
+
+    if (s.settlementPartnerApproved && (s.isOfficial || s.planId === "prime") && s.totalOrders >= 100 && ageDays >= 60 && rating >= 4.9) {
+      return {
+        label: "Priority",
+        days: s.settlementDaysOverride || 2,
+        badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
+      };
+    }
+    if (s.totalOrders >= (isSub ? 30 : 50) && ageDays >= 30 && rating >= 4.8) {
+      return {
+        label: "Express",
+        days: s.settlementDaysOverride || 3,
+        badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      };
+    }
+    if (s.totalOrders >= 10 && ageDays >= 14 && rating >= 4.5) {
+      return {
+        label: "Standard",
+        days: s.settlementDaysOverride || (isSub ? 4 : 5),
+        badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
+      };
+    }
+    return {
+      label: "Reguler",
+      days: s.settlementDaysOverride || 7,
+      badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
+    };
+  };
+
   const handleExportCsv = () => {
     const headers = ["ID", "Nama Toko", "Slug", "Status", "Paket", "Produk", "Terjual", "Kota", "Terdaftar"];
     const rows = filteredShops.map((s) => [
@@ -358,403 +487,590 @@ export default function AdminShopsPage() {
   if (!mounted) return null;
 
   return (
-    <main className="p-3 md:p-6 lg:p-8 space-y-5 md:space-y-6 bg-[#F9FAFB] min-h-screen">
-      {/* Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="hidden md:block">
-          <h2 className="text-base md:text-lg font-medium tracking-tight text-[#212121]">
-            Manajemen Toko
-          </h2>
-          <p className="text-[10px] md:text-[11px] text-muted-foreground font-medium">
-            Data realtime seluruh merchant Firestore & metrik transaksi PostgreSQL VPS.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+    <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 pb-16">
+        {/* Header Section */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="hidden sm:block space-y-1">
+            <h2 className="text-xl lg:text-2xl font-headline font-bold tracking-tight text-foreground">
+              Manajemen Toko
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              Data realtime seluruh merchant Firestore & metrik transaksi PostgreSQL VPS.
+            </p>
+          </div>
           <Button
             variant="outline"
             onClick={() => fetchShopAggregations(true)}
             disabled={loading || refreshing}
-            className="h-8 px-4 rounded-lg bg-white border-border/50 text-[10px] font-medium gap-2 cursor-pointer"
+            className="h-9 px-3.5 rounded-xl bg-white dark:bg-[#141414] border-border/70 dark:border-white/[0.08] text-xs font-semibold gap-1.5 ml-auto sm:ml-0 cursor-pointer"
           >
-            <RefreshCw className={cn("w-3 h-3", (loading || refreshing) && "animate-spin")} />
+            <RefreshCw className={cn("w-3.5 h-3.5", (loading || refreshing) && "animate-spin text-[#00AA5B]")} />
             {refreshing ? "Menyegarkan..." : "Segarkan Data"}
           </Button>
         </div>
-      </div>
 
-      {/* Stats Overview */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        {[
-          { label: "Total Toko", value: stats.totalShops.toLocaleString("id-ID"), icon: Store, bg: "bg-green-50", color: "text-[#00AA5B]" },
-          { label: "Toko Aktif", value: stats.activeShops.toLocaleString("id-ID"), icon: Zap, bg: "bg-green-50", color: "text-[#00AA5B]" },
-          { label: "Toko Baru (30 Hari)", value: `+${stats.newLast30Days}`, icon: Plus, bg: "bg-blue-50", color: "text-blue-600" },
-          { label: "Official & Verified", value: stats.officialVerified.toLocaleString("id-ID"), icon: ShieldCheck, bg: "bg-emerald-50", color: "text-emerald-600" },
-        ].map((stat, idx) => (
-          <Card key={idx} className="border-border/50 shadow-sm rounded-xl md:rounded-2xl bg-white overflow-hidden">
-            <CardContent className="p-3.5 md:p-5 flex flex-col justify-between h-full">
-              <div className="flex items-center justify-between mb-2">
-                <div className={cn("p-1.5 rounded-lg", stat.bg)}>
-                  <stat.icon className={cn("w-3.5 h-3.5", stat.color)} />
+        {/* Stats Overview */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+          {[
+            { label: "Total Toko", value: stats.totalShops.toLocaleString("id-ID"), icon: Store, bg: "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/20", color: "text-[#00AA5B]" },
+            { label: "Toko Aktif", value: stats.activeShops.toLocaleString("id-ID"), icon: Zap, bg: "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/20", color: "text-[#00AA5B]" },
+            { label: "Toko Baru (30 Hari)", value: `+${stats.newLast30Days}`, icon: Plus, bg: "bg-blue-50 dark:bg-blue-500/10 border-blue-200/70 dark:border-blue-500/20", color: "text-blue-600 dark:text-blue-400" },
+            { label: "Official & Verified", value: stats.officialVerified.toLocaleString("id-ID"), icon: ShieldCheck, bg: "bg-purple-50 dark:bg-purple-500/10 border-purple-200/70 dark:border-purple-500/20", color: "text-purple-600 dark:text-purple-400" },
+          ].map((stat, idx) => (
+            <Card key={idx} className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+              <CardContent className="p-3.5 sm:p-5 flex flex-col justify-between h-full">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider truncate">
+                    {stat.label}
+                  </p>
+                  <div className={cn("p-1.5 rounded-xl border shrink-0", stat.bg)}>
+                    <stat.icon className={cn("w-4 h-4", stat.color)} />
+                  </div>
                 </div>
-              </div>
-              <div>
-                <p className="text-[8px] md:text-[9px] font-medium text-muted-foreground uppercase tracking-widest">
-                  {stat.label}
-                </p>
                 {loading ? (
-                  <Skeleton className="h-6 w-14 mt-1 rounded" />
+                  <Skeleton className="h-7 w-14 rounded-md" />
                 ) : (
-                  <p className="text-sm md:text-lg font-medium text-[#212121] tracking-tight mt-0.5">
+                  <p className="text-xl sm:text-2xl font-headline font-black text-foreground tracking-tight tabular-nums">
                     {stat.value}
                   </p>
                 )}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Filters & Search */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-3 rounded-xl border border-border/50 shadow-sm">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/50" />
-          <Input
-            placeholder="Cari nama toko, slug, kota, atau ID..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-8 pl-9 rounded-lg bg-slate-50/50 border-border/50 text-[10px] md:text-[11px] focus:ring-[#00AA5B]/10"
-          />
+              </CardContent>
+            </Card>
+          ))}
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
-          <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-            <SelectTrigger className="h-8 w-32 md:w-36 rounded-lg border-border/50 bg-white text-[10px] font-medium">
-              <Globe className="w-3 h-3 mr-1.5 opacity-50 shrink-0" />
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-border">
-              <SelectItem value="all" className="text-[10px]">Semua Status</SelectItem>
-              <SelectItem value="ACTIVE" className="text-[10px]">Aktif</SelectItem>
-              <SelectItem value="SUSPENDED" className="text-[10px]">Ditangguhkan</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            onClick={handleExportCsv}
-            disabled={filteredShops.length === 0}
-            className="h-8 px-3 rounded-lg border-border/50 text-[10px] font-medium gap-1.5 hover:bg-slate-50 transition-colors cursor-pointer"
-          >
-            <Download className="w-3 h-3" />
-            Ekspor CSV
-          </Button>
-        </div>
-      </div>
 
-      {/* Shops Table */}
-      <Card className="border-border/50 shadow-sm rounded-xl md:rounded-2xl bg-white overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="bg-slate-50/50 border-b border-border/50">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest px-6 h-10">
-                  Toko & Paket
-                </TableHead>
-                <TableHead className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest h-10">
-                  Status
-                </TableHead>
-                <TableHead className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest h-10">
-                  Produk & Penjualan
-                </TableHead>
-                <TableHead className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest h-10">
-                  Lokasi & Terdaftar
-                </TableHead>
-                <TableHead className="text-[9px] font-medium text-muted-foreground uppercase tracking-widest text-right px-6 h-10">
-                  Aksi
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                [1, 2, 3, 4, 5].map((i) => (
-                  <TableRow key={i} className="border-b border-border/30">
-                    <TableCell className="px-6 py-4"><Skeleton className="h-8 w-44 rounded-lg" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-20 rounded-lg" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-24 rounded-lg" /></TableCell>
-                    <TableCell><Skeleton className="h-4 w-28 rounded-lg" /></TableCell>
-                    <TableCell className="px-6"><Skeleton className="h-7 w-14 rounded-lg ml-auto" /></TableCell>
-                  </TableRow>
-                ))
-              ) : paginatedShops.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-12 text-center text-xs text-muted-foreground">
-                    Tidak ada toko yang sesuai dengan filter.
-                  </TableCell>
+        {/* Unified Shops Card: Filter Toolbar + Table + Pagination */}
+        <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 sm:p-4 border-b border-border/60 dark:border-white/[0.06]">
+            <div className="relative flex-1 md:max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Cari nama toko, slug, kota, atau ID..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="h-9 pl-9 rounded-xl bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08] text-xs"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
+                <SelectTrigger className="h-9 w-36 rounded-xl border-border/70 dark:border-white/[0.08] bg-neutral-50 dark:bg-[#0F0F0F] text-xs font-semibold">
+                  <Globe className="w-3.5 h-3.5 mr-1.5 opacity-60 shrink-0" />
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414]">
+                  <SelectItem value="all" className="text-xs">Semua Status</SelectItem>
+                  <SelectItem value="ACTIVE" className="text-xs">Aktif</SelectItem>
+                  <SelectItem value="SUSPENDED" className="text-xs">Ditangguhkan</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                onClick={handleExportCsv}
+                disabled={filteredShops.length === 0}
+                className="h-9 px-3.5 rounded-xl border-border/70 dark:border-white/[0.08] bg-transparent text-xs font-semibold gap-1.5 hover:bg-neutral-50 dark:hover:bg-white/[0.05] cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Ekspor CSV
+              </Button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <Table className="w-full whitespace-nowrap min-w-[820px]">
+              <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                <TableRow className="border-b border-border/60 dark:border-white/[0.06] hover:bg-transparent">
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-5 py-3">
+                    Toko & Paket
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">
+                    Status
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">
+                    Settlement & Risiko
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">
+                    Produk & Penjualan
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">
+                    Lokasi & Terdaftar
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right px-5">
+                    Aksi
+                  </TableHead>
                 </TableRow>
-              ) : (
-                paginatedShops.map((s) => (
-                  <TableRow key={s.id} className="border-b border-border/30 hover:bg-slate-50/30 transition-colors group">
-                    <TableCell className="px-6 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8 rounded-lg border border-border/40 shadow-sm shrink-0">
-                          <AvatarImage src={s.logoUrl} />
-                          <AvatarFallback className="bg-green-50 text-[#00AA5B] text-[9px] font-medium uppercase">
-                            {s.name?.substring(0, 1) || "T"}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex flex-col min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] font-medium text-[#2E3137] truncate max-w-[180px]">
-                              {s.name}
-                            </span>
-                            {(s.isOfficial || s.isVerified) && (
-                              <ShieldCheck className="w-3 h-3 text-[#00AA5B] shrink-0" />
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[9px] text-muted-foreground truncate font-medium">
-                              @{s.slug}
-                            </span>
-                            <span className="text-[8px] text-muted-foreground/30">•</span>
-                            <span className="text-[9px] font-semibold uppercase text-indigo-600">
-                              {s.planName || s.planId}
-                            </span>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  [1, 2, 3, 4, 5].map((i) => (
+                    <TableRow key={i} className="border-b border-border/50 dark:border-white/[0.05]">
+                      <TableCell className="px-5 py-3.5"><Skeleton className="h-9 w-44 rounded-lg" /></TableCell>
+                      <TableCell className="px-4"><Skeleton className="h-5 w-16 rounded-lg" /></TableCell>
+                      <TableCell className="px-4"><Skeleton className="h-5 w-24 rounded-lg" /></TableCell>
+                      <TableCell className="px-4"><Skeleton className="h-4 w-28 rounded-lg" /></TableCell>
+                      <TableCell className="px-4"><Skeleton className="h-4 w-24 rounded-lg" /></TableCell>
+                      <TableCell className="px-5"><Skeleton className="h-8 w-24 rounded-lg ml-auto" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : paginatedShops.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-12 text-center text-xs text-muted-foreground">
+                      Tidak ada toko yang sesuai dengan filter.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  paginatedShops.map((s) => (
+                    <TableRow key={s.id} className="border-b border-border/50 dark:border-white/[0.05] hover:bg-neutral-50/70 dark:hover:bg-white/[0.03] transition-colors">
+                      <TableCell className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-9 w-9 rounded-xl border border-border/70 dark:border-white/[0.08] shrink-0">
+                            <AvatarImage src={s.logoUrl} />
+                            <AvatarFallback className="bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold rounded-xl uppercase">
+                              {s.name?.substring(0, 1) || "T"}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="flex flex-col min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-bold text-foreground truncate max-w-[180px]">
+                                {s.name}
+                              </span>
+                              {(s.isOfficial || s.isVerified) && (
+                                <ShieldCheck className="w-3.5 h-3.5 text-[#00AA5B] shrink-0" />
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className="text-[11px] text-muted-foreground truncate">
+                                @{s.slug}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground/40">·</span>
+                              <span className="text-[10px] font-bold uppercase text-indigo-500">
+                                {s.planName || s.planId}
+                              </span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "text-[8px] font-medium px-2 py-0 rounded-md border-none",
-                          s.status === "ACTIVE"
-                            ? "bg-green-50 text-green-700"
-                            : "bg-orange-50 text-orange-700"
-                        )}
-                      >
-                        {s.status === "ACTIVE" ? "AKTIF" : "SUSPEN"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="text-[10px] font-medium text-[#2E3137]">
-                          {s.productsCount} Produk • {s.totalSales} Terjual
-                        </span>
-                        <span className="text-[9px] text-muted-foreground">
-                          Omzet: Rp {Number(s.totalRevenue || 0).toLocaleString("id-ID")}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="text-[10px] text-[#2E3137] font-medium">
-                          {s.city || "-"}
-                        </span>
-                        <span className="text-[9px] text-muted-foreground">
-                          {s.createdAt
-                            ? new Date(s.createdAt).toLocaleDateString("id-ID", {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              })
-                            : "-"}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right px-6">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          asChild
-                          variant="ghost"
-                          size="icon"
-                          title="Kunjungi Toko"
-                          className="h-7 w-7 rounded-lg text-muted-foreground hover:text-[#00AA5B] hover:bg-green-50"
-                        >
-                          <Link href={`/${s.slug}`} target="_blank">
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </Link>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={updatingId === s.id}
-                          onClick={() => handleToggleShopStatus(s)}
-                          title={s.status === "ACTIVE" ? "Tangguhkan Toko" : "Aktifkan Toko"}
+                      </TableCell>
+                      <TableCell className="px-4">
+                        <Badge
+                          variant="outline"
                           className={cn(
-                            "h-7 w-7 rounded-lg cursor-pointer",
+                            "text-[10px] font-bold px-2 py-0.5 rounded-lg border",
                             s.status === "ACTIVE"
-                              ? "text-muted-foreground hover:text-rose-600 hover:bg-rose-50"
-                              : "text-emerald-600 hover:bg-emerald-50"
+                              ? "bg-emerald-500/10 text-[#00AA5B] border-emerald-500/20"
+                              : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
                           )}
                         >
-                          {updatingId === s.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : s.status === "ACTIVE" ? (
-                            <Ban className="w-3.5 h-3.5" />
-                          ) : (
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={updatingId === s.id || isDeleting}
-                          onClick={() => {
-                            setDeleteConfirmText("");
-                            setDeleteCandidate(s);
-                          }}
-                          title="Hapus Toko & Semua Aset Terkait"
-                          className="h-7 w-7 rounded-lg text-muted-foreground hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        {/* Pagination Info */}
-        <div className="p-4 border-t border-border/30 flex items-center justify-between bg-slate-50/20">
-          <p className="text-[9px] text-muted-foreground font-medium uppercase tracking-widest px-2">
-            Menampilkan {paginatedShops.length} dari {filteredShops.length} Toko
-          </p>
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              disabled={currentPage <= 1}
-              onClick={() => setCurrentPage((c) => Math.max(1, c - 1))}
-              className="h-7 px-3 rounded-lg border-border/50 bg-white text-[9px] font-medium disabled:opacity-50"
-            >
-              Sebelumnya
-            </Button>
-            <span className="text-[10px] text-muted-foreground px-1.5">
-              {currentPage}/{totalPages}
-            </span>
-            <Button
-              variant="outline"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((c) => Math.min(totalPages, c + 1))}
-              className="h-7 px-3 rounded-lg border-border/50 bg-white text-[9px] font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
-            >
-              Berikutnya
-            </Button>
+                          {s.status === "ACTIVE" ? "AKTIF" : "SUSPEN"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4">
+                        {(() => {
+                          const sp = getShopSettlementPreview(s);
+                          return (
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center gap-1.5">
+                                <Badge
+                                  variant="outline"
+                                  className={cn("text-[10px] font-bold px-2 py-0.5 rounded-lg border tabular-nums", sp.badgeClass)}
+                                >
+                                  {sp.days === 0 ? `${sp.label} · Bebas` : `${sp.label} · H+${sp.days}`}
+                                </Badge>
+                                {s.settlementPartnerApproved && !s.isRiskRestricted && (
+                                  <span title="Priority Approved">
+                                    <Award className="w-3.5 h-3.5 text-amber-500" />
+                                  </span>
+                                )}
+                              </div>
+                              {s.settlementDaysOverride ? (
+                                <span className="text-[10px] font-semibold text-amber-500">
+                                  Override manual: H+{s.settlementDaysOverride}
+                                </span>
+                              ) : s.isRiskRestricted ? (
+                                <span className="text-[10px] font-semibold text-rose-500">
+                                  Pengawasan risiko aktif
+                                </span>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
+                      </TableCell>
+                      <TableCell className="px-4">
+                        <div className="flex flex-col tabular-nums">
+                          <span className="text-xs font-bold text-foreground">
+                            {s.productsCount} Produk · {s.totalSales} Terjual
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">
+                            Omzet: Rp {Number(s.totalRevenue || 0).toLocaleString("id-ID")}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="px-4">
+                        <div className="flex flex-col">
+                          <span className="text-xs text-foreground font-semibold">
+                            {s.city || "-"}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">
+                            {s.createdAt
+                              ? new Date(s.createdAt).toLocaleDateString("id-ID", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                })
+                              : "-"}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right px-5">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openCurationModal(s)}
+                            title="Kurasi Settlement & Risk Control"
+                            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10 cursor-pointer"
+                          >
+                            <Clock className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            asChild
+                            variant="ghost"
+                            size="icon"
+                            title="Kunjungi Toko"
+                            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-[#00AA5B] hover:bg-[#00AA5B]/10"
+                          >
+                            <Link href={`/${s.slug}`} target="_blank">
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={updatingId === s.id}
+                            onClick={() => handleToggleShopStatus(s)}
+                            title={s.status === "ACTIVE" ? "Tangguhkan Toko" : "Aktifkan Toko"}
+                            className={cn(
+                              "h-8 w-8 rounded-lg cursor-pointer",
+                              s.status === "ACTIVE"
+                                ? "text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10"
+                                : "text-[#00AA5B] hover:bg-[#00AA5B]/10"
+                            )}
+                          >
+                            {updatingId === s.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : s.status === "ACTIVE" ? (
+                              <Ban className="w-3.5 h-3.5" />
+                            ) : (
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            disabled={updatingId === s.id || isDeleting}
+                            onClick={() => {
+                              setDeleteConfirmText("");
+                              setDeleteCandidate(s);
+                            }}
+                            title="Hapus Toko & Semua Aset Terkait"
+                            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
           </div>
-        </div>
-      </Card>
 
-      {/* Bottom Live Insights */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="border-border/50 border-dashed bg-slate-50/30 rounded-xl md:rounded-2xl p-4 flex items-start gap-3">
-          <div className="h-8 w-8 rounded-lg bg-green-50 flex items-center justify-center border border-green-100/50 shrink-0">
-            <ShieldCheck className="w-4 h-4 text-[#00AA5B] opacity-70" />
-          </div>
-          <div>
-            <h3 className="text-[11px] font-medium text-[#2E3137]">Status Verifikasi Toko</h3>
-            <p className="text-[9px] text-muted-foreground mt-0.5 leading-relaxed font-medium">
-              Saat ini terdapat <b>{stats.officialVerified} toko</b> berstatus Official/Verified dari total <b>{stats.totalShops} toko</b> terdaftar.
+          {/* Pagination Info */}
+          <div className="px-4 sm:px-5 py-3.5 border-t border-border/60 dark:border-white/[0.06] flex items-center justify-between bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+            <p className="text-[11px] text-muted-foreground font-semibold tabular-nums">
+              Menampilkan {paginatedShops.length} dari {filteredShops.length} Toko
             </p>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((c) => Math.max(1, c - 1))}
+                className="h-8 px-3 rounded-xl border-border/70 dark:border-white/[0.08] bg-transparent text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                Sebelumnya
+              </Button>
+              <span className="text-xs text-muted-foreground font-semibold px-1.5 tabular-nums">
+                {currentPage}/{totalPages}
+              </span>
+              <Button
+                variant="outline"
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((c) => Math.min(totalPages, c + 1))}
+                className="h-8 px-3 rounded-xl border-border/70 dark:border-white/[0.08] bg-transparent text-xs font-semibold hover:bg-neutral-100 dark:hover:bg-white/[0.05] disabled:opacity-50 cursor-pointer"
+              >
+                Berikutnya
+              </Button>
+            </div>
           </div>
         </Card>
-        <Card className="border-border/50 border-dashed bg-slate-50/30 rounded-xl md:rounded-2xl p-4 flex items-start gap-3">
-          <div className="h-8 w-8 rounded-lg bg-green-50 flex items-center justify-center border border-green-100/50 shrink-0">
-            <Package className="w-4 h-4 text-[#00AA5B] opacity-70" />
-          </div>
-          <div>
-            <h3 className="text-[11px] font-medium text-[#2E3137]">Ringkasan Ekosistem Merchant</h3>
-            <p className="text-[9px] text-muted-foreground mt-0.5 leading-relaxed font-medium">
-              Terdapat <b>{stats.totalProducts} produk aktif</b> yang dikelola oleh <b>{stats.activeShops} toko aktif</b>, dengan {stats.newLast30Days} pendaftaran toko baru dalam 30 hari terakhir.
-            </p>
-          </div>
-        </Card>
-      </div>
 
-      {/* Delete Shop Confirmation Dialog */}
-      <Dialog
-        open={Boolean(deleteCandidate)}
-        onOpenChange={(open) => {
-          if (!isDeleting && !open) {
-            setDeleteCandidate(null);
-            setDeleteConfirmText("");
-          }
-        }}
-      >
-        <DialogContent className="max-w-md p-6 rounded-2xl">
-          <DialogHeader className="space-y-3">
-            <div className="w-11 h-11 rounded-2xl bg-rose-100 border border-rose-200 flex items-center justify-center text-rose-600">
-              <AlertTriangle className="w-5 h-5" />
+        {/* Bottom Live Insights */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Card className="border border-dashed border-border/80 dark:border-white/[0.12] bg-white dark:bg-[#141414] rounded-2xl p-4 flex items-start gap-3">
+            <div className="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4 text-[#00AA5B]" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold text-slate-900">
-                Hapus Toko &quot;{deleteCandidate?.name}&quot;?
-              </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Tindakan ini <strong className="text-rose-600">permanen dan tidak dapat dibatalkan</strong>. Semua yang terkait dengan toko ini akan ikut terhapus:
-              </DialogDescription>
+              <h3 className="text-xs font-bold text-foreground">Status Verifikasi Toko</h3>
+              <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                Saat ini terdapat <b className="text-foreground">{stats.officialVerified} toko</b> berstatus Official/Verified dari total <b className="text-foreground">{stats.totalShops} toko</b> terdaftar.
+              </p>
             </div>
-          </DialogHeader>
+          </Card>
+          <Card className="border border-dashed border-border/80 dark:border-white/[0.12] bg-white dark:bg-[#141414] rounded-2xl p-4 flex items-start gap-3">
+            <div className="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+              <Package className="w-4 h-4 text-[#00AA5B]" />
+            </div>
+            <div>
+              <h3 className="text-xs font-bold text-foreground">Ringkasan Ekosistem Merchant</h3>
+              <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                Terdapat <b className="text-foreground">{stats.totalProducts} produk aktif</b> yang dikelola oleh <b className="text-foreground">{stats.activeShops} toko aktif</b>, dengan {stats.newLast30Days} pendaftaran toko baru dalam 30 hari terakhir.
+              </p>
+            </div>
+          </Card>
+        </div>
 
-          <ul className="text-[11px] text-slate-600 space-y-1.5 bg-rose-50/60 border border-rose-200 rounded-xl p-3 list-disc list-inside">
-            <li>Profil toko Firestore, subkoleksi (staf/admin, voucher, order, audit log), serta reset akun pemilik.</li>
-            <li>Seluruh <b>{deleteCandidate?.productsCount || 0} produk</b>, lisensi key, ulasan, langganan, dan saldo toko di PostgreSQL.</li>
-            <li>Seluruh gambar logo, banner, foto produk, dan file produk digital di Cloudflare R2.</li>
-          </ul>
+        {/* Settlement & Risk Curation Dialog */}
+        <Dialog
+          open={Boolean(curationShop)}
+          onOpenChange={(open) => {
+            if (!isSavingCuration && !open) {
+              setCurationShop(null);
+            }
+          }}
+        >
+          <DialogContent className="w-[calc(100%-24px)] max-w-md max-h-[90dvh] flex flex-col p-0 rounded-2xl bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] overflow-hidden">
+            <DialogHeader className="p-4 sm:p-5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06] shrink-0 text-left">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-500 shrink-0">
+                  <Clock className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <DialogTitle className="text-sm font-headline font-bold text-foreground truncate">
+                    Kurasi Settlement & Risk Control
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-muted-foreground truncate">
+                    {curationShop?.name} (@{curationShop?.slug}) · Paket {curationShop?.planName || curationShop?.planId}
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
 
-          <div className="space-y-1.5 pt-1">
-            <Label className="text-xs font-bold text-slate-700">
-              Ketik <span className="text-rose-600 underline font-black">HAPUS</span> atau nama toko untuk konfirmasi:
-            </Label>
-            <Input
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder={`Ketik "HAPUS" atau "${deleteCandidate?.name || ""}"`}
-              disabled={isDeleting}
-              className="h-9 rounded-xl text-xs font-bold border-rose-200 focus:border-rose-500"
-            />
-          </div>
+            {curationShop && (
+              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs">
+                <div className="grid grid-cols-3 gap-2 bg-[#FAFAFA] dark:bg-[#0F0F0F] border border-border/60 dark:border-white/[0.06] rounded-xl p-3 text-center">
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">Pesanan</p>
+                    <p className="font-bold text-foreground mt-0.5 tabular-nums">{curationShop.totalOrders}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">Rating</p>
+                    <p className="font-bold text-foreground mt-0.5 tabular-nums">
+                      ★ {(curationShop.totalReviews > 0 ? curationShop.ratingAvg : 5).toFixed(1)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">Usia Toko</p>
+                    <p className="font-bold text-foreground mt-0.5 tabular-nums">
+                      {curationShop.createdAt
+                        ? `${Math.max(0, Math.floor((Date.now() - new Date(curationShop.createdAt).getTime()) / (24 * 60 * 60 * 1000)))} hr`
+                        : "0 hr"}
+                    </p>
+                  </div>
+                </div>
 
-          <DialogFooter className="flex-col-reverse sm:flex-row gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isDeleting}
-              onClick={() => {
-                setDeleteCandidate(null);
-                setDeleteConfirmText("");
-              }}
-              className="h-9 rounded-xl text-xs font-bold"
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={
-                isDeleting ||
-                (deleteConfirmText.trim().toLowerCase() !== "hapus" &&
-                  deleteConfirmText.trim().toLowerCase() !== "hapus toko" &&
-                  deleteConfirmText.trim().toLowerCase() !== (deleteCandidate?.name || "").trim().toLowerCase())
-              }
-              onClick={handleDeleteShop}
-              className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Menghapus Toko...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Hapus Toko Permanen
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                <div className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/10">
+                  <div className="space-y-0.5">
+                    <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Award className="w-3.5 h-3.5 text-amber-500" />
+                      Setujui Official Partner (Priority H+2)
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      Aktifkan jika toko Official Store memenuhi syarat reputasi (≥ 100 pembeli unik, usia ≥ 60 hr, rating ≥ 4.9, komplain &lt; 1%).
+                    </p>
+                  </div>
+                  <Switch
+                    checked={curationPartnerApproved && !curationRestricted}
+                    disabled={curationRestricted}
+                    onCheckedChange={(v) => setCurationPartnerApproved(v)}
+                    className="data-[state=checked]:bg-[#00AA5B]"
+                  />
+                </div>
+
+                <div className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-rose-500/25 bg-rose-500/10">
+                  <div className="space-y-0.5">
+                    <Label className="text-xs font-bold text-rose-500 flex items-center gap-1.5">
+                      <ShieldAlert className="w-3.5 h-3.5" />
+                      Tandai Restricted (H+15)
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      Membekukan akselerasi subscription, menurunkan limit tarik ke Rp 250.000/hari, dan menahan saldo selama 15 hari.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={curationRestricted}
+                    onCheckedChange={(v) => {
+                      setCurationRestricted(v);
+                      if (v) setCurationPartnerApproved(false);
+                    }}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-foreground">
+                    Override Masa Tahan / Anomaly Hold (Hari, Opsional)
+                  </Label>
+                  <Input
+                    type="number"
+                    min={2}
+                    max={60}
+                    value={curationOverrideDays}
+                    onChange={(e) => setCurationOverrideDays(e.target.value)}
+                    placeholder="Kosongkan untuk otomatis (misal isi 14 atau 30)"
+                    className="h-9 rounded-xl text-xs bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-foreground">
+                    Catatan Kurasi / Risiko (Internal)
+                  </Label>
+                  <Input
+                    value={curationRiskNote}
+                    onChange={(e) => setCurationRiskNote(e.target.value)}
+                    placeholder="Contoh: Lolos audit Priority / Ditahan karena lonjakan transaksi"
+                    className="h-9 rounded-xl text-xs bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08]"
+                  />
+                </div>
+              </div>
+            )}
+
+            <DialogFooter className="p-3.5 sm:p-4 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-t border-border/60 dark:border-white/[0.06] shrink-0 flex flex-row justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSavingCuration}
+                onClick={() => setCurationShop(null)}
+                className="h-9 rounded-xl text-xs font-semibold border-border/70 dark:border-white/[0.08] cursor-pointer"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                disabled={isSavingCuration}
+                onClick={handleSaveCuration}
+                className="h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#009950] text-white font-bold text-xs gap-1.5 cursor-pointer"
+              >
+                {isSavingCuration ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Menyimpan...
+                  </>
+                ) : (
+                  "Simpan Pengaturan"
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Shop Confirmation Dialog */}
+        <Dialog
+          open={Boolean(deleteCandidate)}
+          onOpenChange={(open) => {
+            if (!isDeleting && !open) {
+              setDeleteCandidate(null);
+              setDeleteConfirmText("");
+            }
+          }}
+        >
+          <DialogContent className="w-[calc(100%-24px)] max-w-md max-h-[90dvh] flex flex-col p-0 rounded-2xl bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] overflow-hidden">
+            <DialogHeader className="p-4 sm:p-5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06] space-y-2.5 text-left shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/25 flex items-center justify-center text-rose-500">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-sm sm:text-base font-headline font-bold text-foreground">
+                  Hapus Toko &quot;{deleteCandidate?.name}&quot;?
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                  Tindakan ini <strong className="text-rose-500">permanen dan tidak dapat dibatalkan</strong>. Semua yang terkait dengan toko ini akan ikut terhapus:
+                </DialogDescription>
+              </div>
+            </DialogHeader>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+              <ul className="text-xs text-foreground/85 space-y-1.5 bg-rose-500/10 border border-rose-500/25 rounded-xl p-3.5 list-disc list-inside">
+                <li>Profil toko Firestore, subkoleksi (staf/admin, voucher, order, audit log), serta reset akun pemilik.</li>
+                <li>Seluruh <b>{deleteCandidate?.productsCount || 0} produk</b>, lisensi key, ulasan, langganan, dan saldo toko di PostgreSQL.</li>
+                <li>Seluruh gambar logo, banner, foto produk, dan file produk digital di Cloudflare R2.</li>
+              </ul>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground">
+                  Ketik <span className="text-rose-500 underline font-bold">HAPUS</span> atau nama toko untuk konfirmasi:
+                </Label>
+                <Input
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder={`Ketik "HAPUS" atau "${deleteCandidate?.name || ""}"`}
+                  disabled={isDeleting}
+                  className="h-9 rounded-xl text-xs font-semibold bg-neutral-50 dark:bg-[#0F0F0F] border-rose-500/30"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="p-3.5 sm:p-4 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-t border-border/60 dark:border-white/[0.06] shrink-0 flex flex-row justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isDeleting}
+                onClick={() => {
+                  setDeleteCandidate(null);
+                  setDeleteConfirmText("");
+                }}
+                className="h-9 rounded-xl text-xs font-semibold border-border/70 dark:border-white/[0.08] cursor-pointer"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={
+                  isDeleting ||
+                  (deleteConfirmText.trim().toLowerCase() !== "hapus" &&
+                    deleteConfirmText.trim().toLowerCase() !== "hapus toko" &&
+                    deleteConfirmText.trim().toLowerCase() !== (deleteCandidate?.name || "").trim().toLowerCase())
+                }
+                onClick={handleDeleteShop}
+                className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Menghapus Toko...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Hapus Toko Permanen
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </main>
   );
 }

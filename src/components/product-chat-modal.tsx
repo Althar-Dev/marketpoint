@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { useUser, useFirestore } from "@/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
 import {
   ChatProductPreview,
   ChatMessage,
@@ -83,13 +84,44 @@ export function ProductChatModal({
   const [swipingId, setSwipingId] = useState<string | null>(null);
   const [swipeOffset, setSwipeOffset] = useState<number>(0);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 104)}px`;
+  }, [inputText]);
+
+  const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== "Enter") return;
+
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const target = e.currentTarget;
+      const start = target.selectionStart ?? inputText.length;
+      const end = target.selectionEnd ?? inputText.length;
+      const nextValue = inputText.slice(0, start) + "\n" + inputText.slice(end);
+      setInputText(nextValue);
+      requestAnimationFrame(() => {
+        target.selectionStart = target.selectionEnd = start + 1;
+      });
+      return;
+    }
+
+    if (e.shiftKey) return;
+
+    e.preventDefault();
+    if (inputText.trim() && !sending) {
+      handleSend();
+    }
+  };
 
   const handleInitiateReply = (msg: ChatMessage) => {
     const senderTitle =
       msg.senderRole === "BUYER"
-        ? "Kamu"
+        ? msg.senderName || user?.displayName || user?.email?.split("@")[0] || "Pembeli"
         : msg.senderName || shopName || "Penjual";
     setReplyingTo({
       messageId: msg.id,
@@ -176,22 +208,61 @@ export function ProductChatModal({
   };
 
   const chatId = user ? getChatId(shopId, user.uid) : "";
+  const [threadExists, setThreadExists] = useState(false);
+  const [deletedByBuyerAt, setDeletedByBuyerAt] = useState<any>(null);
+
+  // Watch parent thread doc so we only subscribe to messages once it exists and respect per-side soft delete
+  useEffect(() => {
+    if (!isOpen || !user || !db || !chatId) {
+      setThreadExists(false);
+      setDeletedByBuyerAt(null);
+      return;
+    }
+
+    const unsub = onSnapshot(
+      doc(db, "chats", chatId),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setThreadExists(true);
+          setDeletedByBuyerAt(data?.deletedByBuyerAt || null);
+        } else {
+          setThreadExists(false);
+          setDeletedByBuyerAt(null);
+        }
+      },
+      () => {
+        setThreadExists(false);
+      }
+    );
+
+    return () => unsub();
+  }, [isOpen, user, db, chatId]);
 
   // Subscribe to real-time chat messages
   useEffect(() => {
-    if (!isOpen || !user || !db || !chatId) return;
+    if (!isOpen || !user || !db || !chatId || !threadExists) {
+      setMessages([]);
+      setHasSentProductCard(false);
+      return;
+    }
 
-    const unsubscribe = subscribeToChatMessages(db, chatId, (msgs) => {
-      setMessages(msgs);
-      // Check if product card was already shared in this conversation
-      const alreadySent = msgs.some(
-        (m) => m.productPreview && m.productPreview.id === product.id
-      );
-      setHasSentProductCard(alreadySent);
-    });
+    const unsubscribe = subscribeToChatMessages(
+      db,
+      chatId,
+      (msgs) => {
+        setMessages(msgs);
+        const alreadySent = msgs.some(
+          (m) => m.productPreview && m.productPreview.id === product.id
+        );
+        setHasSentProductCard(alreadySent);
+      },
+      undefined,
+      deletedByBuyerAt
+    );
 
     return () => unsubscribe();
-  }, [isOpen, user, db, chatId, product.id]);
+  }, [isOpen, user, db, chatId, threadExists, deletedByBuyerAt, product.id]);
 
   // Auto-scroll to bottom of messages
   useEffect(() => {
@@ -363,7 +434,7 @@ export function ProductChatModal({
       </div>
 
       {/* 3. Messages Container */}
-      <div className="flex-1 p-3 overflow-y-auto no-scrollbar space-y-3 bg-[#FAFAFA]">
+      <div className="flex-1 p-3 overflow-y-auto no-scrollbar bg-[#FAFAFA]">
         {/* Timestamp Separator */}
         <div className="text-center my-1">
           <span className="text-[9px] font-semibold text-muted-foreground/70 bg-white/80 border border-border/60 px-2.5 py-0.5 rounded-full shadow-2xs">
@@ -382,8 +453,62 @@ export function ProductChatModal({
             </p>
           </div>
         ) : (
-          messages.map((m) => {
+          messages.map((m, index) => {
             const isMe = m.senderRole === "BUYER";
+            const toDate = (ts: any) =>
+              ts?.toDate
+                ? ts.toDate()
+                : ts?.seconds
+                ? new Date(ts.seconds * 1000)
+                : ts
+                ? new Date(ts)
+                : null;
+            const curDate = toDate(m.createdAt);
+            const prevMsg = index > 0 ? messages[index - 1] : null;
+            const nextMsg = index < messages.length - 1 ? messages[index + 1] : null;
+            const prevDate = prevMsg ? toDate(prevMsg.createdAt) : null;
+            const nextDate = nextMsg ? toDate(nextMsg.createdAt) : null;
+
+            const sameMinute = (d1: Date | null, d2: Date | null) =>
+              Boolean(
+                d1 &&
+                  d2 &&
+                  d1.getFullYear() === d2.getFullYear() &&
+                  d1.getMonth() === d2.getMonth() &&
+                  d1.getDate() === d2.getDate() &&
+                  d1.getHours() === d2.getHours() &&
+                  d1.getMinutes() === d2.getMinutes()
+              );
+
+            const groupedWithPrev = Boolean(
+              prevMsg &&
+                prevMsg.senderRole === m.senderRole &&
+                !m.productPreview &&
+                sameMinute(prevDate, curDate)
+            );
+            const groupedWithNext = Boolean(
+              nextMsg &&
+                nextMsg.senderRole === m.senderRole &&
+                !nextMsg.productPreview &&
+                sameMinute(curDate, nextDate)
+            );
+
+            const bubbleRadius = isMe
+              ? groupedWithPrev && groupedWithNext
+                ? "rounded-2xl rounded-r-md"
+                : groupedWithPrev
+                ? "rounded-2xl rounded-tr-md rounded-br-sm"
+                : groupedWithNext
+                ? "rounded-2xl rounded-br-md"
+                : "rounded-2xl rounded-br-sm"
+              : groupedWithPrev && groupedWithNext
+              ? "rounded-2xl rounded-l-md"
+              : groupedWithPrev
+              ? "rounded-2xl rounded-tl-md rounded-bl-sm"
+              : groupedWithNext
+              ? "rounded-2xl rounded-bl-md"
+              : "rounded-2xl rounded-bl-sm";
+
             return (
               <div
                 key={m.id}
@@ -391,6 +516,7 @@ export function ProductChatModal({
                 className={cn(
                   "flex w-full group relative transition-colors duration-200",
                   isMe ? "justify-end" : "justify-start",
+                  index === 0 ? "mt-2" : groupedWithPrev ? "mt-1" : "mt-3",
                   highlightedMsgId === m.id && "bg-[#00AA5B]/10 p-1.5 rounded-2xl"
                 )}
               >
@@ -425,25 +551,10 @@ export function ProductChatModal({
                     isMe ? "flex-row-reverse" : "flex-row"
                   )}
                 >
-                  {/* DESKTOP HOVER ACTION: Tombol Reply di samping bubble */}
-                  <div className="hidden md:flex items-center opacity-0 group-hover:opacity-100 transition-all duration-150 pb-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleInitiateReply(m);
-                      }}
-                      title="Balas pesan ini"
-                      className="h-6 w-6 rounded-full bg-white border border-border shadow-xs hover:bg-[#00AA5B] hover:text-white text-muted-foreground flex items-center justify-center cursor-pointer transition-all hover:scale-110 active:scale-95"
-                    >
-                      <Reply className="w-3 h-3 rotate-180" />
-                    </button>
-                  </div>
-
                   {/* Bubble Container with Mobile Swipe */}
                   <div
                     className={cn(
-                      "flex flex-col gap-1 w-full touch-pan-y transition-transform z-10",
+                      "flex flex-col gap-1 min-w-0 touch-pan-y transition-transform z-10",
                       isMe ? "items-end" : "items-start"
                     )}
                     style={{
@@ -486,10 +597,11 @@ export function ProductChatModal({
                     {/* Bubble Text */}
                     <div
                       className={cn(
-                        "px-3.5 py-2 rounded-2xl text-xs leading-relaxed break-words shadow-2xs",
+                        "px-3.5 py-2 text-xs leading-relaxed break-words whitespace-pre-wrap shadow-2xs",
+                        bubbleRadius,
                         isMe
-                          ? "bg-[#00AA5B] text-white rounded-tr-xs"
-                          : "bg-white border border-border/80 text-[#212121] rounded-tl-xs"
+                          ? "bg-[#00AA5B] text-white"
+                          : "bg-white border border-border/80 text-[#212121]"
                       )}
                     >
                       {/* Quote Box for Reply */}
@@ -523,7 +635,11 @@ export function ProductChatModal({
                                   isMe ? "text-white" : "text-[#00AA5B]"
                                 )}
                               >
-                                {m.replyTo.senderRole === "BUYER" ? "Kamu" : m.replyTo.senderName}
+                                {m.replyTo.senderRole === "BUYER"
+                                  ? "Kamu"
+                                  : m.replyTo.senderName && m.replyTo.senderName !== "Kamu"
+                                  ? m.replyTo.senderName
+                                  : shopName || "Penjual"}
                               </span>
                             </div>
                             <p
@@ -541,36 +657,57 @@ export function ProductChatModal({
                       {m.text}
                     </div>
 
-                    <div className="flex items-center gap-1 text-[9px] text-muted-foreground px-1">
-                      <span>
-                        {m.createdAt?.seconds
-                          ? new Date(m.createdAt.seconds * 1000).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                          : "Baru saja"}
-                      </span>
-                      {isMe && (
-                        m.isRead ? (
-                          <CheckCheck className="w-3 h-3 text-[#00AA5B]" />
-                        ) : (
-                          <Check className="w-3 h-3 text-muted-foreground/60" />
-                        )
-                      )}
-                      {/* Tombol Balas Cepat Mobile */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleInitiateReply(m);
-                        }}
-                        title="Balas pesan"
-                        className="md:hidden flex items-center gap-0.5 text-[8px] font-medium text-muted-foreground/70 hover:text-[#00AA5B] active:text-[#00AA5B] active:scale-95 transition-all ml-1 px-1 py-0.5 rounded"
-                      >
-                        <Reply className="w-2 h-2 rotate-180" />
-                        <span>Balas</span>
-                      </button>
-                    </div>
+                    {!groupedWithNext && (
+                      <div className="flex items-center gap-1 text-[9px] text-muted-foreground px-1">
+                        <span>
+                          {curDate
+                            ? curDate.toLocaleTimeString("id-ID", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : "Baru saja"}
+                        </span>
+                        {isMe &&
+                          (m.isRead ? (
+                            <CheckCheck className="w-3 h-3 text-[#00AA5B]" />
+                          ) : (
+                            <Check className="w-3 h-3 text-muted-foreground/60" />
+                          ))}
+                        {/* Tombol Balas Cepat Mobile */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleInitiateReply(m);
+                          }}
+                          title="Balas pesan"
+                          className="md:hidden flex items-center gap-0.5 text-[8px] font-medium text-muted-foreground/70 hover:text-[#00AA5B] active:text-[#00AA5B] active:scale-95 transition-all ml-1 px-1 py-0.5 rounded"
+                        >
+                          <Reply className="w-2 h-2 rotate-180" />
+                          <span>Balas</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* DESKTOP HOVER ACTION: Tombol Reply di sisi dalam bubble */}
+                  <div
+                    className={cn(
+                      "hidden md:flex items-center opacity-0 group-hover:opacity-100 transition-all duration-150 shrink-0",
+                      groupedWithNext ? "pb-1" : "pb-4"
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleInitiateReply(m);
+                      }}
+                      title="Balas pesan ini"
+                      className="h-6 w-6 rounded-full bg-white border border-border shadow-xs hover:bg-[#00AA5B] hover:text-white text-muted-foreground flex items-center justify-center cursor-pointer transition-all hover:scale-110 active:scale-95"
+                    >
+                      <Reply className="w-3 h-3 rotate-180" />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -591,7 +728,10 @@ export function ProductChatModal({
             <button
               key={idx}
               type="button"
-              onClick={() => handleSend(tmpl)}
+              onClick={() => {
+                setInputText(tmpl);
+                inputRef.current?.focus();
+              }}
               className="text-[10px] font-semibold bg-[#F8FAFC] hover:bg-[#00AA5B]/10 hover:text-[#00AA5B] text-foreground border border-border/80 px-2.5 py-1 rounded-full whitespace-nowrap transition-colors shrink-0 cursor-pointer"
             >
               {tmpl}
@@ -625,7 +765,10 @@ export function ProductChatModal({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#00AA5B]">
                       <Reply className="w-2.5 h-2.5 rotate-180" />
-                      <span>Membalas {replyingTo.senderName}</span>
+                      <span>
+                        Membalas{" "}
+                        {replyingTo.senderRole === "BUYER" ? "Kamu" : replyingTo.senderName}
+                      </span>
                     </div>
                     <p className="text-[10px] text-muted-foreground truncate line-clamp-1 mt-0.5">
                       {replyingTo.text}
@@ -648,30 +791,38 @@ export function ProductChatModal({
                 e.preventDefault();
                 handleSend();
               }}
-              className="flex items-center gap-2"
+              className="flex items-end gap-1.5 bg-slate-100/90 dark:bg-[#1B1B1B] pl-1.5 pr-1.5 py-1.5 rounded-[20px] border border-slate-200/80 dark:border-white/[0.08] focus-within:border-[#00AA5B]/60 focus-within:bg-white dark:focus-within:bg-[#161616] focus-within:shadow-sm transition-all"
             >
-              <Input
-                ref={inputRef}
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                placeholder="Tulis pesan ke penjual..."
-                className="h-9 rounded-xl bg-[#F8FAFC] border-border text-xs focus-visible:ring-[#00AA5B]/20"
-                disabled={sending}
-              />
               <ChatEmojiPicker
                 onSelectEmoji={(emoji) => {
                   setInputText((prev) => prev + emoji);
                   inputRef.current?.focus();
                 }}
-                triggerClassName="hidden sm:flex h-9 w-9"
+                triggerClassName="flex h-8 w-8 rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-200/60 shrink-0"
               />
-              <Button
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyDown={handleComposerKeyDown}
+                placeholder="Tulis pesan ke penjual..."
+                disabled={sending}
+                className="flex-1 min-h-[32px] max-h-28 py-1.5 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 resize-none overflow-y-auto no-scrollbar text-xs leading-5 text-slate-900 dark:text-white placeholder:text-slate-400 px-1 min-w-0"
+              />
+              <button
                 type="submit"
                 disabled={!inputText.trim() || sending}
-                className="h-9 w-9 p-0 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white shrink-0 shadow-sm disabled:opacity-40"
+                aria-label="Kirim pesan"
+                className={cn(
+                  "h-8 w-8 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95",
+                  inputText.trim() && !sending
+                    ? "bg-[#00AA5B] hover:bg-[#00924E] text-white shadow-xs cursor-pointer"
+                    : "bg-slate-200/80 dark:bg-white/[0.08] text-slate-400 cursor-not-allowed"
+                )}
               >
-                <Send className="w-4 h-4" />
-              </Button>
+                <Send className="w-3.5 h-3.5 -ml-0.5" />
+              </button>
             </form>
           </div>
         )}

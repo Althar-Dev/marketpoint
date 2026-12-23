@@ -8,8 +8,83 @@ import {
   getProductById,
   getAllActiveProducts,
 } from "@/lib/database/product";
+import { query } from "@/lib/database/db";
 import { extractBearerToken, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
 import { deleteR2ObjectsByUrls } from "@/lib/r2-cleanup";
+
+/**
+ * Attach real-time sold counts from PostgreSQL paid transactions onto product list.
+ */
+async function attachRealSoldCounts(products: any[], includeSingleTxTimestamps = false): Promise<any[]> {
+  if (!Array.isArray(products) || products.length === 0) return products;
+  try {
+    const ids = products.map((p) => String(p.id)).filter(Boolean);
+    if (ids.length === 0) return products;
+
+    const soldRes = await query(
+      `
+      SELECT
+        product_id AS "productId",
+        COALESCE(SUM(COALESCE(quantity, 1)), 0)::int AS "soldCount"
+      FROM transactions
+      WHERE product_id = ANY($1::varchar[])
+        AND UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED')
+        AND UPPER(COALESCE(payment_category, '')) <> 'MANUAL_TRANSFER'
+      GROUP BY product_id
+      `,
+      [ids]
+    );
+
+    const soldMap = new Map<string, number>();
+    for (const row of soldRes.rows || []) {
+      soldMap.set(String(row.productId), Number(row.soldCount || 0));
+    }
+
+    let txMap = new Map<string, Array<{ quantity: number; createdAt: string }>>();
+    if (includeSingleTxTimestamps && ids.length === 1) {
+      const txRes = await query(
+        `
+        SELECT product_id AS "productId", COALESCE(quantity, 1)::int AS quantity, created_at AS "createdAt"
+        FROM transactions
+        WHERE product_id = $1
+          AND UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED')
+          AND UPPER(COALESCE(payment_category, '')) <> 'MANUAL_TRANSFER'
+        ORDER BY created_at DESC
+        LIMIT 200
+        `,
+        [ids[0]]
+      );
+      txMap.set(
+        ids[0],
+        (txRes.rows || []).map((r: any) => ({
+          quantity: Number(r.quantity || 1),
+          createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt || ""),
+        }))
+      );
+    }
+
+    return products.map((p) => {
+      const pid = String(p.id);
+      const dbSold = soldMap.get(pid) || 0;
+      const mergedSold = Math.max(
+        Number(p.salesCount || 0),
+        Number(p.soldCount || 0),
+        Number(p.sold || 0),
+        dbSold
+      );
+      return {
+        ...p,
+        salesCount: mergedSold,
+        soldCount: mergedSold,
+        sold: mergedSold,
+        ...(includeSingleTxTimestamps ? { soldTransactions: txMap.get(pid) || [] } : {}),
+      };
+    });
+  } catch (err) {
+    console.warn("[API PRODUCTS ATTACH SOLD COUNTS WARN]", err);
+    return products;
+  }
+}
 
 /**
  * Collect every R2-hosted asset URL associated with a product (images, files, variant files/images).
@@ -132,7 +207,8 @@ export async function GET(req: Request) {
       if (!product) {
         return NextResponse.json({ success: false, error: "Produk tidak ditemukan." }, { status: 404 });
       }
-      return NextResponse.json({ success: true, product: sanitizeProduct(product) });
+      const [enriched] = await attachRealSoldCounts([product], true);
+      return NextResponse.json({ success: true, product: sanitizeProduct(enriched) });
     }
 
     if (shopId) {
@@ -174,17 +250,19 @@ export async function GET(req: Request) {
         }
       }
 
+      const enrichedShopProducts = await attachRealSoldCounts(products);
       return NextResponse.json({
         success: true,
-        products: products.map(sanitizeProduct),
+        products: enrichedShopProducts.map(sanitizeProduct),
       });
     }
 
     // Default: Return public active products for homepage / market browsing
     const products = await getAllActiveProducts(categoryId ? Number(categoryId) : undefined);
+    const enrichedAllProducts = await attachRealSoldCounts(products);
     return NextResponse.json({
       success: true,
-      products: products.map(sanitizeProduct),
+      products: enrichedAllProducts.map(sanitizeProduct),
     });
   } catch (error: any) {
     console.error("[API PRODUCTS GET ERROR]", error);

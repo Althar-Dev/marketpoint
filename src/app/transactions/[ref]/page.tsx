@@ -462,19 +462,19 @@ export default function TransactionDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] font-body text-slate-900 flex flex-col print:bg-white">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0A0A0A] font-body text-slate-900 dark:text-slate-100 flex flex-col print:bg-white">
         {/* Header Desktop */}
         <div className="hidden md:block print:hidden">
           <MarketHeader />
         </div>
 
         {/* Header Mobile Nav */}
-        <header className="sticky top-0 z-40 md:hidden bg-white border-b border-slate-200/80 px-3.5 h-12 flex items-center justify-between shadow-2xs print:hidden">
+        <header className="sticky top-0 z-40 md:hidden bg-white/95 dark:bg-[#111111]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-white/[0.07] px-3.5 h-14 flex items-center justify-between print:hidden">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => router.back()}
-              className="p-1 -ml-1 rounded-full hover:bg-slate-100 text-slate-700 transition-colors shrink-0 cursor-pointer"
+              className="p-1.5 -ml-1 rounded-full hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 transition-colors shrink-0 cursor-pointer"
               title="Kembali"
             >
               <ChevronLeft className="w-5 h-5" />
@@ -482,13 +482,13 @@ export default function TransactionDetailPage() {
             <Skeleton className="h-4 w-28 rounded-md" />
           </div>
           <div className="flex items-center gap-1.5">
-            <Skeleton className="w-7 h-7 rounded-lg" />
-            <Skeleton className="w-7 h-7 rounded-lg" />
+            <Skeleton className="w-8 h-8 rounded-lg" />
+            <Skeleton className="w-8 h-8 rounded-lg" />
           </div>
         </header>
 
         {/* Main Content Skeleton */}
-        <div className="flex-1 w-full pt-3 sm:pt-6 pb-16">
+        <div className="flex-1 w-full pt-4 md:pt-24 pb-16">
           <main className="max-w-5xl mx-auto px-3.5 sm:px-6">
             {/* Desktop Toolbar Skeleton */}
             <div className="hidden md:flex items-center justify-between pb-4 mb-5 border-b border-slate-200/70">
@@ -659,26 +659,26 @@ export default function TransactionDetailPage() {
 
   if (error || !transaction) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0A0A0A] flex flex-col">
         <div className="hidden md:block">
           <MarketHeader />
         </div>
-        <div className="flex-1 flex items-center justify-center p-4">
-          <Card className="max-w-md w-full p-6 text-center rounded-xl border border-slate-200/80 shadow-xs bg-white">
-            <div className="w-12 h-12 mx-auto rounded-full bg-rose-50 flex items-center justify-center mb-3 border border-rose-100">
+        <div className="flex-1 flex items-center justify-center p-4 md:pt-20">
+          <Card className="max-w-md w-full p-6 text-center rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-xs bg-white dark:bg-[#141414]">
+            <div className="w-12 h-12 mx-auto rounded-full bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center mb-3 border border-rose-100 dark:border-rose-500/20">
               <AlertCircle className="w-6 h-6 text-rose-500" />
             </div>
-            <h2 className="text-base font-bold text-slate-800">Transaksi Tidak Ditemukan</h2>
-            <p className="text-xs text-slate-500 mt-1 mb-5 leading-relaxed">
+            <h2 className="text-base font-bold text-slate-800 dark:text-white">Transaksi Tidak Ditemukan</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-5 leading-relaxed">
               {error || "Nomor referensi tidak valid atau data transaksi belum tercatat di sistem."}
             </p>
             <div className="flex flex-col gap-2">
-              <Button asChild className="h-9 rounded-lg bg-[#00AA5B] hover:bg-[#00924e] text-white font-semibold text-xs">
+              <Button asChild className="h-9 rounded-xl bg-[#00AA5B] hover:bg-[#00924e] text-white font-semibold text-xs">
                 <Link href="/transactions">
                   <History className="w-4 h-4 mr-2" /> Lihat Riwayat Transaksi
                 </Link>
               </Button>
-              <Button asChild variant="outline" className="h-9 rounded-lg font-semibold text-xs border-slate-200">
+              <Button asChild variant="outline" className="h-9 rounded-xl font-semibold text-xs border-slate-200 dark:border-white/[0.1]">
                 <Link href="/">
                   <Home className="w-4 h-4 mr-2" /> Ke Beranda
                 </Link>
@@ -691,24 +691,24 @@ export default function TransactionDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] font-body text-slate-900 flex flex-col print:bg-white print:p-0">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0A0A0A] font-body text-slate-900 dark:text-slate-100 flex flex-col print:bg-white print:p-0">
       {/* 1. Header Desktop Nav */}
       <div className="hidden md:block print:hidden">
         <MarketHeader />
       </div>
 
       {/* 2. Header Mobile Nav */}
-      <header className="sticky top-0 z-40 md:hidden bg-white border-b border-slate-200/80 px-3.5 h-12 flex items-center justify-between shadow-2xs print:hidden">
+      <header className="sticky top-0 z-40 md:hidden bg-white/95 dark:bg-[#111111]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-white/[0.07] px-3.5 h-14 flex items-center justify-between print:hidden">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => router.back()}
-            className="p-1 -ml-1 rounded-full hover:bg-slate-100 text-slate-700 transition-colors shrink-0 cursor-pointer"
+            className="w-8 h-8 -ml-1 rounded-full hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
             title="Kembali"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-sm font-bold text-slate-900 truncate">
+          <h1 className="text-[15px] font-bold font-headline text-slate-900 dark:text-white truncate">
             {isTopUp ? "Detail Isi Saldo" : "Detail Transaksi"}
           </h1>
         </div>
@@ -718,7 +718,7 @@ export default function TransactionDetailPage() {
             type="button"
             onClick={() => fetchTransaction(true)}
             disabled={refreshing}
-            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors disabled:opacity-50 cursor-pointer"
+            className="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer"
             title="Segarkan data"
           >
             <RefreshCw className={cn("w-4 h-4", refreshing && "animate-spin text-[#00AA5B]")} />
@@ -726,7 +726,7 @@ export default function TransactionDetailPage() {
           <button
             type="button"
             onClick={handleShare}
-            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
             title="Bagikan bukti"
           >
             <Share2 className="w-4 h-4" />
@@ -735,12 +735,12 @@ export default function TransactionDetailPage() {
       </header>
 
       {/* 3. Main Container Desktop & Mobile */}
-      <div className="flex-1 w-full pt-3 sm:pt-6 pb-16 print:pt-0 print:pb-0">
+      <div className="flex-1 w-full pt-4 md:pt-24 pb-16 print:pt-0 print:pb-0">
         <main className="max-w-5xl mx-auto px-3.5 sm:px-6">
 
           {/* Desktop Breadcrumb & Action Toolbar */}
-          <div className="hidden md:flex items-center justify-between pb-4 mb-5 border-b border-slate-200/70 print:hidden">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+          <div className="hidden md:flex items-center justify-between pb-4 mb-5 border-b border-slate-200/70 dark:border-white/[0.07] print:hidden">
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
               <Link href="/" className="hover:text-[#00AA5B] transition-colors flex items-center gap-1">
                 <Home className="w-3.5 h-3.5" /> Beranda
               </Link>
@@ -749,7 +749,7 @@ export default function TransactionDetailPage() {
                 Riwayat Transaksi
               </Link>
               <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              <span className="font-semibold text-slate-800 font-mono">
+              <span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">
                 {isTopUp ? "Isi Saldo" : `#${transaction.invoiceNumber}`}
               </span>
             </div>
@@ -760,7 +760,7 @@ export default function TransactionDetailPage() {
                 size="sm"
                 onClick={() => fetchTransaction(true)}
                 disabled={refreshing}
-                className="h-8 px-3 rounded-lg text-xs font-semibold border-slate-200 text-slate-700 hover:text-slate-900 gap-1.5 cursor-pointer"
+                className="h-8 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] gap-1.5 cursor-pointer"
               >
                 <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin text-[#00AA5B]")} />
                 <span>Segarkan</span>
@@ -770,7 +770,7 @@ export default function TransactionDetailPage() {
                 size="sm"
                 onClick={handleDownloadPdf}
                 disabled={downloadingPdf}
-                className="h-8 px-3 rounded-lg text-xs font-semibold border-slate-200 text-slate-700 hover:text-slate-900 gap-1.5 cursor-pointer"
+                className="h-8 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] gap-1.5 cursor-pointer"
               >
                 {downloadingPdf ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00AA5B]" />
@@ -783,7 +783,7 @@ export default function TransactionDetailPage() {
                 variant="outline"
                 size="sm"
                 onClick={handleShare}
-                className="h-8 px-3 rounded-lg text-xs font-semibold border-slate-200 text-slate-700 hover:text-slate-900 gap-1.5 cursor-pointer"
+                className="h-8 px-3 rounded-lg text-xs font-semibold border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] gap-1.5 cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5" />
                 <span>Bagikan</span>
@@ -797,39 +797,39 @@ export default function TransactionDetailPage() {
           {/* ========================================================================= */}
           {isTopUp ? (
             <div className="max-w-lg mx-auto">
-              <Card className="rounded-xl border border-slate-200/80 shadow-2xs bg-white overflow-hidden">
+              <Card className="rounded-2xl border border-slate-200/80 dark:border-white/[0.07] shadow-2xs bg-white dark:bg-[#141414] overflow-hidden">
                 {/* Hero Status Transaksi Saldo */}
-                <div className="p-6 text-center border-b border-slate-100">
+                <div className="p-6 text-center border-b border-slate-100 dark:border-white/[0.06]">
                   <div className="flex items-center justify-center mb-3">
                     {isPaid ? (
-                      <div className="w-12 h-12 rounded-full bg-emerald-50 text-[#00AA5B] border border-emerald-200/70 flex items-center justify-center shadow-2xs">
+                      <div className="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-[#00AA5B] border border-emerald-200/70 dark:border-emerald-500/25 flex items-center justify-center shadow-2xs">
                         <CheckCircle2 className="w-6 h-6" />
                       </div>
                     ) : status === "PENDING" ? (
-                      <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-600 border border-amber-200/70 flex items-center justify-center shadow-2xs">
+                      <div className="w-12 h-12 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-200/70 dark:border-amber-500/25 flex items-center justify-center shadow-2xs">
                         <Clock className="w-6 h-6" />
                       </div>
                     ) : (
-                      <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 flex items-center justify-center shadow-2xs">
+                      <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-200/70 dark:border-rose-500/25 flex items-center justify-center shadow-2xs">
                         <XCircle className="w-6 h-6" />
                       </div>
                     )}
                   </div>
 
-                  <div className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border mb-1.5 bg-slate-50 border-slate-200/80">
+                  <div className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border mb-1.5 bg-slate-50 dark:bg-white/[0.05] border-slate-200/80 dark:border-white/[0.09]">
                     <span className={cn("inline-flex items-center gap-1", cfg.color)}>
                       {isPaid && <CheckCircle2 className="w-3 h-3 text-[#00AA5B]" />}
-                      {status === "PENDING" && <Clock className="w-3 h-3 text-amber-600" />}
-                      {!isPaid && status !== "PENDING" && <XCircle className="w-3 h-3 text-rose-600" />}
+                      {status === "PENDING" && <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
+                      {!isPaid && status !== "PENDING" && <XCircle className="w-3 h-3 text-rose-600 dark:text-rose-400" />}
                       <span>{isPaid ? "Top Up Berhasil" : cfg.badgeLabel}</span>
                     </span>
                   </div>
 
-                  <p className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1 mb-1">
+                  <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums mt-1 mb-1">
                     {formatRupiah(transaction.totalAmount)}
                   </p>
 
-                  <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
                     {isPaid
                       ? "Saldo telah berhasil ditambahkan ke saldo dompet akun Anda."
                       : status === "PENDING"
@@ -840,10 +840,10 @@ export default function TransactionDetailPage() {
 
                 {/* Nomor Rekening / VA / Kode Bayar (Jika Status PENDING) */}
                 {status === "PENDING" && transaction.paymentCode && (
-                  <div className="mx-5 my-4 p-4 rounded-xl bg-amber-50/70 border border-amber-200/80 text-center space-y-1">
-                    <p className="text-xs text-amber-800 font-semibold">Nomor Rekening / Kode Bayar</p>
+                  <div className="mx-5 my-4 p-4 rounded-xl bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/25 text-center space-y-1">
+                    <p className="text-xs text-amber-800 dark:text-amber-300 font-semibold">Nomor Rekening / Kode Bayar</p>
                     <div className="flex items-center justify-center gap-2">
-                      <span className="font-mono text-base font-extrabold text-slate-900 tracking-wider">
+                      <span className="font-mono text-base font-extrabold text-slate-900 dark:text-white tracking-wider">
                         {transaction.paymentCode}
                       </span>
                       <CopyButton text={transaction.paymentCode} label="Kode Bayar" />
@@ -853,33 +853,33 @@ export default function TransactionDetailPage() {
 
                 {/* Rincian Transaksi Key-Value List */}
                 <div className="p-5 sm:p-6 space-y-3.5 text-xs">
-                  <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider text-slate-400">
+                  <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
                     Rincian Transaksi
                   </h3>
 
-                  <div className="flex items-center justify-between py-1 border-b border-slate-50">
-                    <span className="text-slate-500 font-medium">Nomor Referensi</span>
+                  <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-white/[0.06]">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">Nomor Referensi</span>
                     <div className="flex items-center gap-1">
-                      <span className="font-mono font-bold text-slate-800">{transaction.invoiceNumber}</span>
+                      <span className="font-mono font-bold text-slate-800 dark:text-white">{transaction.invoiceNumber}</span>
                       <CopyButton text={transaction.invoiceNumber} label="Invoice" />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between py-1 border-b border-slate-50">
-                    <span className="text-slate-500 font-medium">Waktu Transaksi</span>
-                    <span className="font-medium text-slate-800">{formatDate(transaction.createdAt)}</span>
+                  <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-white/[0.06]">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">Waktu Transaksi</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">{formatDate(transaction.createdAt)}</span>
                   </div>
 
-                  <div className="flex items-center justify-between py-1 border-b border-slate-50">
-                    <span className="text-slate-500 font-medium">Jenis Transaksi</span>
-                    <span className="font-semibold text-slate-800">Top Up Saldo</span>
+                  <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-white/[0.06]">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">Jenis Transaksi</span>
+                    <span className="font-semibold text-slate-800 dark:text-white">Top Up Saldo</span>
                   </div>
 
-                  <div className="flex items-center justify-between py-1 border-b border-slate-50">
-                    <span className="text-slate-500 font-medium">Metode Pembayaran</span>
+                  <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-white/[0.06]">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">Metode Pembayaran</span>
                     <div className="flex items-center justify-end">
                       {getPaymentLogo(transaction.paymentMethodName || transaction.paymentMethod) ? (
-                        <span className="inline-flex items-center justify-center h-6 px-2.5 rounded-full bg-white border border-slate-200/90 shadow-2xs">
+                        <span className="inline-flex items-center justify-center h-6 px-2.5 rounded-full bg-white dark:bg-white border border-slate-200/90 dark:border-white/20 shadow-2xs">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={getPaymentLogo(transaction.paymentMethodName || transaction.paymentMethod)}
@@ -888,40 +888,40 @@ export default function TransactionDetailPage() {
                           />
                         </span>
                       ) : (
-                        <span className="font-semibold text-slate-800">
+                        <span className="font-semibold text-slate-800 dark:text-white">
                           {cleanPaymentMethodName(transaction.paymentMethodName || transaction.paymentMethod)}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between py-1 border-b border-slate-50">
-                    <span className="text-slate-500 font-medium">Nominal Saldo</span>
-                    <span className="font-semibold text-slate-800">
+                  <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-white/[0.06]">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">Nominal Saldo</span>
+                    <span className="font-semibold text-slate-800 dark:text-white tabular-nums">
                       {formatRupiah(transaction.itemsSubtotal || transaction.totalAmount)}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between py-1 border-b border-slate-50">
-                    <span className="text-slate-500 font-medium">Biaya Layanan</span>
-                    <span className="font-semibold text-slate-800">
+                  <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-white/[0.06]">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">Biaya Layanan</span>
+                    <span className="font-semibold text-slate-800 dark:text-white tabular-nums">
                       {transaction.paymentFee > 0 ? formatRupiah(transaction.paymentFee) : "Rp 0 (Gratis)"}
                     </span>
                   </div>
 
                   <div className="pt-2 flex items-center justify-between text-sm">
-                    <span className="font-bold text-slate-900">Total Pembayaran</span>
-                    <span className="font-black text-slate-900 text-base">
+                    <span className="font-bold text-slate-900 dark:text-white">Total Pembayaran</span>
+                    <span className="font-black text-slate-900 dark:text-white text-base tabular-nums">
                       {formatRupiah(transaction.totalAmount)}
                     </span>
                   </div>
                 </div>
 
                 {/* Footer Action Buttons */}
-                <div className="p-4 sm:p-5 bg-slate-50/80 border-t border-slate-100 flex flex-col gap-2.5 print:hidden">
+                <div className="p-4 sm:p-5 bg-slate-50/80 dark:bg-white/[0.02] border-t border-slate-100 dark:border-white/[0.06] flex flex-col gap-2.5 print:hidden">
                   <Button
                     asChild
-                    className="w-full h-10 rounded-lg bg-[#00AA5B] hover:bg-[#00924e] text-white font-bold text-xs shadow-xs"
+                    className="w-full h-10 rounded-xl bg-[#00AA5B] hover:bg-[#00924e] text-white font-bold text-xs shadow-xs"
                   >
                     <Link href="/wallet">
                       <Wallet className="w-4 h-4 mr-2" /> Lihat Saldo Saya
@@ -932,7 +932,7 @@ export default function TransactionDetailPage() {
                     onClick={handleDownloadPdf}
                     disabled={downloadingPdf}
                     variant="outline"
-                    className="w-full h-10 rounded-lg font-semibold text-xs border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-100"
+                    className="w-full h-10 rounded-xl font-semibold text-xs border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
                   >
                     {downloadingPdf ? (
                       <Loader2 className="w-4 h-4 mr-2 animate-spin text-[#00AA5B]" />
@@ -945,7 +945,7 @@ export default function TransactionDetailPage() {
                   <div className="text-center pt-1">
                     <Link
                       href="/transactions"
-                      className="text-xs font-semibold text-slate-500 hover:text-[#00AA5B] transition-colors"
+                      className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-[#00AA5B] transition-colors"
                     >
                       Kembali ke Riwayat Transaksi
                     </Link>
@@ -961,40 +961,40 @@ export default function TransactionDetailPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
 
               {/* ========== KOLOM KIRI (Main Content) ========== */}
-              <div className="lg:col-span-7 xl:col-span-8 space-y-4">
+              <div className="lg:col-span-7 xl:col-span-8 space-y-4 min-w-0">
 
                 {/* 1. Status Transaksi Bar */}
-                <div className="bg-white rounded-xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs">
+                <div className="bg-white dark:bg-[#141414] rounded-2xl border border-slate-200/80 dark:border-white/[0.07] p-4 sm:p-5 shadow-2xs">
                   <div className="flex items-start sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-slate-50 dark:bg-white/[0.05] border border-slate-100 dark:border-white/[0.08] flex items-center justify-center shrink-0">
                         {cfg.icon}
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                          <h2 className="text-sm sm:text-base font-bold font-headline text-slate-900 dark:text-white">
                             {cfg.label}
                           </h2>
                           <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-md border", cfg.badgeCls)}>
                             {cfg.badgeLabel}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
                           {cfg.desc}
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-slate-500 font-medium text-[11px] shrink-0">No. Invoice:</span>
-                      <span className="font-mono font-bold text-slate-800 text-xs truncate">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium text-[11px] shrink-0">No. Invoice:</span>
+                      <span className="font-mono font-bold text-slate-800 dark:text-slate-100 text-xs truncate">
                         {transaction.invoiceNumber}
                       </span>
                       <CopyButton text={transaction.invoiceNumber} label="Invoice" />
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                       <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <span>{formatDate(transaction.createdAt)}</span>
                     </div>
@@ -1002,15 +1002,15 @@ export default function TransactionDetailPage() {
                 </div>
 
                 {/* 2. Item Produk yang Dibeli */}
-                <Card className="rounded-xl border border-slate-200/80 shadow-2xs bg-white overflow-hidden">
-                  <div className="px-4 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+                <Card className="rounded-2xl border border-slate-200/80 dark:border-white/[0.07] shadow-2xs bg-white dark:bg-[#141414] overflow-hidden">
+                  <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Package className="w-4 h-4 text-[#00AA5B]" />
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-800">
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-white">
                         Item Produk Digital
                       </h3>
                     </div>
-                    <span className="text-[11px] font-medium text-slate-500">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                       {transaction.quantity} Barang
                     </span>
                   </div>
@@ -1022,39 +1022,39 @@ export default function TransactionDetailPage() {
                         <img
                           src={transaction.productImage}
                           alt={cleanProductTitle(transaction.productTitle)}
-                          className="w-14 h-14 sm:w-16 sm:h-16 rounded-lg object-cover border border-slate-200/80 shrink-0 bg-slate-50"
+                          className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-slate-200/80 dark:border-white/[0.08] shrink-0 bg-slate-50 dark:bg-white/[0.04]"
                           onError={(e) => {
                             (e.target as HTMLImageElement).style.display = "none";
                           }}
                         />
                       ) : (
-                        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0 text-[#00AA5B]">
+                        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 flex items-center justify-center shrink-0 text-[#00AA5B]">
                           <Package className="w-6 h-6" />
                         </div>
                       )}
 
-                      <div className="flex-1 min-w-0 space-y-1">
-                        <h4 className="font-bold text-slate-900 text-sm leading-snug">
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <h4 className="font-bold text-slate-900 dark:text-white text-sm leading-snug break-words [overflow-wrap:anywhere]">
                           {cleanProductTitle(transaction.productTitle)}
                         </h4>
 
-                        <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500">
+                        <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500 dark:text-slate-400">
                           {transaction.variant && (
-                            <Badge variant="secondary" className="text-[10px] font-semibold bg-slate-100 text-slate-700 border-none px-2 py-0.5">
+                            <Badge variant="secondary" className="text-[10px] font-semibold bg-slate-100 dark:bg-white/[0.07] text-slate-700 dark:text-slate-200 border-none px-2 py-0.5">
                               <Tag className="w-3 h-3 mr-1 text-slate-400" />
                               {transaction.variant}
                             </Badge>
                           )}
-                          <span className="font-medium text-slate-600">
+                          <span className="font-medium text-slate-600 dark:text-slate-300 tabular-nums">
                             {transaction.quantity}x @ {formatRupiah(transaction.unitPrice)}
                           </span>
                         </div>
                       </div>
 
-                      <div className="sm:text-right shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 w-full sm:w-auto flex sm:block items-center justify-between">
+                      <div className="sm:text-right shrink-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-white/[0.06] w-full sm:w-auto flex sm:block items-center justify-between">
                         <span className="text-[11px] text-slate-400 font-medium sm:block hidden">Subtotal</span>
-                        <span className="text-[11px] text-slate-500 font-medium sm:hidden">Total Item:</span>
-                        <p className="text-sm sm:text-base font-bold text-slate-900">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium sm:hidden">Total Item:</span>
+                        <p className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
                           {formatRupiah(transaction.itemsSubtotal || transaction.totalAmount)}
                         </p>
                       </div>
@@ -1064,21 +1064,21 @@ export default function TransactionDetailPage() {
 
                 {/* 3. Lisensi / Akses Produk (Hanya jika Status Berhasil & Ada Lisensi) */}
                 {isPaid && (
-                  <Card className="rounded-xl border border-emerald-200/80 shadow-2xs bg-white overflow-hidden">
-                    <div className="px-4 sm:px-5 py-3 bg-emerald-50/50 border-b border-emerald-100 flex items-center justify-between">
+                  <Card className="rounded-2xl border border-emerald-200/80 dark:border-emerald-500/25 shadow-2xs bg-white dark:bg-[#141414] overflow-hidden">
+                    <div className="px-4 sm:px-5 py-3 bg-emerald-50/50 dark:bg-emerald-500/10 border-b border-emerald-100 dark:border-emerald-500/20 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <KeyRound className="w-4 h-4 text-[#00AA5B]" />
-                        <h3 className="text-xs sm:text-sm font-bold text-slate-800">
+                        <h3 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-white">
                           Data Lisensi & Akses Produk
                         </h3>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
                         Siap Digunakan
                       </span>
                     </div>
 
                     <div className="p-4 sm:p-5 space-y-3">
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                         Gunakan data lisensi / serial key berikut untuk mengaktifkan produk digital Anda:
                       </p>
 
@@ -1089,67 +1089,67 @@ export default function TransactionDetailPage() {
                         ).map((key, idx) => (
                           <div
                             key={idx}
-                            className="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5 sm:p-3 flex items-center justify-between gap-2.5"
+                            className="bg-slate-50 dark:bg-[#1C1C1C] border border-slate-200/80 dark:border-white/[0.08] rounded-xl p-3 flex items-center justify-between gap-2.5"
                           >
-                            <span className="font-mono text-xs sm:text-sm font-bold text-slate-900 tracking-wide break-all select-all">
+                            <span className="font-mono text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-wide break-all select-all">
                               {key}
                             </span>
                             <CopyButton
                               text={key}
                               label="Lisensi"
-                              className="bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs px-2.5 py-1"
+                              className="bg-white dark:bg-[#141414] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-slate-200 text-xs px-2.5 py-1 shrink-0"
                             />
                           </div>
                         ))}
                       </div>
 
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
-                        *Data lisensi juga otomatis dikirimkan ke email <strong>{transaction.buyerEmail || "Anda"}</strong> dan tercantum di dokumen PDF.
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        *Data lisensi juga otomatis dikirimkan ke email <strong className="text-slate-700 dark:text-slate-200">{transaction.buyerEmail || "Anda"}</strong> dan tercantum di dokumen PDF.
                       </p>
                     </div>
                   </Card>
                 )}
 
                 {/* 4. Informasi Pembeli */}
-                <Card className="rounded-xl border border-slate-200/80 shadow-2xs bg-white overflow-hidden">
-                  <div className="px-4 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+                <Card className="rounded-2xl border border-slate-200/80 dark:border-white/[0.07] shadow-2xs bg-white dark:bg-[#141414] overflow-hidden">
+                  <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <User className="w-4 h-4 text-[#00AA5B]" />
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-800">
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-white">
                         Informasi Pembeli
                       </h3>
                     </div>
                   </div>
 
                   <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="bg-slate-50/70 rounded-lg p-3 border border-slate-100 space-y-0.5">
+                    <div className="bg-slate-50/70 dark:bg-[#1C1C1C] rounded-xl p-3 border border-slate-100 dark:border-white/[0.06] space-y-0.5">
                       <span className="text-[11px] text-slate-400 font-medium">Nama Pembeli</span>
-                      <p className="font-bold text-slate-800 text-xs truncate">
+                      <p className="font-bold text-slate-800 dark:text-white text-xs truncate">
                         {transaction.buyerName || "Pelanggan Terdaftar"}
                       </p>
                     </div>
 
-                    <div className="bg-slate-50/70 rounded-lg p-3 border border-slate-100 space-y-0.5">
+                    <div className="bg-slate-50/70 dark:bg-[#1C1C1C] rounded-xl p-3 border border-slate-100 dark:border-white/[0.06] space-y-0.5">
                       <span className="text-[11px] text-slate-400 font-medium">Email Pengiriman</span>
-                      <p className="font-bold text-slate-800 text-xs truncate font-mono">
+                      <p className="font-bold text-slate-800 dark:text-white text-xs truncate font-mono">
                         {transaction.buyerEmail || "-"}
                       </p>
                     </div>
 
                     {transaction.buyerPhone && (
-                      <div className="bg-slate-50/70 rounded-lg p-3 border border-slate-100 space-y-0.5">
+                      <div className="bg-slate-50/70 dark:bg-[#1C1C1C] rounded-xl p-3 border border-slate-100 dark:border-white/[0.06] space-y-0.5">
                         <span className="text-[11px] text-slate-400 font-medium">No. WhatsApp</span>
-                        <p className="font-bold text-slate-800 text-xs font-mono">
+                        <p className="font-bold text-slate-800 dark:text-white text-xs font-mono">
                           {transaction.buyerPhone}
                         </p>
                       </div>
                     )}
 
                     {transaction.notes && (
-                      <div className="bg-slate-50/70 rounded-lg p-3 border border-slate-100 space-y-0.5 sm:col-span-2">
+                      <div className="bg-slate-50/70 dark:bg-[#1C1C1C] rounded-xl p-3 border border-slate-100 dark:border-white/[0.06] space-y-0.5 sm:col-span-2">
                         <span className="text-[11px] text-slate-400 font-medium">Catatan Pesanan</span>
-                        <p className="font-medium text-slate-700 text-xs leading-relaxed italic">
-                          "{transaction.notes}"
+                        <p className="font-medium text-slate-700 dark:text-slate-300 text-xs leading-relaxed italic">
+                          &quot;{transaction.notes}&quot;
                         </p>
                       </div>
                     )}
@@ -1158,11 +1158,11 @@ export default function TransactionDetailPage() {
 
                 {/* 5. Ulasan Produk (Hanya jika PAID / SETTLED) */}
                 {isPaid && (
-                  <Card className="rounded-xl border border-slate-200/80 shadow-2xs bg-white overflow-hidden">
-                    <div className="px-4 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+                  <Card className="rounded-2xl border border-slate-200/80 dark:border-white/[0.07] shadow-2xs bg-white dark:bg-[#141414] overflow-hidden">
+                    <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-                        <h3 className="text-xs sm:text-sm font-bold text-slate-800">
+                        <h3 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-white">
                           Ulasan Produk
                         </h3>
                       </div>
@@ -1170,7 +1170,7 @@ export default function TransactionDetailPage() {
 
                     <div className="p-4 sm:p-5">
                       {checkingReview ? (
-                        <div className="flex items-center gap-2 text-xs text-slate-500 py-1">
+                        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 py-1">
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00AA5B]" />
                           <span>Memeriksa status ulasan...</span>
                         </div>
@@ -1185,11 +1185,11 @@ export default function TransactionDetailPage() {
                                     "w-3.5 h-3.5",
                                     star <= Number(existingReview.rating)
                                       ? "text-amber-400 fill-amber-400"
-                                      : "text-slate-200 fill-slate-100"
+                                      : "text-slate-200 dark:text-slate-700 fill-slate-100 dark:fill-slate-800"
                                   )}
                                 />
                               ))}
-                              <span className="text-xs font-bold text-slate-800 ml-1">
+                              <span className="text-xs font-bold text-slate-800 dark:text-white ml-1">
                                 {existingReview.rating}.0 / 5.0
                               </span>
                             </div>
@@ -1199,8 +1199,8 @@ export default function TransactionDetailPage() {
                           </div>
 
                           {existingReview.comment && (
-                            <p className="bg-slate-50 border border-slate-100 rounded-lg p-3 text-xs text-slate-700 leading-relaxed italic">
-                              "{existingReview.comment}"
+                            <p className="bg-slate-50 dark:bg-[#1C1C1C] border border-slate-100 dark:border-white/[0.06] rounded-xl p-3 text-xs text-slate-700 dark:text-slate-300 leading-relaxed italic">
+                              &quot;{existingReview.comment}&quot;
                             </p>
                           )}
 
@@ -1209,19 +1209,19 @@ export default function TransactionDetailPage() {
                               <span className="text-[10px] font-bold text-[#00AA5B] uppercase tracking-wider">
                                 Balasan Toko:
                               </span>
-                              <p className="text-slate-600 bg-slate-50 p-2.5 rounded-lg leading-relaxed">
+                              <p className="text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-[#1C1C1C] p-2.5 rounded-xl leading-relaxed">
                                 {existingReview.sellerReply}
                               </p>
                             </div>
                           )}
                         </div>
                       ) : (
-                        <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-slate-50 border border-slate-200/70">
-                          <div className="space-y-0.5">
-                            <p className="text-xs font-bold text-slate-800">
+                        <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#1C1C1C] border border-slate-200/70 dark:border-white/[0.06]">
+                          <div className="space-y-0.5 min-w-0">
+                            <p className="text-xs font-bold text-slate-800 dark:text-white">
                               Bagaimana Kualitas Produk Ini?
                             </p>
-                            <p className="text-[11px] text-slate-500">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
                               Beri rating & ulasan untuk membantu pembeli lain.
                             </p>
                           </div>
@@ -1238,14 +1238,14 @@ export default function TransactionDetailPage() {
                   </Card>
                 )}
 
-                {/* 6. Kendala Pesanan & Komplain (Sederhana & Bersih) */}
+                {/* 6. Kendala Pesanan & Komplain */}
                 {isPaid && (
-                  <div className="pt-1 flex items-center justify-between text-xs text-slate-500 px-1 print:hidden">
+                  <div className="pt-1 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1 print:hidden">
                     <span>Mengalami kendala pada pesanan ini?</span>
                     <button
                       type="button"
                       onClick={() => setIsDisputeModalOpen(true)}
-                      className="text-slate-700 hover:text-rose-600 font-semibold underline underline-offset-2 transition-colors cursor-pointer"
+                      className="text-slate-700 dark:text-slate-200 hover:text-rose-500 font-semibold underline underline-offset-2 transition-colors cursor-pointer"
                     >
                       {existingDispute ? "Lihat Status Komplain" : "Ajukan Komplain"}
                     </button>
@@ -1255,53 +1255,59 @@ export default function TransactionDetailPage() {
               </div>
 
               {/* ========== KOLOM KANAN (Ringkasan & Aksi) ========== */}
-              <div className="lg:col-span-5 xl:col-span-4 space-y-4 lg:sticky lg:top-20">
+              <div className="lg:col-span-5 xl:col-span-4 space-y-4 lg:sticky lg:top-[120px]">
 
                 {/* 1. Ringkasan Pembayaran */}
-                <Card className="rounded-xl border border-slate-200/80 shadow-2xs bg-white overflow-hidden">
-                  <div className="px-4 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+                <Card className="rounded-2xl border border-slate-200/80 dark:border-white/[0.07] shadow-2xs bg-white dark:bg-[#141414] overflow-hidden">
+                  <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Wallet className="w-4 h-4 text-[#00AA5B]" />
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-800">
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-white">
                         Ringkasan Pembayaran
                       </h3>
                     </div>
                   </div>
 
                   <div className="p-4 sm:p-5 space-y-2.5 text-xs">
-                    <div className="flex justify-between items-center text-slate-600">
+                    <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
                       <span>Total Harga ({transaction.quantity} Barang)</span>
-                      <span className="font-semibold text-slate-800">
+                      <span className="font-semibold text-slate-800 dark:text-white tabular-nums">
                         {formatRupiah(transaction.itemsSubtotal || transaction.unitPrice * transaction.quantity)}
                       </span>
                     </div>
 
                     {transaction.discount > 0 && (
-                      <div className="flex justify-between items-center text-emerald-600 font-semibold">
+                      <div className="flex justify-between items-center text-[#00AA5B] font-semibold">
                         <span>Diskon Promo</span>
-                        <span>- {formatRupiah(transaction.discount)}</span>
+                        <span className="tabular-nums">- {formatRupiah(transaction.discount)}</span>
                       </div>
                     )}
 
-                    <div className="flex justify-between items-center text-slate-600">
+                    <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
                       <span>Biaya Layanan</span>
-                      <span className="font-semibold text-slate-800">
+                      <span className="font-semibold text-slate-800 dark:text-white tabular-nums">
                         {transaction.paymentFee > 0 ? formatRupiah(transaction.paymentFee) : "Rp 0 (Gratis)"}
                       </span>
                     </div>
 
-                    <div className="pt-2.5 border-t border-slate-100 flex justify-between items-center">
-                      <span className="font-bold text-slate-900 text-xs sm:text-sm">Total Belanja</span>
-                      <span className="font-black text-slate-900 text-base sm:text-lg">
+                    <div className="pt-2.5 border-t border-slate-100 dark:border-white/[0.06] flex justify-between items-center">
+                      <span className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">Total Belanja</span>
+                      <span className="font-black text-slate-900 dark:text-white text-base sm:text-lg tabular-nums">
                         {formatRupiah(transaction.totalAmount)}
                       </span>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                      <span className="text-slate-500 font-medium">Metode Pembayaran</span>
-                      <div className="flex items-center justify-end">
-                        {getPaymentLogo(transaction.paymentMethodName || transaction.paymentMethod) ? (
-                          <span className="inline-flex items-center justify-center h-6 px-2.5 rounded-full bg-white border border-slate-200/90 shadow-2xs">
+                    <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between text-xs gap-2">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">Metode Pembayaran</span>
+                      <div className="flex items-center justify-end min-w-0">
+                        {transaction.paymentMethod === "wallet_balance" || transaction.paymentCategory === "WALLET" ? (
+                          <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/25 text-[11px] font-bold text-[#00AA5B]">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src="/assets/icon/wallets.png" alt="Saldo" className="w-3.5 h-3.5 object-contain" />
+                            <span>Saldo Pay</span>
+                          </span>
+                        ) : getPaymentLogo(transaction.paymentMethodName || transaction.paymentMethod) ? (
+                          <span className="inline-flex items-center justify-center h-6 px-2.5 rounded-full bg-white dark:bg-white border border-slate-200/90 dark:border-white/20 shadow-2xs">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={getPaymentLogo(transaction.paymentMethodName || transaction.paymentMethod)}
@@ -1310,7 +1316,7 @@ export default function TransactionDetailPage() {
                             />
                           </span>
                         ) : (
-                          <span className="font-semibold text-slate-800">
+                          <span className="font-semibold text-slate-800 dark:text-white truncate">
                             {cleanPaymentMethodName(transaction.paymentMethodName || transaction.paymentMethod)}
                           </span>
                         )}
@@ -1324,7 +1330,7 @@ export default function TransactionDetailPage() {
                   <Button
                     onClick={handleDownloadPdf}
                     disabled={downloadingPdf}
-                    className="w-full h-10 rounded-lg bg-[#00AA5B] hover:bg-[#00924e] text-white font-bold text-xs shadow-xs gap-2 disabled:opacity-75 cursor-pointer"
+                    className="w-full h-10 rounded-xl bg-[#00AA5B] hover:bg-[#00924e] text-white font-bold text-xs shadow-xs gap-2 disabled:opacity-75 cursor-pointer"
                   >
                     {downloadingPdf ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -1337,10 +1343,10 @@ export default function TransactionDetailPage() {
                   <Button
                     asChild
                     variant="outline"
-                    className="w-full h-10 rounded-lg font-semibold text-xs border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 gap-2"
+                    className="w-full h-10 rounded-xl font-semibold text-xs border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.06] gap-2"
                   >
                     <Link href="/transactions">
-                      <History className="w-4 h-4 text-slate-500" />
+                      <History className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       <span>Lihat Riwayat Transaksi</span>
                     </Link>
                   </Button>
@@ -1348,7 +1354,7 @@ export default function TransactionDetailPage() {
                   <Button
                     asChild
                     variant="ghost"
-                    className="w-full h-9 rounded-lg font-medium text-xs text-slate-500 hover:text-slate-800 gap-1.5"
+                    className="w-full h-9 rounded-xl font-medium text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white gap-1.5"
                   >
                     <Link href="/">
                       <Home className="w-3.5 h-3.5" />
@@ -1372,39 +1378,39 @@ export default function TransactionDetailPage() {
 
       {/* 5. Modal / Dialog Beri Nilai */}
       <Dialog open={isReviewModalOpen} onOpenChange={setIsReviewModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-xl p-5 sm:p-6 bg-white">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
+        <DialogContent className="w-[calc(100%-2rem)] sm:max-w-md rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#141414] border-slate-200/80 dark:border-white/[0.08] overflow-hidden">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-base font-bold font-headline text-slate-900 dark:text-white flex items-center gap-2">
+              <Star className="w-5 h-5 text-amber-500 fill-amber-500 shrink-0" />
               <span>Beri Nilai & Ulasan</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
               Bagikan pengalaman belanja Anda untuk produk ini.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-2">
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
+          <div className="space-y-4 py-2 min-w-0">
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-[#1C1C1C] border border-slate-100 dark:border-white/[0.06] min-w-0 overflow-hidden">
               {transaction.productImage && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={transaction.productImage}
                   alt={transaction.productTitle}
-                  className="w-10 h-10 rounded-md object-cover border border-slate-200 shrink-0"
+                  className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-white/[0.08] shrink-0"
                 />
               )}
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-slate-900 truncate">
+              <div className="min-w-0 flex-1 overflow-hidden">
+                <p className="text-xs font-bold text-slate-900 dark:text-white break-words [overflow-wrap:anywhere] line-clamp-2 leading-snug">
                   {cleanProductTitle(transaction.productTitle)}
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                   {transaction.variant ? `Varian: ${transaction.variant}` : "Produk Digital"}
                 </p>
               </div>
             </div>
 
             <div className="text-center py-2">
-              <p className="text-xs font-semibold text-slate-700 mb-2">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
                 Pilih Rating Bintang:
               </p>
               <div className="flex items-center justify-center gap-2">
@@ -1424,14 +1430,14 @@ export default function TransactionDetailPage() {
                           "w-7 h-7 transition-colors",
                           active
                             ? "text-amber-400 fill-amber-400"
-                            : "text-slate-200 hover:text-slate-300"
+                            : "text-slate-200 dark:text-slate-700 hover:text-slate-300"
                         )}
                       />
                     </button>
                   );
                 })}
               </div>
-              <p className="text-xs font-bold text-slate-700 mt-1.5">
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-200 mt-1.5">
                 {{
                   1: "Sangat Kecewa (1/5)",
                   2: "Kurang Memuaskan (2/5)",
@@ -1442,15 +1448,15 @@ export default function TransactionDetailPage() {
               </p>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">
+            <div className="space-y-1.5 min-w-0">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                 Ulasan Anda (Opsional):
               </label>
               <Textarea
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
                 placeholder="Ceritakan pengalaman Anda mengenai produk ini..."
-                className="text-xs min-h-[90px] rounded-lg border-slate-200 focus-visible:ring-[#00AA5B]"
+                className="w-full text-xs min-h-[90px] rounded-xl bg-slate-50/70 dark:bg-[#1C1C1C] border-slate-200 dark:border-white/[0.1] focus-visible:ring-[#00AA5B]"
                 maxLength={500}
               />
             </div>
@@ -1463,20 +1469,20 @@ export default function TransactionDetailPage() {
               />
               <label
                 htmlFor="anon"
-                className="text-xs text-slate-600 font-medium cursor-pointer"
+                className="text-xs text-slate-600 dark:text-slate-300 font-medium cursor-pointer"
               >
                 Sembunyikan nama saya (Ulasan Anonim)
               </label>
             </div>
           </div>
 
-          <DialogFooter className="flex gap-2 sm:gap-0">
+          <DialogFooter className="flex flex-row justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => setIsReviewModalOpen(false)}
               disabled={submittingReview}
-              className="text-xs h-9 rounded-lg"
+              className="text-xs h-9 rounded-xl border-slate-200 dark:border-white/[0.1]"
             >
               Batal
             </Button>
@@ -1484,7 +1490,7 @@ export default function TransactionDetailPage() {
               type="button"
               onClick={handleSubmitReview}
               disabled={submittingReview}
-              className="bg-[#00AA5B] hover:bg-[#00924e] text-white text-xs h-9 rounded-lg font-bold"
+              className="bg-[#00AA5B] hover:bg-[#00924e] text-white text-xs h-9 rounded-xl font-bold"
             >
               {submittingReview ? (
                 <>
@@ -1501,36 +1507,36 @@ export default function TransactionDetailPage() {
 
       {/* 6. Dispute Modal */}
       <Dialog open={isDisputeModalOpen} onOpenChange={setIsDisputeModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-xl p-5 sm:p-6 bg-white max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-rose-500" />
+        <DialogContent className="w-[calc(100%-2rem)] sm:max-w-md rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#141414] border-slate-200/80 dark:border-white/[0.08] max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-base font-bold font-headline text-slate-900 dark:text-white flex items-center gap-2">
+              <ShieldAlert className="w-5 h-5 text-rose-500 shrink-0" />
               <span>{existingDispute ? "Status Komplain" : "Ajukan Komplain"}</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
               Tim penanganan sengketa akan meninjau kendala pesanan Anda.
             </DialogDescription>
           </DialogHeader>
 
           {existingDispute ? (
             <div className="space-y-3 py-2 text-xs">
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <span className="font-bold text-slate-800">Alasan: </span>
-                <span className="text-slate-600">{existingDispute.reason}</span>
-                <p className="mt-1.5 text-slate-700 leading-relaxed italic">
-                  "{existingDispute.description}"
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#1C1C1C] border border-slate-200 dark:border-white/[0.08]">
+                <span className="font-bold text-slate-800 dark:text-white">Alasan: </span>
+                <span className="text-slate-600 dark:text-slate-300">{existingDispute.reason}</span>
+                <p className="mt-1.5 text-slate-700 dark:text-slate-300 leading-relaxed italic">
+                  &quot;{existingDispute.description}&quot;
                 </p>
               </div>
 
               {existingDispute.sellerResponse && (
-                <div className="p-3 rounded-lg bg-blue-50 border border-blue-100 text-blue-900">
+                <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-100 dark:border-blue-500/20 text-blue-900 dark:text-blue-200">
                   <p className="font-bold mb-1">Tanggapan Toko:</p>
                   <p>{existingDispute.sellerResponse}</p>
                 </div>
               )}
 
               {existingDispute.adminNote && (
-                <div className="p-3 rounded-lg bg-amber-50 border border-amber-100 text-amber-900">
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-100 dark:border-amber-500/20 text-amber-900 dark:text-amber-200">
                   <p className="font-bold mb-1">Catatan Admin:</p>
                   <p>{existingDispute.adminNote}</p>
                 </div>
@@ -1539,9 +1545,9 @@ export default function TransactionDetailPage() {
           ) : (
             <div className="space-y-4 py-2 text-xs">
               <div className="space-y-1.5">
-                <label className="font-semibold text-slate-700">Alasan Komplain</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-200">Alasan Komplain</label>
                 <Select value={disputeReason} onValueChange={setDisputeReason}>
-                  <SelectTrigger className="text-xs h-9 rounded-lg border-slate-200">
+                  <SelectTrigger className="text-xs h-9 rounded-xl border-slate-200 dark:border-white/[0.1] bg-slate-50/70 dark:bg-[#1C1C1C]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1556,33 +1562,33 @@ export default function TransactionDetailPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="font-semibold text-slate-700">Penjelasan Kendala</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-200">Penjelasan Kendala</label>
                 <Textarea
                   value={disputeDescription}
                   onChange={(e) => setDisputeDescription(e.target.value)}
                   placeholder="Jelaskan secara rinci kendala yang Anda alami..."
-                  className="text-xs min-h-[90px] rounded-lg border-slate-200"
+                  className="text-xs min-h-[90px] rounded-xl bg-slate-50/70 dark:bg-[#1C1C1C] border-slate-200 dark:border-white/[0.1]"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="font-semibold text-slate-700">Tautan Bukti / Screenshot (Opsional)</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-200">Tautan Bukti / Screenshot (Opsional)</label>
                 <Textarea
                   value={disputeEvidenceUrls}
                   onChange={(e) => setDisputeEvidenceUrls(e.target.value)}
                   placeholder="https://... (satu tautan per baris)"
-                  className="text-xs min-h-[60px] rounded-lg border-slate-200 font-mono"
+                  className="text-xs min-h-[60px] rounded-xl bg-slate-50/70 dark:bg-[#1C1C1C] border-slate-200 dark:border-white/[0.1] font-mono"
                 />
               </div>
             </div>
           )}
 
-          <DialogFooter className="flex gap-2 sm:gap-0">
+          <DialogFooter className="flex flex-row justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => setIsDisputeModalOpen(false)}
-              className="text-xs h-9 rounded-lg"
+              className="text-xs h-9 rounded-xl border-slate-200 dark:border-white/[0.1]"
             >
               Tutup
             </Button>
@@ -1591,7 +1597,7 @@ export default function TransactionDetailPage() {
                 type="button"
                 onClick={handleSubmitDispute}
                 disabled={submittingDispute}
-                className="bg-rose-600 hover:bg-rose-700 text-white text-xs h-9 rounded-lg font-bold"
+                className="bg-rose-600 hover:bg-rose-700 text-white text-xs h-9 rounded-xl font-bold"
               >
                 {submittingDispute ? (
                   <>

@@ -309,11 +309,11 @@ export default function SignUpPage() {
       {/* Brand logo & badge in top-left corner */}
       <Link
         href="/"
-        className="absolute top-4 left-4 sm:top-6 sm:left-6 md:top-7 md:left-8 z-30 flex items-center gap-2 hover:opacity-85 transition-opacity"
+        className="absolute top-4 left-4 sm:top-6 sm:left-6 md:top-7 md:left-8 z-30 flex items-center gap-2 hover:opacity-90 transition-opacity"
       >
-        <img src="/assets/img/logo.png" alt="MarketPointID Logo" className="h-7 w-auto object-contain" />
-        <div className="h-4 w-px bg-border mx-0.5" />
-        <span className="text-[11px] font-black tracking-widest text-muted-foreground/60 uppercase">DAFTAR</span>
+        <img src="/assets/img/logo.png" alt="MarketPointID Logo" className="h-7 w-auto object-contain drop-shadow-xs" />
+        <div className="h-4 w-px bg-border lg:bg-white/30 mx-0.5" />
+        <span className="text-[11px] font-bold tracking-widest text-muted-foreground lg:text-white/90 uppercase">DAFTAR</span>
       </Link>
 
       <Script
@@ -321,22 +321,56 @@ export default function SignUpPage() {
         onLoad={initializeGoogleAuth}
         strategy="afterInteractive"
       />
-      <div className="hidden lg:flex lg:w-1/2 h-full relative bg-[#E8F4FD] items-center justify-center p-8 xl:p-12 overflow-hidden">
-        <div className="relative w-full h-[60%] max-w-md transition-transform hover:scale-105 duration-700">
-          <Image
-            src="/assets/img/auth.png"
-            alt="MarketPointID Auth Illustration"
-            fill
-            className="object-contain"
-            priority
-            data-ai-hint="auth illustration"
-          />
+      <div className="hidden lg:flex lg:w-1/2 h-full relative bg-gradient-to-br from-[#00AA5B] via-[#009951] to-[#047857] text-white flex-col justify-between p-10 xl:p-12 overflow-hidden">
+        {/* Subtle dot pattern + soft ambient light */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 opacity-20 pointer-events-none"
+          style={{
+            backgroundImage: "radial-gradient(rgba(255,255,255,0.5) 1px, transparent 1px)",
+            backgroundSize: "20px 20px",
+          }}
+        />
+        <div aria-hidden="true" className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-white/15 blur-3xl pointer-events-none" />
+        <div aria-hidden="true" className="absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-emerald-300/20 blur-3xl pointer-events-none" />
+
+        <div className="h-8 shrink-0" />
+
+        {/* Center Illustration */}
+        <div className="relative z-10 flex-1 flex items-center justify-center my-4">
+          <div className="relative w-full h-full max-h-[360px] max-w-[400px] transition-transform hover:scale-105 duration-700 drop-shadow-[0_20px_35px_rgba(0,0,0,0.22)]">
+            <Image
+              src="/assets/img/auth.png"
+              alt="MarketPointID Auth Illustration"
+              fill
+              className="object-contain"
+              priority
+              data-ai-hint="auth illustration"
+            />
+          </div>
         </div>
-        <div className="absolute bottom-8 left-8 right-8 xl:bottom-12 xl:left-12 xl:right-12 space-y-2 text-black">
-          <h2 className="text-2xl xl:text-3xl font-black font-headline tracking-tighter">MarketPointID</h2>
-          <p className="text-xs xl:text-sm font-medium opacity-70 max-w-md leading-relaxed">
-            Bangun solusi digital Anda dengan infrastruktur yang handal dan skalabel.
-          </p>
+
+        {/* Bottom Brand Copy & Trust Pills */}
+        <div className="relative z-10 space-y-3">
+          <div className="space-y-1.5">
+            <h2 className="text-2xl xl:text-3xl font-black font-headline tracking-tight text-white">
+              MarketPointID
+            </h2>
+            <p className="text-xs xl:text-sm font-medium text-emerald-50/90 max-w-md leading-relaxed">
+              Mulai belanja produk digital, top up instan, atau buka toko digital Anda secara gratis.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs border border-white/20 text-[11px] font-semibold text-white">
+              Pengiriman Instan
+            </span>
+            <span className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs border border-white/20 text-[11px] font-semibold text-white">
+              Proteksi Escrow
+            </span>
+            <span className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs border border-white/20 text-[11px] font-semibold text-white">
+              Buka Toko Gratis
+            </span>
+          </div>
         </div>
       </div>
 

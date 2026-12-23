@@ -25,24 +25,25 @@ export async function GET(req: Request) {
       `
       SELECT
         COUNT(*) FILTER (
-          WHERE UPPER(status) IN ('COMPLETED', 'SUCCESS', 'DELIVERED')
+          WHERE UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED')
         )::int AS "completedAll",
         COUNT(*) FILTER (
-          WHERE UPPER(status) IN ('COMPLETED', 'SUCCESS', 'DELIVERED', 'CANCELLED', 'FAILED', 'REFUNDED')
+          WHERE UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED', 'CANCELLED', 'FAILED', 'REFUNDED')
         )::int AS "finalizedAll",
         COUNT(*) FILTER (
-          WHERE UPPER(status) IN ('COMPLETED', 'SUCCESS', 'DELIVERED')
+          WHERE UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED')
             AND created_at >= NOW() - INTERVAL '30 days'
         )::int AS "completed30d",
         AVG(
-          EXTRACT(EPOCH FROM (COALESCE(delivered_at, updated_at) - created_at)) / 60.0
+          EXTRACT(EPOCH FROM (COALESCE(delivered_at, updated_at, created_at) - created_at)) / 60.0
         ) FILTER (
-          WHERE UPPER(status) IN ('COMPLETED', 'SUCCESS', 'DELIVERED')
+          WHERE UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED')
             AND created_at >= NOW() - INTERVAL '30 days'
-            AND COALESCE(delivered_at, updated_at) >= created_at
+            AND COALESCE(delivered_at, updated_at, created_at) >= created_at
         )::float AS "avgDeliveryMinutes30d"
       FROM transactions
       WHERE shop_id = ANY($1::varchar[])
+        AND UPPER(COALESCE(payment_category, '')) <> 'MANUAL_TRANSFER'
       `,
       [identifiers]
     );

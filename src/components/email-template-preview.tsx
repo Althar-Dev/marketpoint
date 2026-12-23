@@ -260,21 +260,21 @@ export function EmailTemplatePreview() {
   ];
 
   return (
-    <div className="flex flex-col h-full bg-white font-body overflow-hidden">
+    <div className="flex flex-col h-full bg-transparent font-body overflow-hidden">
       {/* Top Header Bar */}
-      <div className="h-14 px-4 sm:px-5 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
+      <div className="h-14 px-4 sm:px-5 bg-white dark:bg-[#0F0F0F] border-b border-border/70 dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/20 flex items-center justify-center shrink-0">
             <Mail className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2 truncate">
+            <h1 className="text-sm font-headline font-bold text-foreground tracking-tight flex items-center gap-2 truncate">
               Preview Template Email
-              <span className="bg-emerald-50 text-[#00AA5B] border border-emerald-200/80 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">
+              <span className="bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/25 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
                 Live Studio
               </span>
             </h1>
-            <p className="text-[11px] text-slate-500 hidden sm:block truncate">
+            <p className="text-[11px] text-muted-foreground hidden sm:block truncate">
               Simulasi tampilan email autentikasi &amp; keamanan MarketPointID
             </p>
           </div>
@@ -283,15 +283,15 @@ export function EmailTemplatePreview() {
         {/* Viewport Toggles & Actions */}
         <div className="flex items-center gap-2 shrink-0">
           {/* Device Switcher */}
-          <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200/80">
+          <div className="inline-flex items-center p-0.5 rounded-xl bg-neutral-100 dark:bg-[#141414] border border-border/70 dark:border-white/[0.08]">
             <button
               type="button"
               onClick={() => setDeviceMode("desktop")}
               className={cn(
                 "flex items-center gap-1.5 px-2.5 py-1 rounded-[9px] text-xs font-semibold transition-all cursor-pointer",
                 deviceMode === "desktop"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
+                  ? "bg-white dark:bg-[#0A0A0A] text-[#00AA5B] shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               <Monitor className="w-3.5 h-3.5" />
@@ -303,8 +303,8 @@ export function EmailTemplatePreview() {
               className={cn(
                 "flex items-center gap-1.5 px-2.5 py-1 rounded-[9px] text-xs font-semibold transition-all cursor-pointer",
                 deviceMode === "mobile"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
+                  ? "bg-white dark:bg-[#0A0A0A] text-[#00AA5B] shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               <Smartphone className="w-3.5 h-3.5" />
@@ -313,16 +313,16 @@ export function EmailTemplatePreview() {
           </div>
 
           {/* Theme Canvas Switcher */}
-          <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200/80">
+          <div className="inline-flex items-center p-0.5 rounded-xl bg-neutral-100 dark:bg-[#141414] border border-border/70 dark:border-white/[0.08]">
             <button
               type="button"
               onClick={() => setPreviewBg("light")}
-              title="Latar Belakang Terang"
+              title="Latar Stage Terang"
               className={cn(
                 "p-1.5 rounded-[9px] text-xs transition-all cursor-pointer",
                 previewBg === "light"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
+                  ? "bg-white dark:bg-[#0A0A0A] text-[#00AA5B] shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               <Sun className="w-3.5 h-3.5" />
@@ -330,12 +330,12 @@ export function EmailTemplatePreview() {
             <button
               type="button"
               onClick={() => setPreviewBg("dark")}
-              title="Latar Belakang Gelap"
+              title="Latar Stage Gelap"
               className={cn(
                 "p-1.5 rounded-[9px] text-xs transition-all cursor-pointer",
                 previewBg === "dark"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
+                  ? "bg-white dark:bg-[#0A0A0A] text-[#00AA5B] shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               <Moon className="w-3.5 h-3.5" />
@@ -347,7 +347,7 @@ export function EmailTemplatePreview() {
             variant="outline"
             size="sm"
             onClick={handleCopyHtml}
-            className="h-8 text-xs font-semibold rounded-xl gap-1.5 hidden md:inline-flex cursor-pointer"
+            className="h-8 text-xs font-semibold rounded-xl border-border dark:border-white/10 bg-white dark:bg-[#141414] gap-1.5 hidden md:inline-flex cursor-pointer"
           >
             {copiedHtml ? <Check className="w-3.5 h-3.5 text-[#00AA5B]" /> : <Copy className="w-3.5 h-3.5" />}
             {copiedHtml ? "Tersalin" : "Salin HTML"}
@@ -358,11 +358,11 @@ export function EmailTemplatePreview() {
       {/* Main Two-Column Layout */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
         {/* Left Side: Compact Template Selector & Customizer Panel */}
-        <div className="w-full lg:w-[320px] xl:w-[340px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200/80 shrink-0 flex flex-col min-h-0 max-h-[45vh] lg:max-h-none">
-          <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-slate-100">
+        <div className="w-full lg:w-[320px] xl:w-[340px] bg-white dark:bg-[#0F0F0F] border-b lg:border-b-0 lg:border-r border-border/70 dark:border-white/[0.08] shrink-0 flex flex-col min-h-0 max-h-[45vh] lg:max-h-none">
+          <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-border/60 dark:divide-white/[0.06]">
             {/* Template Selection */}
             <div className="p-3.5">
-              <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mb-2 px-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2 px-1">
                 Pilih Template
               </p>
               <div className="space-y-1">
@@ -375,10 +375,10 @@ export function EmailTemplatePreview() {
                       type="button"
                       onClick={() => setTemplate(item.id)}
                       className={cn(
-                        "w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between text-xs transition-all cursor-pointer",
+                        "w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between text-xs transition-all cursor-pointer border",
                         isActive
-                          ? "bg-[#D3F5E4]/75 text-[#054A29] font-semibold"
-                          : "hover:bg-slate-100/80 text-slate-700 font-medium"
+                          ? "bg-[#00AA5B]/12 text-[#00AA5B] border-[#00AA5B]/30 font-bold"
+                          : "border-transparent hover:bg-neutral-100 dark:hover:bg-white/[0.05] text-foreground/80 font-medium"
                       )}
                     >
                       <div className="flex items-center gap-2.5 min-w-0 pr-2">
@@ -387,7 +387,7 @@ export function EmailTemplatePreview() {
                             "w-7 h-7 rounded-lg flex items-center justify-center shrink-0",
                             isActive
                               ? "bg-[#00AA5B] text-white"
-                              : "bg-slate-100 text-slate-500"
+                              : "bg-neutral-100 dark:bg-[#1C1C1C] text-muted-foreground"
                           )}
                         >
                           <Icon className="w-3.5 h-3.5" />
@@ -398,8 +398,8 @@ export function EmailTemplatePreview() {
                         className={cn(
                           "text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0",
                           isActive
-                            ? "bg-white/80 text-[#054A29]"
-                            : "bg-slate-100 text-slate-500"
+                            ? "bg-[#00AA5B]/20 text-[#00AA5B]"
+                            : "bg-neutral-100 dark:bg-[#1C1C1C] text-muted-foreground"
                         )}
                       >
                         {item.badge}
@@ -413,7 +413,7 @@ export function EmailTemplatePreview() {
             {/* Live Parameter Editor */}
             <div className="p-3.5 space-y-3">
               <div className="flex items-center justify-between px-0.5">
-                <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                   Uji Variabel
                 </span>
                 <span className="text-[10px] text-[#00AA5B] font-semibold">Real-time</span>
@@ -421,7 +421,7 @@ export function EmailTemplatePreview() {
 
               <div className="space-y-2.5">
                 <div className="space-y-1">
-                  <Label htmlFor="preview-email" className="text-[11px] font-semibold text-slate-600">
+                  <Label htmlFor="preview-email" className="text-[11px] font-semibold text-muted-foreground">
                     Email Akun
                   </Label>
                   <Input
@@ -431,14 +431,14 @@ export function EmailTemplatePreview() {
                       setEmail(e.target.value);
                       setTestEmailRecipient(e.target.value);
                     }}
-                    className="h-8.5 text-xs rounded-lg border-slate-200"
+                    className="h-9 text-xs rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10"
                     placeholder="contoh@gmail.com"
                   />
                 </div>
 
                 {(template === "otp_add_email" || template === "otp_change_password") && (
                   <div className="space-y-1">
-                    <Label htmlFor="preview-otp" className="text-[11px] font-semibold text-slate-600">
+                    <Label htmlFor="preview-otp" className="text-[11px] font-semibold text-muted-foreground">
                       Kode OTP (6 Digit)
                     </Label>
                     <Input
@@ -446,7 +446,7 @@ export function EmailTemplatePreview() {
                       value={otpCode}
                       maxLength={6}
                       onChange={(e) => setOtpCode(e.target.value)}
-                      className="h-8.5 text-xs font-mono font-bold tracking-widest text-[#00AA5B] rounded-lg border-slate-200"
+                      className="h-9 text-xs font-mono font-bold tracking-widest text-[#00AA5B] rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10"
                       placeholder="249826"
                     />
                   </div>
@@ -454,14 +454,14 @@ export function EmailTemplatePreview() {
 
                 {template !== "otp_add_email" && template !== "otp_change_password" && (
                   <div className="space-y-1">
-                    <Label htmlFor="preview-name" className="text-[11px] font-semibold text-slate-600">
+                    <Label htmlFor="preview-name" className="text-[11px] font-semibold text-muted-foreground">
                       Nama Penerima
                     </Label>
                     <Input
                       id="preview-name"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      className="h-8.5 text-xs rounded-lg border-slate-200"
+                      className="h-9 text-xs rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10"
                       placeholder="Althar"
                     />
                   </div>
@@ -470,27 +470,27 @@ export function EmailTemplatePreview() {
                 {template === "new_device" && (
                   <>
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-semibold text-slate-600">Nama Perangkat</Label>
+                      <Label className="text-[11px] font-semibold text-muted-foreground">Nama Perangkat</Label>
                       <Input
                         value={deviceName}
                         onChange={(e) => setDeviceName(e.target.value)}
-                        className="h-8.5 text-xs rounded-lg border-slate-200"
+                        className="h-9 text-xs rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10"
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-semibold text-slate-600">Perkiraan Lokasi</Label>
+                      <Label className="text-[11px] font-semibold text-muted-foreground">Perkiraan Lokasi</Label>
                       <Input
                         value={location}
                         onChange={(e) => setLocation(e.target.value)}
-                        className="h-8.5 text-xs rounded-lg border-slate-200"
+                        className="h-9 text-xs rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10"
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px] font-semibold text-slate-600">Alamat IP</Label>
+                      <Label className="text-[11px] font-semibold text-muted-foreground">Alamat IP</Label>
                       <Input
                         value={ipAddress}
                         onChange={(e) => setIpAddress(e.target.value)}
-                        className="h-8.5 text-xs font-mono rounded-lg border-slate-200"
+                        className="h-9 text-xs font-mono rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10"
                       />
                     </div>
                   </>
@@ -498,11 +498,11 @@ export function EmailTemplatePreview() {
 
                 {template === "phone_changed" && (
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-semibold text-slate-600">Nomor HP Baru</Label>
+                    <Label className="text-[11px] font-semibold text-muted-foreground">Nomor HP Baru</Label>
                     <Input
                       value={newPhone}
                       onChange={(e) => setNewPhone(e.target.value)}
-                      className="h-8.5 text-xs rounded-lg border-slate-200"
+                      className="h-9 text-xs rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10"
                     />
                   </div>
                 )}
@@ -510,11 +510,11 @@ export function EmailTemplatePreview() {
             </div>
           </div>
 
-          {/* Pinned Bottom Test Send Footer (Never cut off) */}
-          <div className="p-3.5 bg-slate-50/90 border-t border-slate-200/80 space-y-2 shrink-0">
+          {/* Pinned Bottom Test Send Footer */}
+          <div className="p-3.5 bg-[#FAFAFA] dark:bg-[#0A0A0A] border-t border-border/70 dark:border-white/[0.08] space-y-2 shrink-0">
             <div className="flex items-center gap-1.5">
               <Send className="w-3.5 h-3.5 text-[#00AA5B]" />
-              <span className="text-[11.5px] font-semibold text-slate-800">
+              <span className="text-xs font-semibold text-foreground">
                 Kirim Email Tes
               </span>
             </div>
@@ -523,14 +523,14 @@ export function EmailTemplatePreview() {
                 value={testEmailRecipient}
                 onChange={(e) => setTestEmailRecipient(e.target.value)}
                 placeholder="email-anda@gmail.com"
-                className="h-8.5 text-xs rounded-lg bg-white border-slate-200"
+                className="h-9 text-xs rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10"
               />
               <Button
                 type="button"
                 size="sm"
                 disabled={isSendingTest}
                 onClick={handleSendTestEmail}
-                className="h-8.5 px-3.5 rounded-lg bg-[#00AA5B] hover:bg-[#00924c] text-white font-semibold text-xs shrink-0 cursor-pointer"
+                className="h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00924c] text-white font-semibold text-xs shrink-0 cursor-pointer"
               >
                 {isSendingTest ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -542,64 +542,66 @@ export function EmailTemplatePreview() {
           </div>
         </div>
 
-        {/* Right Side: Unclipped Visual Preview Stage */}
+        {/* Right Side: Clean Visual Preview Stage */}
         <div
           className={cn(
             "flex-1 p-4 sm:p-6 flex flex-col items-center justify-start overflow-y-auto transition-colors duration-200 min-h-0",
-            previewBg === "dark" ? "bg-[#111318]" : "bg-[#F6F8FC]"
+            previewBg === "dark"
+              ? "bg-[#0A0A0A]"
+              : "bg-neutral-100/80 dark:bg-[#0A0A0A]"
           )}
         >
           {deviceMode === "mobile" ? (
-            /* Mobile Smartphone Simulator Frame (Unclipped with my-auto) */
-            <div className="my-auto w-[375px] max-w-full bg-white rounded-[34px] shadow-[0_12px_40px_rgba(15,23,42,0.16)] border-[7px] border-slate-900 overflow-hidden flex flex-col h-[620px] shrink-0 animate-in zoom-in-95 duration-150">
-              <div className="h-5 bg-slate-900 w-full flex items-center justify-center shrink-0">
-                <div className="w-16 h-2.5 bg-slate-800 rounded-full" />
+            /* Mobile Smartphone Simulator Frame */
+            <div className="my-auto w-[375px] max-w-full bg-white dark:bg-[#141414] rounded-[34px] shadow-xl border-[6px] border-neutral-800 dark:border-white/15 overflow-hidden flex flex-col h-[640px] shrink-0">
+              <div className="h-5 bg-neutral-900 w-full flex items-center justify-center shrink-0">
+                <div className="w-16 h-2 bg-neutral-700 rounded-full" />
               </div>
 
-              <div className="px-4 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between text-[11px] font-semibold text-slate-700 shrink-0">
-                <span className="truncate">Kotak Masuk • MarketPointID</span>
-                <span className="text-[10px] text-slate-400">08:42</span>
+              <div className="px-4 py-2 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/70 dark:border-white/[0.08] flex items-center justify-between text-[11px] font-semibold text-foreground shrink-0">
+                <span className="truncate">Kotak Masuk · MarketPointID</span>
+                <span className="text-[10px] text-muted-foreground tabular-nums">08:42</span>
               </div>
 
-              <div className="flex-1 w-full bg-white overflow-hidden px-3 py-2">
+              <div className="flex-1 w-full bg-[#F4F5F7] overflow-hidden">
                 <iframe
                   title="Mobile Email Preview"
                   srcDoc={renderedHtml}
-                  className="w-full h-full border-0"
+                  className="w-full h-full border-0 bg-[#F4F5F7]"
                   sandbox="allow-same-origin"
                 />
               </div>
 
-              <div className="h-4 bg-white w-full flex items-center justify-center shrink-0">
-                <div className="w-24 h-1 bg-slate-300 rounded-full" />
+              <div className="h-4 bg-[#FAFAFA] dark:bg-[#0F0F0F] w-full flex items-center justify-center shrink-0 border-t border-border/50 dark:border-white/[0.06]">
+                <div className="w-24 h-1 bg-neutral-300 dark:bg-white/20 rounded-full" />
               </div>
             </div>
           ) : (
-            /* Desktop Gmail-Style Preview Frame */
-            <div className="my-auto w-full max-w-3xl bg-white rounded-2xl shadow-[0_8px_30px_rgba(15,23,42,0.08)] border border-slate-200/90 overflow-hidden flex flex-col h-full min-h-[540px] max-h-[700px] animate-in fade-in duration-150">
-              {/* Realistic Gmail Client Top Bar */}
-              <div className="px-5 py-3 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
+            /* Desktop Email Client Preview Frame */
+            <div className="w-full max-w-3xl bg-white dark:bg-[#141414] rounded-2xl shadow-lg border border-border/80 dark:border-white/[0.08] overflow-hidden flex flex-col shrink-0">
+              {/* Client Top Bar */}
+              <div className="px-5 py-3.5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/70 dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="h-8 w-8 rounded-full bg-emerald-50 border border-emerald-200/80 flex items-center justify-center shrink-0">
+                  <div className="h-8 w-8 rounded-full bg-[#00AA5B]/10 border border-[#00AA5B]/25 flex items-center justify-center shrink-0">
                     <img src="/assets/img/logo.png" alt="MarketPointID" className="h-5 w-5 object-contain" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs font-bold text-slate-900">MarketPointID</span>
-                      <span className="text-[11px] text-slate-500">&lt;no-reply@marketpoint.id&gt;</span>
+                      <span className="text-xs font-bold text-foreground">MarketPointID</span>
+                      <span className="text-[11px] text-muted-foreground">&lt;no-reply@marketpoint.id&gt;</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 truncate">kepada {email || "saya"}</p>
+                    <p className="text-[11px] text-muted-foreground truncate">kepada {email || "saya"}</p>
                   </div>
                 </div>
-                <span className="text-[11px] text-slate-400 shrink-0">Baru saja</span>
+                <span className="text-[11px] text-muted-foreground shrink-0">Baru saja</span>
               </div>
 
-              {/* Email Content Frame */}
-              <div className="flex-1 w-full bg-white overflow-hidden px-5 sm:px-7 py-3">
+              {/* Clean Full-Height Email Canvas (No cramped inner scrollbar) */}
+              <div className="w-full bg-[#F4F5F7]">
                 <iframe
                   title="Desktop Email Preview"
                   srcDoc={renderedHtml}
-                  className="w-full h-full border-0"
+                  className="w-full h-[680px] border-0 bg-[#F4F5F7] block"
                   sandbox="allow-same-origin"
                 />
               </div>

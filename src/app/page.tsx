@@ -449,7 +449,7 @@ export default function MarketPage() {
 
         {/* Tokopedia-style Section Divider */}
         <div className="w-full pt-3 pb-5" aria-hidden="true">
-          <div className="w-full h-[6px] bg-[#F2F4F7]" />
+          <div className="w-full h-[6px] bg-[#F2F4F7] dark:bg-white/[0.06]" />
         </div>
 
         {/* Section: Trending Products */}
@@ -468,7 +468,7 @@ export default function MarketPage() {
                     className={cn(
                       "py-4 text-sm font-bold transition-all whitespace-nowrap flex items-center gap-2 relative border-b-[3px]",
                       isActive
-                        ? (tab.id === 'deals' ? "text-red-600 border-red-500" : "text-[#00AA5B] border-[#00AA5B]")
+                        ? (tab.id === 'deals' ? "text-[#FF385C] border-[#FF385C]" : "text-[#00AA5B] border-[#00AA5B]")
                         : "text-muted-foreground border-transparent hover:text-foreground"
                     )}
                   >
@@ -480,23 +480,26 @@ export default function MarketPage() {
                       />
                     )}
                     {tab.id === 'deals' && (
-                      <div className={cn(
-                        "flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-full transition-all",
+                      <span className={cn(
+                        "inline-flex items-center h-7 px-3 rounded-full shrink-0 transition-all duration-200",
                         isActive
-                          ? "bg-gradient-to-r from-red-600 via-red-500 to-amber-500 text-white font-black shadow-xs shadow-red-500/25 scale-105"
-                          : "bg-red-50 hover:bg-red-100/80 text-red-600 font-bold border border-red-200"
+                          ? "bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] text-white shadow-sm shadow-rose-500/30 ring-1 ring-white/20"
+                          : "bg-rose-500/10 hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25"
                       )}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src="/assets/icon/bolt.gif"
-                          alt="Flash Sale"
-                          className="w-4 h-4 object-contain shrink-0"
-                        />
-                        <div className="flex flex-col text-[9.5px] italic font-black uppercase leading-[0.85] tracking-tight text-left">
-                          <span>FLASH</span>
-                          <span className="pl-2">SALE</span>
-                        </div>
-                      </div>
+                        <span className="inline-flex items-center text-[11px] font-black italic uppercase tracking-tight leading-none">
+                          <span>F</span>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/assets/icon/bolt.gif"
+                            alt="L"
+                            className="w-3.5 h-3.5 ml-0.5 -mr-0.5 object-contain shrink-0"
+                          />
+                          <span>ASH</span>
+                          <span className={cn("ml-1", isActive ? "text-amber-200" : "text-orange-500 dark:text-amber-400")}>
+                            SALE
+                          </span>
+                        </span>
+                      </span>
                     )}
                     {tab.label}
                   </button>
@@ -507,41 +510,75 @@ export default function MarketPage() {
 
           {/* Flash Sale Banner in Deals Tab */}
           {activeTab === "deals" && (
-            <div className="mt-4 p-4 md:p-5 rounded-2xl bg-gradient-to-r from-[#FF3B30] via-[#FF5E3A] to-[#FF9500] text-white shadow-md relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1 z-10">
-                <div className="flex items-center gap-2">
-                  <span className="bg-white/20 backdrop-blur-xs text-white text-[10px] font-black tracking-wider uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/assets/icon/fire.gif"
-                      alt="Flash Sale"
-                      className="w-4 h-4 object-contain shrink-0"
-                    />
-                    FLASH SALE HARI INI
-                  </span>
-                  <span className="text-white/80 text-xs font-semibold hidden sm:inline">•</span>
-                  <span className="text-white/90 text-xs font-medium hidden sm:inline">Diskon Spesial Terbatas</span>
-                </div>
-                <h3 className="text-lg md:text-xl font-extrabold tracking-tight">
-                  Serbu Produk Digital Pilihan
-                </h3>
-                <p className="text-xs text-white/90 max-w-md">
-                  Harga promo eksklusif dengan kuota terbatas dari merchant resmi MarketPointID.
-                </p>
-              </div>
+            <div className="mt-4 relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] p-4 sm:p-5 md:px-6 md:py-5 text-white shadow-lg shadow-rose-500/15 border border-white/15">
+              {/* Subtle Texture & Ambient Glows */}
+              <div
+                className="absolute inset-0 opacity-[0.07] pointer-events-none"
+                style={{
+                  backgroundImage: "radial-gradient(circle at 1px 1px, #ffffff 1px, transparent 0)",
+                  backgroundSize: "16px 16px",
+                }}
+              />
+              <div className="absolute -right-12 -top-14 w-56 h-56 bg-amber-300/25 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute -left-10 -bottom-12 w-44 h-44 bg-black/20 rounded-full blur-2xl pointer-events-none" />
 
-              {soonestFlashSaleEnd && (
-                <div className="flex items-center gap-2 bg-black/35 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/10 shrink-0 z-10">
-                  <Clock className="w-4 h-4 text-amber-300" />
-                  <div className="text-xs font-bold text-white/90">
-                    Berakhir: <FlashSaleCountdown endTimeMs={soonestFlashSaleEnd} />
+              <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="inline-flex items-center text-lg sm:text-xl font-black italic uppercase tracking-tight leading-none drop-shadow-sm">
+                      <span>F</span>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/assets/icon/bolt.gif"
+                        alt="L"
+                        className="w-5 h-5 sm:w-6 sm:h-6 ml-0.5 -mr-1 object-contain shrink-0"
+                      />
+                      <span>ASH</span>
+                      <span className="ml-1.5 text-amber-200">SALE</span>
+                    </div>
+
+                    <span className="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md border border-white/20 text-white text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse" />
+                      Hari Ini
+                    </span>
+
+                    <span className="hidden sm:inline-flex items-center text-xs font-medium text-white/85">
+                      • Diskon Spesial Terbatas
+                    </span>
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <h3 className="font-headline text-base sm:text-lg font-bold tracking-tight text-white">
+                      Serbu Produk Digital Pilihan
+                    </h3>
+                    <p className="text-xs text-white/85 max-w-lg leading-relaxed">
+                      Harga promo eksklusif dengan kuota terbatas dari merchant resmi MarketPointID.
+                    </p>
                   </div>
                 </div>
-              )}
 
-              {/* Decorative Background Accents */}
-              <div className="absolute right-[-20px] top-[-30px] w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-              <div className="absolute left-[-20px] bottom-[-20px] w-36 h-36 bg-black/10 rounded-full blur-xl pointer-events-none" />
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  {soonestFlashSaleEnd && (
+                    <div className="inline-flex items-center gap-2 bg-black/25 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/15">
+                      <Clock className="w-4 h-4 text-amber-300 shrink-0" />
+                      <div className="text-xs font-semibold text-white/90 whitespace-nowrap">
+                        Berakhir dalam{" "}
+                        <span className="font-black text-white tabular-nums">
+                          <FlashSaleCountdown endTimeMs={soonestFlashSaleEnd} />
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <Link
+                    href="/deals"
+                    className="inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white border border-white/20 backdrop-blur-md px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap"
+                  >
+                    Lihat Semua
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
             </div>
           )}
 

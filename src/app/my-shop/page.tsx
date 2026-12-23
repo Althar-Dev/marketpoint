@@ -27,6 +27,8 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 import { useMerchantShop } from "@/context/merchant-context";
+import { computeShopSettlementProfile } from "@/lib/settlement";
+import { getProductActiveFlashSale } from "@/lib/flash-sale";
 
 export default function MerchantDashboard() {
   const { user, loading: authLoading } = useUser();
@@ -37,6 +39,7 @@ export default function MerchantDashboard() {
   const {
     shop,
     shopId,
+    activePlanId,
     loading: merchantLoading,
     isOwner,
     isStaff,
@@ -126,9 +129,15 @@ export default function MerchantDashboard() {
     return combined;
   }, [rawOrders, pgOrders]);
 
-  // Durasi settlement saldo penjualan: 3 Hari (72 jam)
-  const SETTLEMENT_DAYS = 3;
-  const SETTLEMENT_MS = SETTLEMENT_DAYS * 24 * 60 * 60 * 1000;
+  // Durasi settlement dinamis berdasarkan Level Settlement toko (H+7 s/d H+2)
+  const settlementProfile = useMemo(() => {
+    return computeShopSettlementProfile({
+      shop,
+      activePlanId,
+      orders,
+    });
+  }, [shop, activePlanId, orders]);
+  const SETTLEMENT_MS = settlementProfile.ms;
 
   // Hitung statistik toko secara real-time dari riwayat pesanan
   const statsData = useMemo(() => {
@@ -151,12 +160,15 @@ export default function MerchantDashboard() {
         o.amount ||
         0
       );
-      const discount = Number(o.discount || 0) + Number(o.voucherDiscount || 0) + Number(o.flashSaleDiscount || 0);
+      const discount = Number(o.voucherDiscount ?? o.discount ?? 0);
+      const flashSaleDiscount = Number(o.flashSaleDiscount || 0);
       const platformFee = Number(o.platformFee || o.platform_fee || 0);
       const parsedNet = Number(o.netAmount);
-      const netAmount = (!isNaN(parsedNet) && parsedNet > 0)
+      const expectedNet = Math.max(0, subtotal - discount - platformFee);
+      const wasDoubleDiscounted = flashSaleDiscount > 0 && !isNaN(parsedNet) && Math.abs(parsedNet - Math.max(0, subtotal - discount - flashSaleDiscount - platformFee)) <= 1;
+      const netAmount = (!isNaN(parsedNet) && parsedNet > 0 && !wasDoubleDiscounted)
         ? parsedNet
-        : Math.max(0, subtotal - discount - platformFee);
+        : expectedNet;
 
       if (o.status === "PENDING" || o.status === "PROCESSING") {
         heldBalance += netAmount;
@@ -201,10 +213,13 @@ export default function MerchantDashboard() {
 
     const getOrderNet = (o: any) => {
       const sub = Number(o.itemsSubtotal || (Number(o.unitPrice || 0) * Number(o.quantity || 1)) || o.totalAmount || 0);
-      const disc = Number(o.discount || 0) + Number(o.voucherDiscount || 0) + Number(o.flashSaleDiscount || 0);
+      const disc = Number(o.voucherDiscount ?? o.discount ?? 0);
+      const fsDisc = Number(o.flashSaleDiscount || 0);
       const fee = Number(o.platformFee || o.platform_fee || 0);
       const parsedNet = Number(o.netAmount);
-      return (!isNaN(parsedNet) && parsedNet > 0) ? parsedNet : Math.max(0, sub - disc - fee);
+      const expectedNet = Math.max(0, sub - disc - fee);
+      const wasDoubleDiscounted = fsDisc > 0 && !isNaN(parsedNet) && Math.abs(parsedNet - Math.max(0, sub - disc - fsDisc - fee)) <= 1;
+      return (!isNaN(parsedNet) && parsedNet > 0 && !wasDoubleDiscounted) ? parsedNet : expectedNet;
     };
 
     const todayPaidOrders = paidOrders.filter((o) => {
@@ -226,12 +241,7 @@ export default function MerchantDashboard() {
     const completedCount = paidOrders.length;
 
     const totalNetRevenue = paidOrders.reduce((acc, o) => {
-      const sub = Number(o.itemsSubtotal || (Number(o.unitPrice || 0) * Number(o.quantity || 1)) || o.totalAmount || 0);
-      const disc = Number(o.discount || 0) + Number(o.voucherDiscount || 0) + Number(o.flashSaleDiscount || 0);
-      const fee = Number(o.platformFee || o.platform_fee || 0);
-      const parsedNet = Number(o.netAmount);
-      const net = (!isNaN(parsedNet) && parsedNet > 0) ? parsedNet : Math.max(0, sub - disc - fee);
-      return acc + net;
+      return acc + getOrderNet(o);
     }, 0);
 
     return {
@@ -563,107 +573,176 @@ export default function MerchantDashboard() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-          <Card className="border-border border-[1.5px] shadow-sm rounded-2xl bg-white flex flex-col">
-            <CardHeader className="p-5 border-b-[1.5px] border-border/50">
-              <div className="flex items-center justify-between w-full">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-lg bg-[#FFC400]/10 flex items-center justify-center">
-                    <TrendingUp className="w-4 h-4 text-[#FFC400]" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* Produk Terlaris */}
+          <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] flex flex-col overflow-hidden">
+            <CardHeader className="px-5 py-4 border-b border-border/50 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+              <div className="flex items-center justify-between gap-3 w-full">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-9 w-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
+                    <TrendingUp className="w-4 h-4 text-amber-500" />
                   </div>
-                  <div>
-                    <CardTitle className="text-[12px] font-bold text-[#2E3137]">Produk Terlaris</CardTitle>
-                    <p className="text-[9px] text-muted-foreground font-medium">Top 5 produk performa terbaik.</p>
+                  <div className="min-w-0">
+                    <CardTitle className="text-sm font-bold text-[#212121] dark:text-white tracking-tight">
+                      Produk Terlaris
+                    </CardTitle>
+                    <p className="text-[11px] text-muted-foreground">
+                      Top 5 produk dengan performa penjualan terbaik
+                    </p>
                   </div>
                 </div>
-                <Link href="/my-shop/products" className="text-[10px] font-bold text-[#00AA5B] hover:underline flex items-center gap-0.5">
-                  Kelola <ArrowUpRight className="w-3 h-3" />
+                <Link
+                  href="/my-shop/products"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00AA5B] hover:text-[#009950] px-2.5 py-1 rounded-lg hover:bg-[#00AA5B]/10 transition-colors shrink-0"
+                >
+                  Kelola
+                  <ArrowUpRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
             </CardHeader>
+
             {topProducts.length === 0 ? (
-              <CardContent className="flex flex-col items-center justify-center py-16 text-center flex-1">
-                <div className="w-14 h-14 bg-muted/20 rounded-2xl flex items-center justify-center mb-4 border-[1.5px] border-border">
-                  <ShoppingBag className="w-6 h-6 text-muted-foreground opacity-30" />
+              <CardContent className="flex flex-col items-center justify-center py-14 px-5 text-center flex-1">
+                <div className="w-12 h-12 bg-muted/30 rounded-2xl flex items-center justify-center mb-3.5 border border-border/60">
+                  <ShoppingBag className="w-5 h-5 text-muted-foreground opacity-40" />
                 </div>
-                <h3 className="text-[12px] font-bold text-[#212121]">Belum Ada Data Produk</h3>
-                <p className="text-[10px] text-muted-foreground max-w-[240px] mt-1.5 leading-relaxed font-medium">
-                  Data penjualan produk Anda akan muncul di sini setelah pesanan berhasil diselesaikan.
+                <h3 className="text-xs font-bold text-[#212121] dark:text-white">Belum Ada Data Produk</h3>
+                <p className="text-[11px] text-muted-foreground max-w-[240px] mt-1 leading-relaxed">
+                  Performa produk Anda akan tampil di sini setelah pesanan selesai.
                 </p>
-                <Button asChild variant="outline" className="mt-6 h-8 px-5 rounded-lg text-[10px] font-bold border-border transition-all">
+                <Button asChild variant="outline" className="mt-5 h-8 px-4 rounded-xl text-[11px] font-bold border-border">
                   <Link href="/my-shop/products">Tambah Produk Pertama</Link>
                 </Button>
               </CardContent>
             ) : (
-              <CardContent className="p-4 space-y-2.5 flex-1 flex flex-col justify-start">
-                {topProducts.map((product, idx) => {
-                  const img = product.images?.[0]?.imageUrl || "https://cdn.marketpoint.id/marketpoint.png";
-                  return (
-                    <div
-                      key={product.id || idx}
-                      className="flex items-center justify-between p-2.5 rounded-xl border border-border/60 hover:bg-[#F8FAFC] transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-lg border border-border overflow-hidden bg-muted relative shrink-0">
-                          <Image src={img} alt={product.title} fill className="object-cover" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-[#2E3137] truncate max-w-[180px] sm:max-w-[240px]">
-                            {product.title}
-                          </p>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <span className="text-[9px] uppercase tracking-wider font-bold text-muted-foreground">
-                              {product.categoryName || "Digital"}
-                            </span>
-                            <span className="text-[8px] text-muted-foreground/40">•</span>
-                            <span className="text-[10px] font-bold text-[#00AA5B]">
-                              {product.salesCount || 0} Terjual
+              <CardContent className="p-0 flex-1 flex flex-col divide-y divide-border/50 dark:divide-white/[0.06]">
+                {(() => {
+                  const maxSales = Math.max(1, ...topProducts.map((p) => Number(p.salesCount || 0)));
+                  return topProducts.map((product, idx) => {
+                    const img = product.images?.[0]?.imageUrl || "https://cdn.marketpoint.id/marketpoint.png";
+                    const sales = Number(product.salesCount || 0);
+                    const pct = sales > 0 ? Math.max(12, Math.round((sales / maxSales) * 100)) : 0;
+                    const activeFs = getProductActiveFlashSale(product.id, shop?.flashSales);
+                    const rankClass =
+                      idx === 0
+                        ? "bg-amber-500 text-white"
+                        : idx === 1
+                        ? "bg-slate-400 text-white"
+                        : idx === 2
+                        ? "bg-orange-500 text-white"
+                        : "bg-zinc-700 text-zinc-200";
+
+                    return (
+                      <Link
+                        key={product.id || idx}
+                        href="/my-shop/products"
+                        className="group flex items-center justify-between gap-3.5 px-5 py-3.5 hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                          <div className="relative w-11 h-11 rounded-xl border border-border/60 dark:border-white/10 overflow-hidden bg-muted shrink-0">
+                            <Image src={img} alt={product.title} fill className="object-cover group-hover:scale-105 transition-transform duration-300" />
+                            <span
+                              className={cn(
+                                "absolute top-0 left-0 text-[9px] font-black leading-none px-1.5 py-0.5 rounded-br-lg shadow-xs",
+                                rankClass
+                              )}
+                            >
+                              #{idx + 1}
                             </span>
                           </div>
+
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <p className="text-xs sm:text-[13px] font-bold text-[#212121] dark:text-white truncate group-hover:text-[#00AA5B] transition-colors">
+                              {product.title}
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[9.5px] uppercase tracking-wider font-semibold text-muted-foreground shrink-0">
+                                {product.categoryName || "Digital"}
+                              </span>
+                              <div className="hidden sm:block h-1.5 flex-1 max-w-[96px] rounded-full bg-slate-100 dark:bg-white/[0.07] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-[#00AA5B] to-emerald-400 transition-all"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              <span className={cn(
+                                "text-[10.5px] font-bold tabular-nums shrink-0",
+                                sales > 0 ? "text-[#00AA5B]" : "text-muted-foreground"
+                              )}>
+                                {sales} terjual
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                      <div className="text-right shrink-0 ml-3">
-                        <p className="text-xs font-bold text-[#2E3137] whitespace-nowrap">
-                          Rp {Number(product.price || 0).toLocaleString("id-ID")}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
+
+                        <div className="text-right shrink-0 pl-2">
+                          {activeFs ? (
+                            <div className="flex flex-col items-end gap-0.5">
+                              <p className="text-xs sm:text-[13px] font-extrabold text-[#FF385C] tabular-nums whitespace-nowrap">
+                                Rp {Number(activeFs.discountPrice || 0).toLocaleString("id-ID")}
+                              </p>
+                              <div className="flex items-center gap-1">
+                                <span className="text-[9.5px] text-muted-foreground line-through tabular-nums whitespace-nowrap">
+                                  Rp {Number(activeFs.originalPrice || product.price || 0).toLocaleString("id-ID")}
+                                </span>
+                                <span className="inline-flex items-center px-1 py-0.5 rounded bg-rose-500/15 text-[#FF385C] text-[8.5px] font-black leading-none whitespace-nowrap">
+                                  ⚡-{activeFs.discountPercentage}%
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-xs sm:text-[13px] font-extrabold text-[#212121] dark:text-white tabular-nums whitespace-nowrap">
+                              Rp {Number(product.price || 0).toLocaleString("id-ID")}
+                            </p>
+                          )}
+                        </div>
+                      </Link>
+                    );
+                  });
+                })()}
               </CardContent>
             )}
           </Card>
 
-          <Card className="border-border border-[1.5px] shadow-sm rounded-2xl bg-white flex flex-col">
-            <CardHeader className="p-5 border-b-[1.5px] border-border/50">
-              <div className="flex items-center justify-between w-full">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-lg bg-[#00AA5B]/10 flex items-center justify-center">
+          {/* Aktivitas Transaksi */}
+          <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] flex flex-col overflow-hidden">
+            <CardHeader className="px-5 py-4 border-b border-border/50 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+              <div className="flex items-center justify-between gap-3 w-full">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-9 w-9 rounded-xl bg-[#00AA5B]/10 border border-[#00AA5B]/20 flex items-center justify-center shrink-0">
                     <History className="w-4 h-4 text-[#00AA5B]" />
                   </div>
-                  <div>
-                    <CardTitle className="text-[12px] font-bold text-[#2E3137]">Aktivitas Transaksi</CardTitle>
-                    <p className="text-[9px] text-muted-foreground font-medium">Riwayat pembayaran masuk & keluar.</p>
+                  <div className="min-w-0">
+                    <CardTitle className="text-sm font-bold text-[#212121] dark:text-white tracking-tight">
+                      Aktivitas Transaksi
+                    </CardTitle>
+                    <p className="text-[11px] text-muted-foreground">
+                      Riwayat pembayaran masuk & keluar terbaru
+                    </p>
                   </div>
                 </div>
-                <Link href="/my-shop/wallet" className="text-[10px] font-bold text-[#00AA5B] hover:underline flex items-center gap-0.5">
-                  Lihat Semua <ArrowUpRight className="w-3 h-3" />
+                <Link
+                  href="/my-shop/wallet"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00AA5B] hover:text-[#009950] px-2.5 py-1 rounded-lg hover:bg-[#00AA5B]/10 transition-colors shrink-0"
+                >
+                  Lihat Semua
+                  <ArrowUpRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
             </CardHeader>
+
             {recentTransactions.length === 0 ? (
-              <CardContent className="flex flex-col items-center justify-center py-16 text-center flex-1">
-                <div className="w-14 h-14 bg-muted/20 rounded-2xl flex items-center justify-center mb-4 border-[1.5px] border-border">
-                  <Zap className="w-6 h-6 text-muted-foreground opacity-30" />
+              <CardContent className="flex flex-col items-center justify-center py-14 px-5 text-center flex-1">
+                <div className="w-12 h-12 bg-muted/30 rounded-2xl flex items-center justify-center mb-3.5 border border-border/60">
+                  <Zap className="w-5 h-5 text-muted-foreground opacity-40" />
                 </div>
-                <h3 className="text-[12px] font-bold text-[#212121]">Belum Ada Transaksi</h3>
-                <p className="text-[10px] text-muted-foreground max-w-[240px] mt-1.5 leading-relaxed font-medium">
-                  Semua catatan arus kas toko Anda akan tercatat secara otomatis di sini.
+                <h3 className="text-xs font-bold text-[#212121] dark:text-white">Belum Ada Transaksi</h3>
+                <p className="text-[11px] text-muted-foreground max-w-[240px] mt-1 leading-relaxed">
+                  Semua catatan arus kas toko Anda akan tercatat otomatis di sini.
                 </p>
               </CardContent>
             ) : (
-              <CardContent className="p-4 space-y-2.5 flex-1 flex flex-col justify-start">
+              <CardContent className="p-0 flex-1 flex flex-col divide-y divide-border/50 dark:divide-white/[0.06]">
                 {recentTransactions.map((tx, idx) => {
                   const subtotal = Number(
                     tx.itemsSubtotal ||
@@ -672,50 +751,64 @@ export default function MerchantDashboard() {
                     tx.amount ||
                     0
                   );
-                  const discount = Number(tx.discount || 0) + Number(tx.voucherDiscount || 0) + Number(tx.flashSaleDiscount || 0);
-                  const netAmount = Math.max(0, subtotal - discount);
+                  const discount = Number(tx.voucherDiscount ?? tx.discount ?? 0);
+                  const fee = Number(tx.platformFee || tx.platform_fee || 0);
+                  const netAmount = Math.max(0, subtotal - discount - fee);
                   const isPaid = tx.status === "PAID" || tx.status === "COMPLETED" || tx.status === "SETTLED";
                   const dateStr = tx.createdAt?.toDate
                     ? tx.createdAt.toDate().toLocaleDateString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
                     : (tx.createdAt ? new Date(tx.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Baru saja");
 
                   return (
-                    <div
+                    <Link
                       key={tx.id || idx}
-                      className="flex items-center justify-between p-2.5 rounded-xl border border-border/60 hover:bg-[#F8FAFC] transition-colors"
+                      href="/my-shop/wallet"
+                      className="group flex items-center justify-between gap-3.5 px-5 py-3.5 hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
                         <div className={cn(
-                          "w-9 h-9 rounded-lg flex items-center justify-center shrink-0",
-                          isPaid ? "bg-emerald-50 text-[#00AA5B]" : "bg-amber-50 text-amber-600"
+                          "w-10 h-10 rounded-full flex items-center justify-center shrink-0 border",
+                          isPaid
+                            ? "bg-[#00AA5B]/10 text-[#00AA5B] border-[#00AA5B]/20"
+                            : "bg-amber-500/10 text-amber-500 border-amber-500/20"
                         )}>
                           {isPaid ? <ArrowUpRight className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-[#2E3137] truncate max-w-[180px] sm:max-w-[240px]">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <p className="text-xs sm:text-[13px] font-bold text-[#212121] dark:text-white truncate group-hover:text-[#00AA5B] transition-colors">
                             {tx.productTitle || tx.invoiceNumber || "Transaksi Toko"}
                           </p>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <span className="text-[10px] text-muted-foreground">{dateStr}</span>
-                            <span className="text-[8px] text-muted-foreground/40">•</span>
-                            <span className={cn(
-                              "text-[9px] font-bold px-1.5 py-0.2 rounded",
-                              isPaid ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"
-                            )}>
-                              {isPaid ? "Lunas" : "Menunggu"}
+                          <div className="flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                            <span className="truncate">{dateStr}</span>
+                            <span className="opacity-40">•</span>
+                            <span className="font-mono text-[10px] opacity-80 shrink-0">
+                              #{tx.invoiceNumber?.slice(-6) || tx.id?.slice(-6) || "INV"}
                             </span>
                           </div>
                         </div>
                       </div>
-                      <div className="text-right shrink-0 ml-3">
-                        <p className={cn("text-xs font-bold whitespace-nowrap", isPaid ? "text-[#00AA5B]" : "text-amber-600")}>
+
+                      <div className="text-right shrink-0 pl-2 space-y-1">
+                        <p className={cn(
+                          "text-xs sm:text-[13px] font-extrabold tabular-nums whitespace-nowrap",
+                          isPaid ? "text-[#00AA5B]" : "text-amber-500"
+                        )}>
                           +Rp {netAmount.toLocaleString("id-ID")}
                         </p>
-                        <p className="text-[9px] text-muted-foreground font-mono">
-                          #{tx.invoiceNumber?.slice(-6) || tx.id?.slice(-6) || "INV"}
-                        </p>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <span className={cn(
+                            "w-1.5 h-1.5 rounded-full",
+                            isPaid ? "bg-[#00AA5B]" : "bg-amber-500 animate-pulse"
+                          )} />
+                          <span className={cn(
+                            "text-[10px] font-semibold",
+                            isPaid ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
+                          )}>
+                            {isPaid ? "Lunas" : "Menunggu"}
+                          </span>
+                        </div>
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </CardContent>

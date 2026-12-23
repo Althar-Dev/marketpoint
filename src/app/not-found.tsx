@@ -5,124 +5,142 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Home,
   ArrowLeft,
-  Search,
   Zap,
-  ShoppingBag,
+  ShieldCheck,
+  Flame,
   HelpCircle,
-  Compass
 } from "lucide-react";
 
 export default function NotFound() {
   const router = useRouter();
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#F8FAFC] via-white to-slate-50 flex flex-col items-center justify-between font-body text-[#212121] px-4 py-6 md:py-10 select-none relative overflow-hidden">
-      {/* Background ambient lighting */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] md:w-[600px] h-[350px] md:h-[600px] bg-emerald-100/40 rounded-full blur-3xl pointer-events-none -z-10" />
+    <div className="min-h-[100dvh] bg-[#F8FAFC] dark:bg-[#0A0A0A] flex flex-col justify-between font-body text-slate-900 dark:text-slate-100 relative overflow-hidden">
+      {/* Subtle Ambient Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] sm:w-[520px] h-[320px] sm:h-[520px] bg-[#00AA5B]/10 dark:bg-[#00AA5B]/15 rounded-full blur-3xl"
+      />
 
-      {/* Top Header / Logo */}
-      <header className="w-full max-w-5xl flex items-center justify-between pb-4">
-        <Link href="/" className="inline-flex items-center gap-2 group transition-transform active:scale-95">
-          <img
-            src="/assets/img/logo.png"
-            alt="MarketPointID"
-            className="h-8 md:h-9 w-auto object-contain"
-          />
-        </Link>
-        <Link
-          href="/"
-          className="text-xs font-semibold text-muted-foreground hover:text-[#00AA5B] transition-colors flex items-center gap-1.5"
-        >
-          <Compass className="w-3.5 h-3.5" /> Jelajahi Pasar
-        </Link>
+      {/* Top Navigation Bar */}
+      <header className="relative z-10 w-full border-b border-slate-200/70 dark:border-white/[0.07] bg-white/80 dark:bg-[#111111]/80 backdrop-blur-md">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 group transition-opacity hover:opacity-90"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/img/logo.png"
+              alt="MarketPointID"
+              className="h-8 w-auto object-contain"
+            />
+            <span className="font-headline font-bold text-base tracking-tight text-slate-900 dark:text-white">
+              MarketPoint<span className="text-[#00AA5B]">ID</span>
+            </span>
+          </Link>
+
+          <Link
+            href="/support"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#00AA5B] transition-colors"
+          >
+            <HelpCircle className="w-4 h-4" />
+            <span>Bantuan</span>
+          </Link>
+        </div>
       </header>
 
-      {/* Central Content */}
-      <main className="flex-1 flex flex-col items-center justify-center max-w-xl w-full text-center my-4 animate-in fade-in zoom-in-95 duration-500">
-        {/* 404 Mascot Image */}
-        <div className="relative w-72 h-72 sm:w-80 sm:h-80 md:w-96 md:h-96 mx-auto mb-2 drop-shadow-md">
-          <Image
-            src="/assets/img/404.png"
-            alt="404 Halaman Tidak Ditemukan"
-            fill
-            priority
-            className="object-contain"
-            sizes="(max-width: 768px) 320px, 400px"
-          />
-        </div>
-
-        {/* Text Details */}
-        <div className="space-y-2.5 max-w-md mx-auto">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/60 text-[#00AA5B] text-[11px] font-bold tracking-wide uppercase shadow-2xs">
-            <span>404</span>
-            <span className="opacity-40">•</span>
-            <span>Halaman Tidak Ditemukan</span>
+      {/* Main Centered Content */}
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-8 sm:py-12">
+        <div className="w-full max-w-lg text-center flex flex-col items-center animate-in fade-in zoom-in-95 duration-300">
+          {/* Compact Mascot Illustration */}
+          <div className="relative w-44 h-44 sm:w-56 sm:h-56 mb-4 drop-shadow-md">
+            <Image
+              src="/assets/img/404.png"
+              alt="404 Halaman Tidak Ditemukan"
+              fill
+              priority
+              className="object-contain"
+              sizes="(max-width: 640px) 176px, 224px"
+            />
           </div>
 
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-[#212121]">
-            Wah, Kamu Tersesat di Pasar!
+          {/* Status Pill */}
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-[#00AA5B]/15 border border-emerald-200/80 dark:border-[#00AA5B]/30 text-[#00AA5B] text-[11px] font-bold tracking-wider uppercase mb-3">
+            <span>Error 404</span>
+            <span className="opacity-40">•</span>
+            <span>Tidak Ditemukan</span>
+          </div>
+
+          {/* Headline & Copy */}
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold font-headline tracking-tight text-slate-900 dark:text-white">
+            Halaman Tidak Ditemukan
           </h1>
-
-          <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
-            Halaman yang kamu tuju mungkin sudah dipindahkan, dihapus, atau link yang dimasukkan kurang tepat. Jangan bingung, yuk kembali ke jalan yang benar!
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-md leading-relaxed">
+            Tautan yang Anda tuju tidak tersedia, sudah dipindahkan, atau alamat toko/halaman salah ketik.
           </p>
-        </div>
 
-        {/* Primary Action Buttons */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5 w-full max-w-sm">
-          <Button
-            asChild
-            className="w-full sm:w-auto h-10 px-6 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white text-xs font-bold gap-2 shadow-sm transition-transform active:scale-95"
-          >
-            <Link href="/">
-              <Home className="w-4 h-4" /> Ke Beranda Utama
-            </Link>
-          </Button>
+          {/* Primary Actions */}
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5 w-full max-w-xs sm:max-w-sm">
+            <Button
+              asChild
+              className="w-full sm:w-auto h-10 px-6 rounded-xl bg-[#00AA5B] hover:bg-[#00924E] text-white text-xs font-bold gap-2 shadow-sm shadow-[#00AA5B]/20"
+            >
+              <Link href="/">
+                <Home className="w-4 h-4" />
+                <span>Ke Beranda</span>
+              </Link>
+            </Button>
 
-          <Button
-            variant="outline"
-            onClick={() => router.back()}
-            className="w-full sm:w-auto h-10 px-5 rounded-xl border-border/80 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold gap-2 shadow-2xs transition-transform active:scale-95"
-          >
-            <ArrowLeft className="w-4 h-4" /> Kembali
-          </Button>
-        </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => router.back()}
+              className="w-full sm:w-auto h-10 px-5 rounded-xl border-slate-200/90 dark:border-white/[0.1] bg-white dark:bg-[#141414] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 text-xs font-bold gap-2"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Halaman Sebelumnya</span>
+            </Button>
+          </div>
 
-        {/* Quick Shortcut Links */}
-        <div className="pt-8 border-t border-border/40 mt-8 w-full max-w-md">
-          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-3">
-            Atau Coba Akses Menu Populer:
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Link
-              href="/topup"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-green-50 hover:text-[#00AA5B] text-[11px] font-semibold text-slate-700 transition-colors border border-border/40"
-            >
-              <Zap className="w-3.5 h-3.5 text-amber-500" /> Topup & Tagihan
-            </Link>
-            <Link
-              href="/search"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-green-50 hover:text-[#00AA5B] text-[11px] font-semibold text-slate-700 transition-colors border border-border/40"
-            >
-              <Search className="w-3.5 h-3.5 text-blue-500" /> Cari Produk
-            </Link>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-green-50 hover:text-[#00AA5B] text-[11px] font-semibold text-slate-700 transition-colors border border-border/40"
-            >
-              <ShoppingBag className="w-3.5 h-3.5 text-[#00AA5B]" /> Katalog Pasar
-            </Link>
+          {/* Quick Shortcuts */}
+          <div className="mt-8 pt-6 border-t border-slate-200/70 dark:border-white/[0.07] w-full">
+            <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+              Jelajahi Menu Populer
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Link
+                href="/topup"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#141414] border border-slate-200/80 dark:border-white/[0.08] hover:border-[#00AA5B]/50 hover:text-[#00AA5B] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-500" />
+                <span>Top Up & Tagihan</span>
+              </Link>
+              <Link
+                href="/deals"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#141414] border border-slate-200/80 dark:border-white/[0.08] hover:border-[#00AA5B]/50 hover:text-[#00AA5B] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+              >
+                <Flame className="w-3.5 h-3.5 text-rose-500" />
+                <span>Deals & Flash Sale</span>
+              </Link>
+              <Link
+                href="/official"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#141414] border border-slate-200/80 dark:border-white/[0.08] hover:border-[#00AA5B]/50 hover:text-[#00AA5B] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#00AA5B]" />
+                <span>Official Store</span>
+              </Link>
+            </div>
           </div>
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full text-center pt-4 text-[10px] text-muted-foreground/60">
-        &copy; {new Date().getFullYear()} MarketPointID. Semua hak dilindungi.
+      {/* Compact Footer */}
+      <footer className="relative z-10 py-4 text-center text-[11px] text-slate-400 dark:text-slate-500">
+        © {new Date().getFullYear()} MarketPointID • StarVale Technology Solution
       </footer>
     </div>
   );

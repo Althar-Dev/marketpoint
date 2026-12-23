@@ -20,8 +20,8 @@
     --accent-foreground: 0 0% 13%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 80%;
-    --input: 0 0% 85%;
+    --border: 0 0% 91%;
+    --input: 0 0% 88%;
     --ring: 0 0% 13%;
     --radius: 0.75rem;
 
@@ -31,7 +31,7 @@
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 240 4.8% 95.9%;
     --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 0 0% 80%;
+    --sidebar-border: 0 0% 91%;
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
@@ -52,8 +52,8 @@
     --accent-foreground: 0 0% 13%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 80%;
-    --input: 0 0% 85%;
+    --border: 0 0% 91%;
+    --input: 0 0% 88%;
     --ring: 0 0% 13%;
   }
 
@@ -74,8 +74,8 @@
     --accent-foreground: 0 0% 96%;
     --destructive: 0 72% 56%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 17%;
-    --input: 0 0% 17%;
+    --border: 0 0% 12%;
+    --input: 0 0% 14%;
     --ring: 152 100% 33%;
 
     --sidebar-background: 0 0% 6%;
@@ -84,7 +84,7 @@
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 0 0% 13%;
     --sidebar-accent-foreground: 0 0% 96%;
-    --sidebar-border: 0 0% 17%;
+    --sidebar-border: 0 0% 12%;
     --sidebar-ring: 152 100% 33%;
     color-scheme: dark;
   }
@@ -227,24 +227,30 @@ html.dark :where(
   .bg-slate-50, .md\:bg-slate-50,
   .bg-gray-50, .bg-neutral-50, .bg-zinc-50, .bg-stone-50,
   .bg-\[\#F8FAFC\], .bg-\[\#F9FAFB\], .bg-\[\#FAFAFA\],
-  .bg-\[\#F5F7FA\], .bg-\[\#F4F6F9\], .bg-\[\#F6F8FA\], .bg-\[\#F8F9FA\]
+  .bg-\[\#F5F7FA\], .bg-\[\#F4F6F9\], .bg-\[\#F6F8FA\], .bg-\[\#F6F8FC\], .bg-\[\#F8F9FA\],
+  .bg-\[\#E8F4FD\], .bg-\[\#EAF1FB\]\/90, .bg-\[\#EAF7F0\]
 ) {
   background-color: #141414;
 }
 html.dark :where(
   .bg-slate-50\/90, .bg-slate-50\/80, .bg-slate-50\/70, .bg-slate-50\/60, .bg-slate-50\/50,
-  .bg-gray-50\/80, .bg-gray-50\/50
+  .bg-slate-50\/40, .bg-slate-50\/30, .bg-slate-50\/20,
+  .bg-gray-50\/80, .bg-gray-50\/50,
+  .bg-\[\#F8FAFC\]\/50, .bg-\[\#F8FAFC\]\/60, .bg-\[\#F2F6FC\]\/55
 ) {
   background-color: rgba(20, 20, 20, 0.88);
 }
 html.dark :where(.bg-slate-100, .bg-gray-100, .bg-neutral-100, .bg-zinc-100, .bg-stone-100, .bg-\[\#F3F4F6\]) {
   background-color: #1C1C1C;
 }
-html.dark :where(.bg-slate-100\/80, .bg-slate-100\/70, .bg-slate-100\/60, .bg-slate-100\/50) {
+html.dark :where(.bg-slate-100\/90, .bg-slate-100\/80, .bg-slate-100\/70, .bg-slate-100\/60, .bg-slate-100\/50) {
   background-color: rgba(28, 28, 28, 0.85);
 }
-html.dark :where(.bg-slate-200, .bg-gray-200, .bg-zinc-200, .bg-\[\#E5E7E9\]) {
-  background-color: #262626;
+html.dark :where(
+  .bg-slate-200, .bg-slate-200\/80, .bg-slate-200\/70, .bg-slate-200\/60, .bg-slate-200\/50,
+  .bg-slate-300, .bg-gray-200, .bg-zinc-200, .bg-\[\#E5E7E9\]
+) {
+  background-color: #242424;
 }
 
 /* Soft Tinted Badge & Banner Surfaces */
@@ -343,40 +349,40 @@ html.dark :where(.text-purple-700, .text-purple-800, .text-violet-700) {
   color: #C084FC;
 }
 
-/* Borders, Dividers & Rings in Dark Mode */
-html.dark :where(.border-slate-100, .border-slate-100\/80, .border-gray-100, .border-zinc-100, .border-neutral-100) {
-  border-color: #202020;
+/* Borders, Dividers & Rings in Dark Mode (Ultra-Subtle Hairline) */
+html.dark :where(.border-slate-50, .border-slate-100, .border-slate-100\/80, .border-slate-100\/60, .border-gray-100, .border-zinc-100, .border-neutral-100) {
+  border-color: rgba(255, 255, 255, 0.045);
 }
 html.dark :where(
-  .border-slate-200, .border-slate-200\/90, .border-slate-200\/80, .border-slate-200\/70,
+  .border-slate-200, .border-slate-200\/90, .border-slate-200\/80, .border-slate-200\/70, .border-slate-200\/60, .border-slate-200\/50, .border-slate-200\/45, .border-slate-200\/40,
   .border-gray-200, .border-zinc-200, .border-neutral-200,
   .border-\[\#E5E7E9\], .border-\[\#E5E7EB\]
 ) {
-  border-color: #2A2A2A;
+  border-color: rgba(255, 255, 255, 0.07);
 }
 html.dark :where(.border-slate-300, .border-gray-300, .border-zinc-300) {
-  border-color: #383838;
+  border-color: rgba(255, 255, 255, 0.11);
 }
 html.dark :where(.border-emerald-100, .border-emerald-200, .border-green-200) {
-  border-color: rgba(0, 170, 91, 0.35);
+  border-color: rgba(0, 170, 91, 0.28);
 }
 html.dark :where(.border-rose-100, .border-rose-200, .border-red-200, .border-\[\#FFCCD3\]) {
-  border-color: rgba(244, 63, 94, 0.35);
+  border-color: rgba(244, 63, 94, 0.28);
 }
 html.dark :where(.border-amber-100, .border-amber-200, .border-orange-200, .border-\[\#FDBA74\]) {
-  border-color: rgba(245, 158, 11, 0.35);
+  border-color: rgba(245, 158, 11, 0.28);
 }
 html.dark :where(.border-blue-100, .border-blue-200) {
-  border-color: rgba(59, 130, 246, 0.35);
+  border-color: rgba(59, 130, 246, 0.28);
 }
 html.dark :where(.divide-slate-100, .divide-gray-100) > :not([hidden]) ~ :not([hidden]) {
-  border-color: #202020;
+  border-color: rgba(255, 255, 255, 0.06);
 }
 html.dark :where(.divide-slate-200, .divide-slate-200\/80, .divide-gray-200) > :not([hidden]) ~ :not([hidden]) {
-  border-color: #2A2A2A;
+  border-color: rgba(255, 255, 255, 0.09);
 }
 html.dark :where(.ring-slate-100, .ring-slate-200) {
-  --tw-ring-color: #2A2A2A;
+  --tw-ring-color: rgba(255, 255, 255, 0.09);
 }
 
 /* Hover & Focus States in Dark Mode */
@@ -402,4 +408,262 @@ html.dark :where(.focus\:bg-slate-50, .focus\:bg-slate-100):focus {
 /* Subtle dark elevation on shadowed cards */
 html.dark :where(.shadow-sm, .shadow, .shadow-md, .shadow-lg, .shadow-xl) {
   --tw-shadow-color: rgba(0, 0, 0, 0.55);
+}
+
+/* ==========================================================================
+   Merchant (/my-shop/*) & Admin (/admin/*) Pure White (Light) & Pure Black (Dark)
+   - Canvas (main, header, sidebar): #FFFFFF (light) / #0A0A0A (dark)
+   - Cards & Tables only: #141414 (dark) / #0F0F0F (table headers)
+   - Uses `:where(...)` (0,1,1) so explicit `dark:*` (0,2,0) ALWAYS wins!
+   ========================================================================== */
+:where(
+  [data-merchant-shell="true"] main.bg-\[\#F9FAFB\],
+  [data-merchant-shell="true"] main.bg-\[\#F8FAFC\],
+  [data-merchant-shell="true"] .min-h-screen.bg-\[\#F8FAFC\],
+  [data-merchant-shell="true"] .min-h-screen.bg-\[\#F9FAFB\],
+  [data-admin-shell="true"] main.bg-\[\#F9FAFB\],
+  [data-admin-shell="true"] main.bg-\[\#F8FAFC\],
+  [data-admin-shell="true"] .min-h-screen.bg-\[\#F8FAFC\],
+  [data-admin-shell="true"] .min-h-screen.bg-\[\#F9FAFB\]
+) {
+  background-color: #FFFFFF;
+}
+html.dark :where([data-merchant-shell="true"] [data-sidebar="sidebar"], [data-admin-shell="true"] [data-sidebar="sidebar"]) {
+  background-color: #0A0A0A;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+html.dark :where(
+  [data-merchant-shell="true"] .bg-white,
+  [data-merchant-shell="true"] .sm\:bg-white,
+  [data-merchant-shell="true"] .md\:bg-white,
+  [data-merchant-shell="true"] .lg\:bg-white,
+  [data-admin-shell="true"] .bg-white,
+  [data-admin-shell="true"] .sm\:bg-white,
+  [data-admin-shell="true"] .md\:bg-white,
+  [data-admin-shell="true"] .lg\:bg-white
+) {
+  background-color: #141414;
+}
+html.dark :where([data-merchant-shell="true"] header.bg-white, [data-admin-shell="true"] header.bg-white) {
+  background-color: #0A0A0A;
+}
+html.dark :where(
+  [data-merchant-shell="true"] thead.bg-\[\#F8FAFC\],
+  [data-merchant-shell="true"] thead.bg-slate-50,
+  [data-merchant-shell="true"] thead.bg-slate-50\/50,
+  [data-admin-shell="true"] thead.bg-\[\#F8FAFC\],
+  [data-admin-shell="true"] thead.bg-\[\#F9FAFB\],
+  [data-admin-shell="true"] thead.bg-slate-50,
+  [data-admin-shell="true"] thead.bg-slate-50\/50,
+  [data-admin-shell="true"] thead.bg-slate-50\/80
+) {
+  background-color: #0F0F0F;
+}
+html.dark :where(
+  [data-merchant-shell="true"] .bg-\[\#F8FAFC\],
+  [data-merchant-shell="true"] .bg-\[\#F8FAFC\]\/50,
+  [data-merchant-shell="true"] .bg-\[\#F8FAFC\]\/60,
+  [data-merchant-shell="true"] .bg-\[\#F8FAFC\]\/80,
+  [data-merchant-shell="true"] .bg-\[\#F9FAFB\],
+  [data-merchant-shell="true"] .bg-slate-50,
+  [data-admin-shell="true"] .bg-\[\#F8FAFC\],
+  [data-admin-shell="true"] .bg-\[\#F8FAFC\]\/50,
+  [data-admin-shell="true"] .bg-\[\#F8FAFC\]\/60,
+  [data-admin-shell="true"] .bg-\[\#F8FAFC\]\/80,
+  [data-admin-shell="true"] .bg-\[\#F9FAFB\],
+  [data-admin-shell="true"] .bg-slate-50,
+  [data-admin-shell="true"] .bg-slate-50\/50,
+  [data-admin-shell="true"] .bg-slate-50\/80
+) {
+  background-color: #0F0F0F;
+}
+html.dark :where([data-merchant-shell="true"] .bg-slate-300\/60, [data-admin-shell="true"] .bg-slate-300\/60) {
+  background-color: #262626;
+}
+html.dark :where(
+  [data-merchant-shell="true"] main,
+  [data-merchant-shell="true"] main.bg-white,
+  [data-merchant-shell="true"] main.bg-\[\#F9FAFB\],
+  [data-merchant-shell="true"] main.bg-\[\#F8FAFC\],
+  [data-merchant-shell="true"] main.bg-slate-50,
+  [data-merchant-shell="true"] .min-h-screen.bg-\[\#F8FAFC\],
+  [data-merchant-shell="true"] .min-h-screen.bg-\[\#F9FAFB\],
+  [data-admin-shell="true"] main,
+  [data-admin-shell="true"] main.bg-white,
+  [data-admin-shell="true"] main.bg-\[\#F9FAFB\],
+  [data-admin-shell="true"] main.bg-\[\#F8FAFC\],
+  [data-admin-shell="true"] main.bg-slate-50,
+  [data-admin-shell="true"] .min-h-screen.bg-\[\#F8FAFC\],
+  [data-admin-shell="true"] .min-h-screen.bg-\[\#F9FAFB\]
+) {
+  background-color: #0A0A0A;
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .bg-emerald-50\/90, .bg-emerald-50\/80, .bg-emerald-50\/70, .bg-emerald-50\/60, .bg-emerald-50\/50, .bg-emerald-50\/40, .bg-emerald-50\/30,
+  .bg-emerald-100\/80, .bg-emerald-100\/50, .bg-emerald-200\/60,
+  .bg-green-50\/20, .bg-green-50\/40, .bg-green-50\/50,
+  .bg-\[\#C2EED9\], .bg-\[\#D3F5E4\], .bg-\[\#D3F5E4\]\/85, .bg-\[\#E6F7EE\], .bg-\[\#E6F7EE\]\/85, .bg-\[\#EAF7F0\]
+) {
+  background-color: rgba(0, 170, 91, 0.18);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .bg-amber-50\/90, .bg-amber-50\/80, .bg-amber-50\/70, .bg-amber-50\/60, .bg-amber-50\/50, .bg-amber-50\/40, .bg-amber-50\/30,
+  .bg-amber-100\/90, .bg-amber-100\/80, .bg-amber-100\/70, .bg-amber-100\/50, .bg-amber-200\/60,
+  .bg-orange-50\/70
+) {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .bg-blue-50\/80, .bg-blue-50\/70, .bg-blue-50\/60, .bg-blue-50\/30, .bg-blue-100\/80,
+  .bg-sky-50\/80, .bg-sky-50\/70, .bg-sky-100,
+  .bg-indigo-50\/80, .bg-indigo-50\/70, .bg-indigo-50\/40
+) {
+  background-color: rgba(59, 130, 246, 0.14);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .bg-purple-50\/80, .bg-purple-50\/60, .bg-purple-50\/30, .bg-purple-100\/80, .bg-violet-50\/80
+) {
+  background-color: rgba(139, 92, 246, 0.15);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .bg-rose-50\/80, .bg-rose-50\/70, .bg-rose-50\/60, .bg-rose-50\/50, .bg-rose-50\/40,
+  .bg-rose-100\/90, .bg-rose-100\/80, .bg-rose-100\/70,
+  .bg-red-50\/70, .bg-red-50\/20, .bg-red-100\/80
+) {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .bg-\[\#E2ECF9\], .bg-\[\#EAF1FB\], .bg-\[\#EAF1FB\]\/90, .bg-\[\#EDF2FA\], .bg-\[\#EDF2FA\]\/70, .bg-\[\#F2F6FC\], .bg-\[\#F2F6FC\]\/55, .bg-\[\#F6F8FC\],
+  .bg-slate-50\/30, .bg-slate-50\/40, .bg-slate-50\/60, .bg-slate-50\/70, .bg-slate-50\/90
+) {
+  background-color: #141414;
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .bg-slate-200\/90
+) {
+  background-color: #242424;
+}
+
+/* Deep Tinted Text (900/950/sky/dark-green) -> Readable Bright Shades in Dark Mode */
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.text-amber-800\/90, .text-amber-900, .text-amber-900\/80, .text-amber-950) {
+  color: #FDE68A;
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.text-emerald-900, .text-\[\#044927\], .text-\[\#054A29\]) {
+  color: #A7F3D0;
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.text-rose-900) {
+  color: #FECDD3;
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.text-blue-950, .text-sky-700, .text-sky-800) {
+  color: #93C5FD;
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.text-purple-950) {
+  color: #E9D5FF;
+}
+
+/* Tinted & Light Borders in Seller Center & Admin Dark Mode */
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .border-amber-200\/50, .border-amber-200\/60, .border-amber-200\/70, .border-amber-200\/80,
+  .border-amber-300, .border-amber-300\/40, .border-orange-100, .border-orange-200\/70
+) {
+  border-color: rgba(245, 158, 11, 0.28);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .border-emerald-200\/60, .border-emerald-200\/70, .border-emerald-200\/80,
+  .border-emerald-300, .border-emerald-300\/80, .border-green-100
+) {
+  border-color: rgba(0, 170, 91, 0.28);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .border-blue-200\/60, .border-blue-200\/80, .border-blue-300,
+  .border-sky-100, .border-sky-200, .border-sky-300,
+  .border-indigo-200, .border-indigo-200\/70
+) {
+  border-color: rgba(59, 130, 246, 0.28);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .border-purple-100, .border-purple-200, .border-purple-200\/60, .border-purple-200\/80
+) {
+  border-color: rgba(139, 92, 246, 0.28);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .border-rose-200\/50, .border-rose-200\/70, .border-rose-300, .border-red-100
+) {
+  border-color: rgba(244, 63, 94, 0.28);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.border-white) {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Tinted KPI Card Gradients in Dark Mode (Neutral Black Base) */
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.from-emerald-50, .from-emerald-50\/80, .from-emerald-50\/90) {
+  --tw-gradient-from: rgba(0, 170, 91, 0.14) var(--tw-gradient-from-position);
+  --tw-gradient-to: rgba(0, 170, 91, 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.to-emerald-50\/30, .to-emerald-50\/40) {
+  --tw-gradient-to: rgba(0, 170, 91, 0.06) var(--tw-gradient-to-position);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.from-amber-50\/70, .from-amber-50\/80) {
+  --tw-gradient-from: rgba(245, 158, 11, 0.14) var(--tw-gradient-from-position);
+  --tw-gradient-to: rgba(245, 158, 11, 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.to-amber-50\/30, .to-amber-50\/40) {
+  --tw-gradient-to: rgba(245, 158, 11, 0.06) var(--tw-gradient-to-position);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.from-blue-50\/80, .from-sky-50\/80) {
+  --tw-gradient-from: rgba(59, 130, 246, 0.14) var(--tw-gradient-from-position);
+  --tw-gradient-to: rgba(59, 130, 246, 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.to-blue-50\/30, .to-blue-50\/60) {
+  --tw-gradient-to: rgba(59, 130, 246, 0.06) var(--tw-gradient-to-position);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.from-purple-50\/80) {
+  --tw-gradient-from: rgba(139, 92, 246, 0.15) var(--tw-gradient-from-position);
+  --tw-gradient-to: rgba(139, 92, 246, 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.to-purple-50\/30) {
+  --tw-gradient-to: rgba(139, 92, 246, 0.06) var(--tw-gradient-to-position);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.from-rose-50\/70) {
+  --tw-gradient-from: rgba(244, 63, 94, 0.14) var(--tw-gradient-from-position);
+  --tw-gradient-to: rgba(244, 63, 94, 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.to-rose-50\/40) {
+  --tw-gradient-to: rgba(244, 63, 94, 0.06) var(--tw-gradient-to-position);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.via-white) {
+  --tw-gradient-to: rgba(18, 18, 18, 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), #121212 var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.to-slate-100) {
+  --tw-gradient-to: #171717 var(--tw-gradient-to-position);
+}
+
+/* Hover States in Seller Center & Admin Dark Mode (Pure Neutral Gray) */
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .hover\:bg-\[\#F8FAFC\], .hover\:bg-\[\#EAF1FB\], .hover\:bg-\[\#E2ECF9\], .hover\:bg-\[\#EDF2FA\],
+  .hover\:bg-slate-50\/50, .hover\:bg-slate-50\/60, .hover\:bg-slate-50\/70
+):hover {
+  background-color: #1C1C1C;
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .hover\:bg-slate-200, .hover\:bg-slate-200\/50, .hover\:bg-slate-200\/60, .hover\:bg-slate-200\/70, .hover\:bg-slate-200\/80
+):hover {
+  background-color: #242424;
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(
+  .hover\:bg-emerald-50, .hover\:bg-emerald-100\/50, .hover\:bg-\[\#D3F5E4\], .hover\:bg-\[\#C2EED9\]
+):hover {
+  background-color: rgba(0, 170, 91, 0.22);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.hover\:bg-amber-100, .hover\:bg-amber-100\/50, .hover\:bg-amber-100\/80):hover {
+  background-color: rgba(245, 158, 11, 0.22);
+}
+html.dark :is([data-merchant-shell="true"], [data-admin-shell="true"]) :where(.hover\:bg-rose-50, .hover\:bg-rose-50\/50, .hover\:bg-red-50):hover {
+  background-color: rgba(244, 63, 94, 0.2);
 }

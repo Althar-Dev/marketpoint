@@ -226,17 +226,17 @@ export function GalleryManager({
   if (!mounted) return null;
 
   return (
-    <main className="p-3 md:p-6 lg:p-8 space-y-5 md:space-y-6 bg-[#F9FAFB] min-h-screen">
+    <main className="p-3.5 md:p-6 lg:p-8 space-y-5 md:space-y-6 bg-white dark:bg-[#0A0A0A] min-h-screen">
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-0.5">
+        <div className="space-y-0.5 hidden sm:block">
           <div className="flex items-center gap-2">
-            <h2 className="text-base md:text-lg font-bold tracking-tight text-[#212121] flex items-center gap-2">
+            <h2 className="text-base md:text-lg font-headline font-bold tracking-tight text-foreground flex items-center gap-2">
               <IconComponent className="w-5 h-5 text-[#00AA5B]" /> {title}
             </h2>
           </div>
-          <p className="text-[10px] md:text-[11px] text-muted-foreground font-medium">
-            {description} • Tersimpan di SQLite <code className="bg-slate-100 text-purple-700 px-1.5 py-0.5 rounded font-mono font-bold">database/gallery.db</code> & R2 <code className="bg-slate-100 text-[#00AA5B] px-1.5 py-0.5 rounded font-mono font-bold">{folder}</code>
+          <p className="text-[11px] text-muted-foreground font-medium">
+            {description} • Tersimpan di SQLite <code className="bg-muted text-purple-600 dark:text-purple-400 px-1.5 py-0.5 rounded font-mono font-bold">database/gallery.db</code> & R2 <code className="bg-muted text-[#00AA5B] px-1.5 py-0.5 rounded font-mono font-bold">{folder}</code>
           </p>
         </div>
 

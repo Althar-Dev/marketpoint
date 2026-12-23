@@ -15,6 +15,7 @@ function MerchantAccessShell({ children }: { children: React.ReactNode }) {
   const { shopId, shop, availableShops, loading } = useMerchantShop();
 
   const isSetupPage = pathname === "/my-shop/setup";
+  const isChatPage = pathname === "/my-shop/chat" || pathname?.startsWith("/my-shop/chat/");
   const hasShopAccess = Boolean(shopId || shop || availableShops.length > 0);
 
   React.useEffect(() => {
@@ -26,28 +27,41 @@ function MerchantAccessShell({ children }: { children: React.ReactNode }) {
 
   // Render setup page cleanly without MerchantSidebar and MerchantHeader
   if (isSetupPage) {
-    return <div className="min-h-screen w-full bg-[#F8FAFC]">{children}</div>;
+    return (
+      <div data-merchant-shell="true" className="min-h-screen w-full bg-white dark:bg-[#0A0A0A]">
+        {children}
+      </div>
+    );
   }
 
   // Block rendering any /my-shop/* sub-page while checking access or redirecting to setup
   if (loading || !hasShopAccess) {
     return (
-      <div className="min-h-screen w-full bg-[#F8FAFC] flex flex-col items-center justify-center gap-3 p-6 text-center">
+      <div className="min-h-screen w-full bg-white dark:bg-[#0A0A0A] flex flex-col items-center justify-center gap-3 p-6 text-center">
         <Loader2 className="w-7 h-7 text-[#00AA5B] animate-spin" />
-        <p className="text-xs font-medium text-slate-500">
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
           {loading ? "Memeriksa akses toko..." : "Anda belum memiliki akses toko. Mengalihkan ke pendaftaran toko..."}
         </p>
       </div>
     );
   }
 
+  // Render Seller Chat in dedicated fullscreen workspace (no double sidebar / double header)
+  if (isChatPage) {
+    return (
+      <div className="h-[100dvh] w-full overflow-hidden bg-white dark:bg-[#0A0A0A]">
+        {children}
+      </div>
+    );
+  }
+
   return (
     <SidebarProvider defaultOpen={true}>
-      <div className="flex min-h-screen w-full bg-[#F8FAFC]">
+      <div data-merchant-shell="true" className="flex min-h-screen w-full bg-white dark:bg-[#0A0A0A]">
         <MerchantSidebar />
-        <SidebarInset className="flex flex-col min-w-0 flex-1 bg-[#F8FAFC]">
+        <SidebarInset className="flex flex-col min-w-0 flex-1 bg-white dark:bg-[#0A0A0A]">
           <MerchantHeader />
-          <div className="flex-1 overflow-y-auto no-scrollbar bg-[#F8FAFC]">
+          <div className="flex-1 overflow-y-auto no-scrollbar bg-white dark:bg-[#0A0A0A]">
             {children}
           </div>
         </SidebarInset>
@@ -71,7 +85,7 @@ export default function MerchantLayout({
   }, [user, loading, router]);
 
   if (loading) {
-    return <div className="min-h-screen bg-white" />;
+    return <div className="min-h-screen bg-white dark:bg-[#0A0A0A]" />;
   }
 
   if (!user) return null;

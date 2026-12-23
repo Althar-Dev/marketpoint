@@ -13,9 +13,25 @@ export interface ShopBalanceData {
   updatedAt: string;
 }
 
+export interface ShopWithdrawalItem {
+  id: string;
+  shopId: string;
+  shopName: string;
+  amount: number;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  status: "PENDING" | "COMPLETED" | "REJECTED";
+  adminNote?: string | null;
+  processedBy?: string | null;
+  createdAt: string;
+  processedAt?: string | null;
+}
+
 export function useShopBalance(shopId: string | null | undefined) {
   const { user } = useUser();
   const [balance, setBalance] = useState<ShopBalanceData | null>(null);
+  const [withdrawals, setWithdrawals] = useState<ShopWithdrawalItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isAuthorized, setIsAuthorized] = useState<boolean>(true);
@@ -45,6 +61,7 @@ export function useShopBalance(shopId: string | null | undefined) {
       if (data.success && data.balance) {
         setIsAuthorized(true);
         setBalance(data.balance);
+        setWithdrawals(Array.isArray(data.withdrawals) ? data.withdrawals : []);
       } else {
         setError(data.error || "Gagal memuat saldo toko.");
       }
@@ -62,6 +79,7 @@ export function useShopBalance(shopId: string | null | undefined) {
 
   return {
     balance,
+    withdrawals,
     loading,
     error,
     isAuthorized,

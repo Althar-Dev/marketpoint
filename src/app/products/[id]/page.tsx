@@ -37,7 +37,11 @@ import {
   CornerDownRight,
   X,
   Flame,
-  Clock
+  Clock,
+  Zap,
+  ShoppingCart,
+  Ticket,
+  Copy
 } from "lucide-react";
 import { ProductChatModal } from "@/components/product-chat-modal";
 import { ProductGrid } from "@/components/product-grid";
@@ -91,9 +95,12 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [copiedVoucherCode, setCopiedVoucherCode] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState<any>(null);
   const [shopProductsCount, setShopProductsCount] = useState<number | null>(null);
+  const [shopTotalSold, setShopTotalSold] = useState<number>(0);
+  const [shopRatingAvg, setShopRatingAvg] = useState<number>(0);
   const [reviewSort, setReviewSort] = useState("newest");
   const [currentPage, setCurrentPage] = useState(1);
   const [showReplyMap, setShowReplyMap] = useState<Record<string, boolean>>({});
@@ -183,18 +190,48 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     if (product?.shopId) {
-      fetch(`/api/products?shopId=${product.shopId}`)
+      let productsSoldSum = 0;
+      fetch(`/api/products?shopId=${encodeURIComponent(product.shopId)}`)
         .then((res) => res.json())
         .then((data) => {
           if (data.success && Array.isArray(data.products)) {
             setShopProductsCount(data.products.length);
+            productsSoldSum = data.products.reduce(
+              (acc: number, p: any) =>
+                acc + Number(p.soldCount ?? p.sold_count ?? p.sold ?? 0),
+              0
+            );
+            setShopTotalSold((prev) => Math.max(prev, productsSoldSum));
             const filtered = data.products.filter((p: any) => p.id !== product.id && p.id !== id);
             setOtherShopProducts(filtered.slice(0, 12));
           }
         })
         .catch(() => { });
+
+      // Fetch real-time shop rating from PostgreSQL reviews
+      fetch(`/api/reviews?shopId=${encodeURIComponent(product.shopId)}&limit=1`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.success && data?.stats && Number(data.stats.ratingAvg) > 0) {
+            setShopRatingAvg(Number(data.stats.ratingAvg));
+          }
+        })
+        .catch(() => { });
+
+      // Fetch real-time completed sales count for shop
+      const statsParams = new URLSearchParams({ shopId: product.shopId });
+      if (product.shopSlug) statsParams.set("slug", product.shopSlug);
+      fetch(`/api/shops/stats?${statsParams.toString()}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.success && data?.stats) {
+            const completed = Number(data.stats.completedAll || 0);
+            setShopTotalSold((prev) => Math.max(prev, completed, productsSoldSum));
+          }
+        })
+        .catch(() => { });
     }
-  }, [product?.shopId, product?.id, id]);
+  }, [product?.shopId, product?.shopSlug, product?.id, id]);
 
   useEffect(() => {
     setMounted(true);
@@ -237,24 +274,46 @@ export default function ProductDetailPage() {
 
   const activeFlashSale = useMemo(() => {
     if (!product?.id || !shop?.flashSales) return null;
-    return getProductActiveFlashSale(product.id, shop.flashSales, nowTime);
-  }, [product?.id, shop?.flashSales, nowTime]);
+    const base = getProductActiveFlashSale(product.id, shop.flashSales, nowTime);
+    if (!base) return null;
+
+    const startMs = new Date(base.session.startTime).getTime();
+    const endMs = base.endTimeMs;
+    const pgSessionSold = Array.isArray(product.soldTransactions)
+      ? product.soldTransactions.reduce((acc: number, t: any) => {
+          const ts = new Date(t.createdAt).getTime();
+          if (!isNaN(ts) && ts >= startMs && ts <= endMs) {
+            return acc + Math.max(1, Number(t.quantity || 1));
+          }
+          return acc;
+        }, 0)
+      : 0;
+
+    const realSold = Math.min(base.quota || 0, Math.max(base.sold || 0, pgSessionSold));
+    const realRemaining = Math.max(0, (base.quota || 0) - realSold);
+
+    return {
+      ...base,
+      sold: realSold,
+      remainingQuota: realRemaining,
+    };
+  }, [product?.id, product?.soldTransactions, shop?.flashSales, nowTime]);
 
   const isVerified = Boolean(
-    shop?.verified || 
-    shop?.isVerified || 
-    shop?.is_verified || 
-    shop?.subscription?.planId === "pro" || 
+    shop?.verified ||
+    shop?.isVerified ||
+    shop?.is_verified ||
+    shop?.subscription?.planId === "pro" ||
     shop?.subscription?.planId === "prime" ||
     shop?.subscription?.planId === "admin"
   );
   const isOfficial = Boolean(
-    shop?.official || 
-    shop?.isOfficial || 
-    shop?.is_official || 
+    shop?.official ||
+    shop?.isOfficial ||
+    shop?.is_official ||
     shop?.subscription?.planId === "prime" ||
     shop?.subscription?.planId === "admin" ||
-    shop?.slug === "marketpoint" || 
+    shop?.slug === "marketpoint" ||
     shop?.id === "marketpoint"
   );
 
@@ -388,11 +447,58 @@ export default function ProductDetailPage() {
     router.push(`/checkout?productId=${id}&quantity=${quantity}${variantParam}`);
   };
 
+  // Compute active eligible vouchers for this product from shop.vouchers
+  const eligibleVouchers = useMemo(() => {
+    const rawVouchers = Array.isArray(shop?.vouchers) ? shop.vouchers : [];
+    if (!product?.id || rawVouchers.length === 0) return [];
+    const pid = String(product.id);
+    return rawVouchers.filter((v: any) => {
+      if (!v || v.status !== "ACTIVE") return false;
+      if (v.expiry) {
+        const expStr = String(v.expiry);
+        const expMs = expStr.includes("T")
+          ? new Date(expStr).getTime()
+          : new Date(`${expStr}T23:59:59`).getTime();
+        if (!isNaN(expMs) && expMs < nowTime) return false;
+      }
+      const ids = Array.isArray(v.applicableProductIds)
+        ? v.applicableProductIds.map((id: any) => String(id))
+        : [];
+      const isSpecific = v.scope === "SPECIFIC_PRODUCTS" || ids.length > 0;
+      if (isSpecific && !ids.includes(pid)) return false;
+      return Number(v.value) > 0 && Boolean(v.code);
+    });
+  }, [shop?.vouchers, product?.id, nowTime]);
+
+  const handleCopyVoucher = (code: string) => {
+    try {
+      navigator.clipboard.writeText(code);
+      setCopiedVoucherCode(code);
+      toast({
+        title: "Kode Voucher Disalin",
+        description: `Gunakan kode "${code}" saat checkout untuk mendapatkan potongan harga.`,
+      });
+      setTimeout(() => {
+        setCopiedVoucherCode((prev) => (prev === code ? null : prev));
+      }, 2500);
+    } catch {}
+  };
+
+  // Sinkronkan title tab browser secara real-time saat produk & nama toko sudah termuat
+  useEffect(() => {
+    if (product?.title) {
+      const shopTitle = shop?.name || shop?.shopName || product?.shopName;
+      document.title = shopTitle
+        ? `Jual ${product.title} - ${shopTitle} | MarketPointID`
+        : `Jual ${product.title} | MarketPointID`;
+    }
+  }, [product?.title, shop?.name, shop?.shopName, product?.shopName]);
+
   if (!mounted || loading) {
     return (
-      <main className="max-w-screen-xl mx-auto px-3 sm:px-4 pt-14 md:pt-16 pb-24 md:pb-28">
+      <main className="max-w-screen-xl mx-auto px-3.5 sm:px-6 pt-14 lg:pt-20 pb-28 lg:pb-16">
         {/* Breadcrumb Skeleton */}
-        <div className="flex items-center gap-2 py-2.5">
+        <div className="hidden sm:flex items-center gap-2 py-3">
           <Skeleton className="h-3 w-16 rounded-md" />
           <Skeleton className="h-3 w-3 rounded-full" />
           <Skeleton className="h-3 w-20 rounded-md" />
@@ -401,10 +507,10 @@ export default function ProductDetailPage() {
         </div>
 
         {/* 3-Column Layout Skeleton Matching Actual Page */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
           {/* Column 1: Image & Shop Info */}
-          <div className="lg:col-span-3 space-y-3.5">
-            <Skeleton className="aspect-square w-full rounded-2xl lg:rounded-xl mx-auto" />
+          <div className="lg:col-span-4 space-y-3">
+            <Skeleton className="aspect-square -mx-3.5 sm:mx-0 sm:w-full rounded-none sm:rounded-2xl" />
             <div className="flex gap-2 justify-center lg:justify-start">
               {[1, 2].map((i) => (
                 <Skeleton key={i} className="w-12 h-12 rounded-lg" />
@@ -426,7 +532,7 @@ export default function ProductDetailPage() {
           </div>
 
           {/* Column 2: Product Info & Details */}
-          <div className="lg:col-span-6 space-y-4">
+          <div className="lg:col-span-5 space-y-4">
             <div className="flex gap-2">
               <Skeleton className="h-5 w-20 rounded-full" />
               <Skeleton className="h-5 w-20 rounded-full" />
@@ -537,22 +643,31 @@ export default function ProductDetailPage() {
   );
 
   return (
-    <main className="max-w-screen-xl mx-auto px-3 sm:px-4 pt-14 md:pt-16 pb-24 md:pb-28">
-      {/* Breadcrumb Navigation */}
-      <nav className="flex items-center gap-1 text-[10px] sm:text-xs text-muted-foreground py-2.5 overflow-x-auto no-scrollbar">
-        <Link href="/" className="hover:text-[#00AA5B] transition-colors font-medium">Beranda</Link>
-        <ChevronRight className="w-3 h-3 opacity-40 shrink-0" />
-        <span className="hover:text-[#00AA5B] transition-colors font-medium">{product.categoryName || "Produk Digital"}</span>
-        <ChevronRight className="w-3 h-3 opacity-40 shrink-0" />
-        <span className="text-foreground font-bold truncate max-w-[140px] sm:max-w-xs">{product.title}</span>
+    <main className="max-w-screen-xl mx-auto px-3.5 sm:px-6 pt-14 lg:pt-20 pb-28 lg:pb-16">
+      {/* Breadcrumb Navigation (Desktop & Tablet) */}
+      <nav
+        aria-label="Breadcrumb"
+        className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 py-3 overflow-x-auto no-scrollbar"
+      >
+        <Link href="/" className="hover:text-[#00AA5B] transition-colors font-medium shrink-0">
+          Beranda
+        </Link>
+        <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+        <span className="hover:text-[#00AA5B] transition-colors font-medium shrink-0">
+          {product.categoryName || "Produk Digital"}
+        </span>
+        <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+        <span className="text-slate-800 font-semibold truncate max-w-md">
+          {product.title}
+        </span>
       </nav>
 
-      {/* 3-Column Layout on Desktop: Image | Detail | Ringkasan Pembelian */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-6 items-start">
+      {/* 3-Column Tokopedia-Grade Layout: Gallery (4) | Product Detail (5) | Purchase Summary (3) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
 
-        {/* Column 1: Image Gallery & Shop Info */}
-        <div className="lg:col-span-3 space-y-3.5 lg:sticky lg:top-20">
-          <div className="relative aspect-square w-full rounded-2xl lg:rounded-xl overflow-hidden bg-white border border-border/80 shadow-xs group mx-auto">
+        {/* Column 1: Image Gallery & Shop Info (Desktop) */}
+        <div className="lg:col-span-4 space-y-3 lg:sticky lg:top-24">
+          <div className="relative aspect-square -mx-3.5 sm:mx-0 sm:w-full rounded-none sm:rounded-2xl overflow-hidden bg-slate-50 border-b sm:border border-slate-200/80 group">
             {/* Slideable Image Container for Mobile & Desktop */}
             <div
               ref={imageSliderRef}
@@ -572,28 +687,32 @@ export default function ProductDetailPage() {
               ))}
             </div>
 
-
-            {/* Discount Badge */}
+            {/* Discount / Flash Sale Ribbon Badge */}
             {hasDiscount && (
-              <div className={cn(
-                "absolute top-0 left-0 text-white text-[9px] font-black px-2.5 py-1 rounded-br-lg shadow-xs uppercase tracking-wider z-10 flex items-center gap-1",
-                activeFlashSale ? "bg-gradient-to-r from-red-600 to-amber-500" : "bg-[#FF5E5E]"
-              )}>
+              <div
+                style={{ borderRadius: "0px 10px 10px 0px" }}
+                className={cn(
+                  "absolute top-3 left-0 text-white text-[11px] font-extrabold pl-2.5 pr-3 py-1.5 z-10 flex items-center gap-1.5 leading-none tracking-tight",
+                  activeFlashSale
+                    ? "bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF6B35] shadow-[0_4px_14px_rgba(255,56,92,0.45)]"
+                    : "bg-[#FF405C] shadow-[0_4px_12px_rgba(255,64,92,0.38)]"
+                )}
+              >
                 {activeFlashSale && (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
-                    src="/assets/icon/fire.gif"
+                    src="/assets/icon/bolt.gif"
                     alt="Flash Sale"
                     className="w-3.5 h-3.5 object-contain shrink-0"
                   />
                 )}
-                HEMAT {discountPercent}%
+                <span>Hemat {discountPercent}%</span>
               </div>
             )}
 
-            {/* Image Counter Badge (1/3, 2/3, etc) */}
+            {/* Image Counter Badge (1 / 3) */}
             {images.length > 1 && (
-              <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-xs text-white text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full shadow-xs z-10 pointer-events-none">
+              <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-xs text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full z-10 pointer-events-none tabular-nums">
                 {activeImage + 1} / {images.length}
               </div>
             )}
@@ -607,8 +726,8 @@ export default function ProductDetailPage() {
                   disabled={activeImage === 0}
                   aria-label="Previous Image"
                   className={cn(
-                    "absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/80 hover:bg-white text-foreground hidden lg:flex items-center justify-center shadow-md backdrop-blur-xs transition-opacity z-10",
-                    activeImage === 0 ? "opacity-0 pointer-events-none" : "opacity-90 hover:opacity-100"
+                    "absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-800 hidden lg:flex items-center justify-center shadow-md backdrop-blur-xs transition-opacity z-10 cursor-pointer",
+                    activeImage === 0 ? "opacity-0 pointer-events-none" : "opacity-0 group-hover:opacity-100"
                   )}
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -619,8 +738,8 @@ export default function ProductDetailPage() {
                   disabled={activeImage === images.length - 1}
                   aria-label="Next Image"
                   className={cn(
-                    "absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/80 hover:bg-white text-foreground hidden lg:flex items-center justify-center shadow-md backdrop-blur-xs transition-opacity z-10",
-                    activeImage === images.length - 1 ? "opacity-0 pointer-events-none" : "opacity-90 hover:opacity-100"
+                    "absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-800 hidden lg:flex items-center justify-center shadow-md backdrop-blur-xs transition-opacity z-10 cursor-pointer",
+                    activeImage === images.length - 1 ? "opacity-0 pointer-events-none" : "opacity-0 group-hover:opacity-100"
                   )}
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -631,14 +750,17 @@ export default function ProductDetailPage() {
 
           {/* Thumbnails below slider */}
           {images.length > 1 && (
-            <div className="flex gap-1.5 w-full overflow-x-auto pb-1 no-scrollbar">
+            <div className="flex gap-2 w-full overflow-x-auto pb-1 no-scrollbar">
               {images.map((img: any, idx: number) => (
                 <button
                   key={idx}
+                  type="button"
                   onClick={() => scrollToImage(idx)}
                   className={cn(
-                    "relative aspect-square w-12 sm:w-14 rounded-lg overflow-hidden border shrink-0 transition-all cursor-pointer",
-                    activeImage === idx ? "border-[#00AA5B] ring-2 ring-[#00AA5B]/15" : "border-border/60 hover:border-border"
+                    "relative aspect-square w-14 sm:w-16 rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer",
+                    activeImage === idx
+                      ? "border-[#00AA5B] shadow-xs"
+                      : "border-transparent opacity-70 hover:opacity-100 hover:border-slate-300"
                   )}
                 >
                   <Image src={img.imageUrl} alt={`${product.title} ${idx + 1}`} fill className="object-cover" />
@@ -648,150 +770,307 @@ export default function ProductDetailPage() {
           )}
 
           {/* Shop Info Card - Desktop Only */}
-          <Card className="hidden lg:block border-border/70 bg-white rounded-xl overflow-hidden shadow-2xs max-w-[280px] sm:max-w-[320px] lg:max-w-none mx-auto">
-            <CardContent className="p-3 flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Avatar className="h-8 w-8 rounded-lg border border-border/80 shadow-2xs shrink-0">
-                  <AvatarImage src={shop?.logoUrl} />
-                  <AvatarFallback className="bg-[#00AA5B]/5 text-[#00AA5B] text-xs font-bold">
-                    {shop?.name?.substring(0, 1) || "T"}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="space-y-0.5 min-w-0">
-                  <div className="flex items-center gap-1 flex-wrap">
-                    <span className="text-xs font-bold text-foreground truncate max-w-[100px] sm:max-w-[130px]">
-                      {shop?.name || "Toko Seller"}
-                    </span>
-                    {isVerified && (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src="/assets/badge/verified.png" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
-                    )}
-                    {isOfficial && (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src="/assets/badge/officials.png" alt="Official" className="w-3.5 h-3.5 object-contain shrink-0" />
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground mt-0.5">
-                    <span className="flex items-center gap-0.5 text-amber-500 font-bold">
-                      <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                      {Number(shop?.ratingAvg || shop?.rating || 0) > 0 ? Number(shop?.ratingAvg || shop?.rating).toFixed(1) : "0.0"}
-                    </span>
-                    <span className="text-muted-foreground/30">•</span>
-                    <span className="flex items-center gap-1 text-muted-foreground font-semibold">
-                      <Package className="w-3 h-3 text-[#00AA5B]" />
-                      {shopProductsCount !== null ? `${shopProductsCount} Produk` : `${shop?.productsCount || shop?.totalProducts || 1} Produk`}
-                    </span>
-                  </div>
+          <div className="hidden lg:flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-slate-200/80">
+            <Link
+              href={`/${shop?.slug || product?.shopSlug || "marketpoint"}`}
+              className="flex items-center gap-3 min-w-0 group flex-1"
+            >
+              <Avatar className="h-10 w-10 rounded-xl border border-slate-200/80 shrink-0">
+                <AvatarImage src={shop?.logoUrl} className="object-cover" />
+                <AvatarFallback className="rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold">
+                  {shop?.name?.substring(0, 1) || "T"}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1">
+                  <span className="text-[13px] font-bold text-slate-900 group-hover:text-[#00AA5B] transition-colors truncate">
+                    {shop?.name || "Toko Seller"}
+                  </span>
+                  {isVerified && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src="/assets/badge/verified.png" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
+                  )}
+                  {isOfficial && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src="/assets/badge/officials.png" alt="Official" className="w-3.5 h-3.5 object-contain shrink-0" />
+                  )}
                 </div>
-              </div>
-
-              {shop?.slug && (
-                <Button asChild variant="outline" size="sm" className="h-7 px-2 rounded-lg text-[10px] font-bold border-border hover:border-[#00AA5B] hover:text-[#00AA5B] shrink-0">
-                  <Link href={`/${shop.slug}`}>Lihat</Link>
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Column 2: Product Detail & Description */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Badge variant="outline" className="bg-[#00AA5B]/5 text-[#00AA5B] border-[#00AA5B]/20 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">
-                {product.categoryName || "Digital Solution"}
-              </Badge>
-
-              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-100 text-[9px] sm:text-[10px] font-bold">
-                Stok: {product.stockType === "REUSABLE" ? "Tersedia" : `${stockCount} Unit`}
-              </Badge>
-            </div>
-
-            <h1 className="text-base sm:text-lg lg:text-xl font-bold tracking-tight text-[#212121] leading-snug">
-              {product.title}
-            </h1>
-
-            <div className="flex items-center gap-2.5 text-xs">
-              <div className="flex items-center gap-1">
-                <Star className={cn("w-3.5 h-3.5", reviewStats.totalReviews > 0 || Number(product.ratingAvg || 0) > 0 ? "text-[#FFC400] fill-[#FFC400]" : "text-slate-300 fill-slate-200")} />
-                <span className="font-bold text-[#2E3137]">
-                  {reviewStats.totalReviews > 0
-                    ? reviewStats.ratingAvg.toFixed(1)
-                    : (Number(product.ratingAvg || 0) > 0 ? Number(product.ratingAvg).toFixed(1) : "0.0")}
-                </span>
-                <span className="text-muted-foreground text-[10px] font-medium">
-                  ({reviewStats.totalReviews} ulasan)
-                </span>
-              </div>
-              <span className="text-muted-foreground/30">|</span>
-              <span className="font-bold text-[#2E3137] text-[11px]">{product.salesCount || 0} Terjual</span>
-            </div>
-          </div>
-
-          {/* Flash Sale Banner if Active */}
-          {activeFlashSale && (
-            <div className="rounded-2xl bg-gradient-to-r from-[#D92D20] via-[#EF4444] to-[#F59E0B] p-3.5 text-white shadow-xs space-y-2 my-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 font-black text-xs uppercase tracking-wider">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/assets/icon/fire.gif"
-                    alt="Flash Sale"
-                    className="w-5 h-5 object-contain shrink-0"
-                  />
-                  <span>Flash Sale Sedang Berlangsung</span>
-                </div>
-                <div className="flex items-center gap-1.5 bg-black/35 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-bold">
-                  <Clock className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Berakhir:</span>
-                  <span className="font-mono text-amber-300 font-extrabold text-xs">
-                    {formatCountdown(Math.max(0, Math.floor((activeFlashSale.endTimeMs - nowTime) / 1000)))}
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
+                  <span className="inline-flex items-center gap-0.5 font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                    <Star className="w-3 h-3 fill-[#FFC400] text-[#FFC400]" />
+                    {(() => {
+                      const effectiveRating =
+                        shopRatingAvg > 0
+                          ? shopRatingAvg
+                          : reviewStats.totalReviews > 0 && reviewStats.ratingAvg > 0
+                          ? reviewStats.ratingAvg
+                          : Number(shop?.ratingAvg || shop?.rating || 0);
+                      return effectiveRating > 0 ? effectiveRating.toFixed(1) : "0.0";
+                    })()}
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-600">•</span>
+                  <span className="truncate tabular-nums">
+                    {shopProductsCount !== null ? `${shopProductsCount} Produk` : `${shop?.productsCount || shop?.totalProducts || 1} Produk`}
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-600">•</span>
+                  <span className="truncate tabular-nums">
+                    {Math.max(shopTotalSold, Number(product?.soldCount ?? product?.sold_count ?? product?.sold ?? 0)).toLocaleString("id-ID")} Terjual
                   </span>
                 </div>
               </div>
+            </Link>
 
-              {/* Quota bar */}
-              <div className="space-y-1">
-                <div className="w-full bg-black/20 rounded-full h-2 overflow-hidden">
-                  <div
-                    className="bg-white h-full rounded-full transition-all"
-                    style={{
-                      width: `${activeFlashSale.sold > 0 ? Math.min(100, Math.round(((activeFlashSale.sold) / (activeFlashSale.quota || 1)) * 100)) : 0}%`
-                    }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[10px] text-white/95 font-semibold">
-                  <span>{activeFlashSale.remainingQuota <= 5 ? `Segera Habis! Sisa ${activeFlashSale.remainingQuota} kuota` : `Sisa Kuota: ${activeFlashSale.remainingQuota}`}</span>
-                  <span>Terjual {activeFlashSale.sold} / {activeFlashSale.quota}</span>
-                </div>
-              </div>
-            </div>
-          )}
+            {(shop?.slug || product?.shopSlug) && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-8 px-3 rounded-lg text-xs font-semibold border-[#00AA5B] text-[#00AA5B] hover:bg-[#00AA5B]/5 hover:text-[#00AA5B] shrink-0"
+              >
+                <Link href={`/${shop?.slug || product?.shopSlug}`}>Kunjungi</Link>
+              </Button>
+            )}
+          </div>
+        </div>
 
-          {/* Pricing Display */}
-          <div className="py-2 space-y-1 my-1">
-            <div className="flex items-baseline">
-              <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#212121]">
-                Rp{currentPrice.toLocaleString('id-ID')}
+        {/* Column 2: Product Detail & Description */}
+        <div className="lg:col-span-5 min-w-0 space-y-5">
+          {/* Top Title, Rating & Price Block */}
+          <div className="space-y-3 min-w-0">
+            {/* Category & Availability Pills */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#00AA5B] text-[11px] font-semibold">
+                {product.categoryName || "Produk Digital"}
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold">
+                <Zap className="w-3 h-3 text-[#00AA5B]" />
+                {product.stockType === "REUSABLE" ? "Pengiriman Instan" : `Stok ${stockCount}`}
               </span>
             </div>
-            {hasDiscount && (
-              <div className="flex items-center gap-1.5 pt-0.5">
-                <span className="bg-[#FFEAEF] text-[#FF385C] font-bold text-xs px-1.5 py-0.5 rounded-[4px]">
-                  {discountPercent}%
-                </span>
-                <span className="text-xs sm:text-sm text-muted-foreground line-through opacity-70">
-                  Rp{originalPrice.toLocaleString('id-ID')}
-                </span>
+
+            <h1 className="text-lg sm:text-xl lg:text-[22px] font-bold tracking-tight text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
+              {product.title}
+            </h1>
+
+            {/* Rating & Sold Row */}
+            <div className="flex items-center gap-2.5 text-xs sm:text-[13px] text-slate-600">
+              <span className="font-medium">
+                Terjual <strong className="text-slate-900 font-semibold">{product.salesCount || 0}</strong>
+              </span>
+              <span className="text-slate-300">•</span>
+              <div className="inline-flex items-center gap-1">
+                <Star
+                  className={cn(
+                    "w-4 h-4",
+                    reviewStats.totalReviews > 0 || Number(product.ratingAvg || 0) > 0
+                      ? "text-[#FFC400] fill-[#FFC400]"
+                      : "text-slate-300 fill-slate-200"
+                  )}
+                />
+                <strong className="text-slate-900 font-semibold">
+                  {reviewStats.totalReviews > 0
+                    ? reviewStats.ratingAvg.toFixed(1)
+                    : Number(product.ratingAvg || 0) > 0
+                      ? Number(product.ratingAvg).toFixed(1)
+                      : "0.0"}
+                </strong>
+                <span className="text-slate-500">({reviewStats.totalReviews} ulasan)</span>
+              </div>
+            </div>
+
+            {/* Flash Sale Banner if Active */}
+            {activeFlashSale && (
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] p-3.5 sm:p-4 text-white shadow-[0_6px_20px_-6px_rgba(255,56,92,0.45)]">
+                {/* Decorative subtle highlight glow */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-amber-300/25 blur-2xl"
+                />
+
+                <div className="relative z-10 space-y-2.5">
+                  {/* Top Row: Stylized F⚡ASH SALE + Countdown */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex items-center font-black italic text-[15px] sm:text-base tracking-wide leading-none uppercase drop-shadow-xs">
+                        <span>F</span>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src="/assets/icon/bolt.gif"
+                          alt="L"
+                          className="w-4 h-4 -mx-0.5 object-contain shrink-0"
+                        />
+                        <span>ASH</span>
+                        <span className="ml-1 font-extrabold not-italic text-amber-200">SALE</span>
+                      </span>
+                    </div>
+
+                    <div className="inline-flex items-center gap-1.5 bg-black/25 backdrop-blur-sm border border-white/15 px-2.5 py-1 rounded-full">
+                      <Clock className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                      <span className="text-[10.5px] text-white/85 font-medium hidden sm:inline">
+                        Berakhir dalam
+                      </span>
+                      <span className="font-mono text-white font-bold text-xs tabular-nums tracking-tight">
+                        {formatCountdown(Math.max(0, Math.floor((activeFlashSale.endTimeMs - nowTime) / 1000)))}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Quota Progress Bar */}
+                  <div className="space-y-1.5">
+                    <div className="w-full bg-black/20 rounded-full h-2 overflow-hidden p-[1px]">
+                      <div
+                        className="bg-gradient-to-r from-amber-200 via-white to-white h-full rounded-full transition-all duration-500"
+                        style={{
+                          width: `${
+                            activeFlashSale.sold > 0
+                              ? Math.max(8, Math.min(100, Math.round((activeFlashSale.sold / (activeFlashSale.quota || 1)) * 100)))
+                              : 4
+                          }%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-semibold">
+                      <span className="inline-flex items-center gap-1 text-white/95">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src="/assets/icon/fire.gif"
+                          alt=""
+                          className="w-3.5 h-3.5 object-contain shrink-0"
+                        />
+                        {activeFlashSale.remainingQuota <= 5
+                          ? `Segera habis! Sisa ${activeFlashSale.remainingQuota}`
+                          : `Tersedia ${activeFlashSale.remainingQuota} kuota`}
+                      </span>
+                      <span className="text-white/90 tabular-nums">
+                        Terjual {activeFlashSale.sold}/{activeFlashSale.quota}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
+
+            {/* Pricing Display */}
+            <div className="pt-1 space-y-1">
+              <div className="flex items-baseline gap-2">
+                <span className="text-[26px] sm:text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums">
+                  Rp{currentPrice.toLocaleString("id-ID")}
+                </span>
+              </div>
+              {hasDiscount && (
+                <div className="flex items-center gap-2">
+                  <span className="bg-[#FFEAEF] text-[#FF385C] font-bold text-xs px-1.5 py-0.5 rounded">
+                    -{discountPercent}%
+                  </span>
+                  <span className="text-xs sm:text-sm text-slate-400 line-through tabular-nums">
+                    Rp{originalPrice.toLocaleString("id-ID")}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Available Vouchers Strip (Sleek Split-Ticket Design) */}
+            {eligibleVouchers.length > 0 && (
+              <div className="pt-2 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <Ticket className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
+                  <span>Voucher Toko Tersedia</span>
+                </div>
+                <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {eligibleVouchers.map((v: any, idx: number) => {
+                    const isCopied = copiedVoucherCode === v.code;
+                    const discountText =
+                      v.type === "percentage"
+                        ? `Diskon ${v.value}%`
+                        : `Potongan Rp${Number(v.value || 0).toLocaleString("id-ID")}`;
+                    const subText =
+                      v.type === "percentage" && v.maxDiscount
+                        ? `s.d Rp${Number(v.maxDiscount).toLocaleString("id-ID")}`
+                        : v.minPurchase && Number(v.minPurchase) > 0
+                          ? `Min. Rp${Number(v.minPurchase).toLocaleString("id-ID")}`
+                          : "Tanpa min. belanja";
+
+                    return (
+                      <div
+                        key={v.id || v.code || idx}
+                        className="relative flex items-stretch rounded-xl border border-orange-200/90 bg-white overflow-hidden shrink-0 min-w-[235px] max-w-[280px] shadow-[0_1px_3px_rgba(249,115,22,0.06)]"
+                      >
+                        {/* Left Accent Bar */}
+                        <div className="w-1.5 bg-gradient-to-b from-orange-500 to-amber-400 shrink-0" />
+
+                        {/* Middle Info */}
+                        <div className="flex-1 min-w-0 px-3 py-2 flex flex-col justify-center">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-[13px] font-extrabold text-orange-600 leading-tight shrink-0">
+                              {discountText}
+                            </span>
+                            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 border border-orange-200/70 leading-none truncate">
+                              {v.code}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-1 leading-tight truncate">
+                            {subText}
+                          </p>
+                        </div>
+
+                        {/* Dashed Tear Divider + Copy Action */}
+                        <div className="flex items-center border-l border-dashed border-orange-200/90 px-2.5 bg-orange-50/40 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyVoucher(v.code)}
+                            className={cn(
+                              "h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1 cursor-pointer",
+                              isCopied
+                                ? "bg-[#00AA5B] text-white"
+                                : "bg-orange-500 hover:bg-orange-600 text-white"
+                            )}
+                          >
+                            {isCopied ? (
+                              <>
+                                <Check className="w-3 h-3 shrink-0" />
+                                <span>Disalin</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3 shrink-0" />
+                                <span>Salin</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Trust Micro-Bar */}
+            <div className="flex items-center gap-4 pt-2 text-[11.5px] text-slate-600 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <ShieldCheck className="w-4 h-4 text-[#00AA5B] shrink-0" />
+                Proteksi Escrow Aman
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <CheckCircle2 className="w-4 h-4 text-[#00AA5B] shrink-0" />
+                Produk Digital Original
+              </span>
+            </div>
           </div>
 
           {/* Fitur Varian Produk Selector */}
           {product.attributes?.variants && product.attributes.variants.length > 0 && (
-            <div className="space-y-2.5 pt-3.5 pb-2 mt-2 border-t border-border/60">
-              <div className="text-xs font-bold text-[#212121] tracking-wider flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-[#00AA5B]" /> <h3 className="text-xs font-bold text-[#212121] tracking-wider">Pilih Varian:</h3>
+            <div className="space-y-3 pt-4 border-t border-slate-200/45">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs sm:text-[13px] font-bold text-slate-900 flex items-center gap-1.5">
+                  <Layers className="w-4 h-4 text-[#00AA5B]" />
+                  <span>Pilih Varian</span>
+                </h3>
+                {selectedVariant?.name && (
+                  <span className="text-xs font-semibold text-[#00AA5B]">
+                    {selectedVariant.name}
+                  </span>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 {product.attributes.variants.map((v: any, idx: number) => {
@@ -802,12 +1081,13 @@ export default function ProductDetailPage() {
                       type="button"
                       onClick={() => setSelectedVariant(v)}
                       className={cn(
-                        "px-3 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer",
+                        "px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer",
                         isSelected
-                          ? "border-[#00AA5B] bg-[#00AA5B]/10 text-[#00AA5B] shadow-2xs ring-1 ring-[#00AA5B]/30"
-                          : "border-border/80 bg-white hover:border-border text-foreground hover:bg-muted/20"
+                          ? "border-[#00AA5B] bg-[#00AA5B]/[0.08] text-[#00AA5B]"
+                          : "border-slate-200 bg-white hover:border-slate-300 text-slate-700 hover:bg-slate-50"
                       )}
                     >
+                      {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
                       <span>{v.name}</span>
                     </button>
                   );
@@ -816,37 +1096,101 @@ export default function ProductDetailPage() {
             </div>
           )}
 
+          {/* Shop Info Card - Mobile Only (Clean placement above description) */}
+          <div className="lg:hidden flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80">
+            <Link
+              href={`/${shop?.slug || product?.shopSlug || "marketpoint"}`}
+              className="flex items-center gap-3 min-w-0 flex-1"
+            >
+              <Avatar className="h-10 w-10 rounded-xl border border-slate-200/80 shrink-0">
+                <AvatarImage src={shop?.logoUrl} className="object-cover" />
+                <AvatarFallback className="rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold">
+                  {shop?.name?.substring(0, 1) || "T"}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1">
+                  <span className="text-[13px] font-bold text-slate-900 truncate">
+                    {shop?.name || "Toko Seller"}
+                  </span>
+                  {isVerified && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src="/assets/badge/verified.png" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
+                  )}
+                  {isOfficial && (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src="/assets/badge/officials.png" alt="Official" className="w-3.5 h-3.5 object-contain shrink-0" />
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex-wrap">
+                  <span className="inline-flex items-center gap-0.5 font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                    <Star className="w-3 h-3 fill-[#FFC400] text-[#FFC400]" />
+                    {(() => {
+                      const effectiveRating =
+                        shopRatingAvg > 0
+                          ? shopRatingAvg
+                          : reviewStats.totalReviews > 0 && reviewStats.ratingAvg > 0
+                          ? reviewStats.ratingAvg
+                          : Number(shop?.ratingAvg || shop?.rating || 0);
+                      return effectiveRating > 0 ? effectiveRating.toFixed(1) : "0.0";
+                    })()}
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-600">•</span>
+                  <span className="tabular-nums">
+                    {shopProductsCount !== null ? `${shopProductsCount} Produk` : `${shop?.productsCount || shop?.totalProducts || 1} Produk`}
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-600">•</span>
+                  <span className="tabular-nums">
+                    {Math.max(shopTotalSold, Number(product?.soldCount ?? product?.sold_count ?? product?.sold ?? 0)).toLocaleString("id-ID")} Terjual
+                  </span>
+                </div>
+              </div>
+            </Link>
 
+            {(shop?.slug || product?.shopSlug) && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-8 px-3 rounded-lg text-xs font-semibold border-[#00AA5B] text-[#00AA5B] bg-white hover:bg-[#00AA5B]/5 shrink-0"
+              >
+                <Link href={`/${shop?.slug || product?.shopSlug}`}>Kunjungi</Link>
+              </Button>
+            )}
+          </div>
 
-          {/* Deskripsi & Ulasan Sections (Stacked) */}
-          <div className="space-y-6 pt-3 border-t border-border/60">
+          {/* Deskripsi & Ulasan Sections */}
+          <div className="space-y-6 pt-4 border-t border-slate-200/45">
             {/* Deskripsi Produk */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-bold text-[#212121] tracking-wider">
+            <div className="space-y-2.5">
+              <h3 className="text-sm font-bold text-slate-900">
                 Deskripsi Produk
               </h3>
-              <div className="prose prose-sm max-w-none text-[#2E3137] text-xs sm:text-sm font-medium leading-relaxed">
+              <div className="prose prose-sm max-w-none text-slate-700 text-[13px] sm:text-sm font-normal leading-relaxed">
                 {product.description ? (
-                  <div 
+                  <div
                     className="whitespace-pre-line break-words leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: product.description }} 
+                    dangerouslySetInnerHTML={{ __html: product.description }}
                   />
                 ) : product.shortDescription ? (
                   <p className="whitespace-pre-line break-words leading-relaxed">{product.shortDescription}</p>
                 ) : (
-                  <p className="text-muted-foreground italic text-xs">Tidak ada deskripsi rinci untuk produk ini.</p>
+                  <p className="text-slate-400 italic text-xs">Tidak ada deskripsi rinci untuk produk ini.</p>
                 )}
 
                 {product.demoUrl && (
-                  <div className="pt-3 border-t border-border/40">
-                    <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Link Demo / Preview</p>
+                  <div className="pt-3 mt-3 border-t border-slate-100">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                      Link Demo / Preview
+                    </p>
                     <a
                       href={product.demoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 w-fit px-3 py-1.5 rounded-lg bg-[#00AA5B]/5 text-[#00AA5B] font-bold text-[11px] border border-[#00AA5B]/20 hover:bg-[#00AA5B]/10 transition-all truncate max-w-full"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-[#00AA5B] font-semibold text-xs border border-emerald-200/70 hover:bg-emerald-100/70 transition-colors max-w-full"
                     >
-                      <ExternalLink className="w-3 h-3 shrink-0" /> <span className="truncate">{product.demoUrl}</span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{product.demoUrl}</span>
                     </a>
                   </div>
                 )}
@@ -854,54 +1198,8 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Ulasan Pembeli Section */}
-            <div className="pt-4 border-t border-border/60 space-y-4">
-              {/* Shop Info Card - Mobile Only (Below the divider line) */}
-              <Card className="lg:hidden border-border/70 bg-white rounded-xl overflow-hidden shadow-2xs w-full">
-                <CardContent className="p-3 flex items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Avatar className="h-8 w-8 rounded-lg border border-border/80 shadow-2xs shrink-0">
-                      <AvatarImage src={shop?.logoUrl} />
-                      <AvatarFallback className="bg-[#00AA5B]/5 text-[#00AA5B] text-xs font-bold">
-                        {shop?.name?.substring(0, 1) || "T"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex items-center gap-1 flex-wrap">
-                        <span className="text-xs font-bold text-foreground truncate max-w-[130px]">
-                          {shop?.name || "Toko Seller"}
-                        </span>
-                        {isVerified && (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img src="/assets/badge/verified.png" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
-                        )}
-                        {isOfficial && (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img src="/assets/badge/officials.png" alt="Official" className="w-3.5 h-3.5 object-contain shrink-0" />
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground mt-0.5">
-                        <span className="flex items-center gap-0.5 text-amber-500 font-bold">
-                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                          {Number(shop?.ratingAvg || shop?.rating || 0) > 0 ? Number(shop?.ratingAvg || shop?.rating).toFixed(1) : "0.0"}
-                        </span>
-                        <span className="text-muted-foreground/30">•</span>
-                        <span className="flex items-center gap-1 text-muted-foreground font-semibold">
-                          <Package className="w-3 h-3 text-[#00AA5B]" />
-                          {shopProductsCount !== null ? `${shopProductsCount} Produk` : `${shop?.productsCount || shop?.totalProducts || 1} Produk`}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {(shop?.slug || product?.shopSlug) && (
-                    <Button asChild variant="outline" size="sm" className="h-7 px-3 rounded-lg text-[10px] font-bold border-border hover:border-[#00AA5B] hover:text-[#00AA5B] shrink-0">
-                      <Link href={`/${shop?.slug || product?.shopSlug}`}>Lihat</Link>
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-
-              <h3 className="text-xs font-bold text-[#212121] tracking-wider">
+            <div className="pt-5 border-t border-slate-200/45 space-y-4">
+              <h3 className="text-sm font-bold text-slate-900">
                 Ulasan Pembeli ({reviewStats.totalReviews})
               </h3>
 
@@ -1267,92 +1565,112 @@ export default function ProductDetailPage() {
         </div>
 
         {/* Column 3: Sticky Atur Jumlah & Ringkasan Card (Desktop Only) */}
-        <div className="hidden lg:block lg:col-span-4 lg:sticky lg:top-20 space-y-3">
-          <Card className="border-border/80 bg-white rounded-2xl p-4 shadow-sm space-y-4">
-            <h3 className="text-xs font-bold text-foreground tracking-tight border-b border-border/60 pb-2.5">
-              Atur jumlah & Ringkasan
+        <div className="hidden lg:block lg:col-span-3 lg:sticky lg:top-24 space-y-3">
+          <div className="border border-slate-200/90 bg-white rounded-2xl p-4 space-y-4">
+            <h3 className="text-[13.5px] font-bold text-slate-900">
+              Atur jumlah dan catatan
             </h3>
 
-            {/* Atur Jumlah Selector */}
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Atur Jumlah</p>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center border border-border rounded-xl p-1 bg-muted/20">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    disabled={quantity <= 1}
-                    className="h-7 w-7 rounded-lg hover:bg-white text-foreground disabled:opacity-30"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </Button>
-                  <span className="w-9 text-center text-xs font-bold text-foreground">{quantity}</span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="h-7 w-7 rounded-lg hover:bg-white text-foreground"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  Stok: <span className="font-bold text-[#00AA5B]">{product.stockType === "REUSABLE" ? "Tersedia" : `${stockCount} Unit`}</span>
+            {selectedVariant?.name && (
+              <div className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-2.5 py-2 border border-slate-100">
+                <span className="text-slate-500">Varian</span>
+                <span className="font-semibold text-slate-800 truncate max-w-[140px]">
+                  {selectedVariant.name}
                 </span>
               </div>
+            )}
+
+            {/* Atur Jumlah Selector */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center border border-slate-200 rounded-lg p-0.5 bg-white">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                  disabled={quantity <= 1 || isOutOfStock}
+                  className="h-7 w-7 rounded-md hover:bg-slate-100 text-slate-700 disabled:opacity-30 cursor-pointer"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </Button>
+                <span className="w-9 text-center text-xs font-bold text-slate-900 tabular-nums">
+                  {quantity}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setQuantity(quantity + 1)}
+                  disabled={isOutOfStock || (product.stockType !== "REUSABLE" && quantity >= stockCount)}
+                  className="h-7 w-7 rounded-md hover:bg-slate-100 text-[#00AA5B] disabled:opacity-30 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+              <span className="text-xs text-slate-500">
+                Stok:{" "}
+                <strong className="text-slate-900 font-semibold">
+                  {product.stockType === "REUSABLE" ? "Tersedia" : stockCount}
+                </strong>
+              </span>
             </div>
 
             {/* Price & Subtotal Section */}
-            <div className="pt-3 border-t border-border/50 space-y-1">
+            <div className="pt-3 border-t border-slate-100">
               <div className="flex items-end justify-between">
-                <span className="text-xs font-medium text-muted-foreground pb-0.5">Subtotal</span>
+                <span className="text-xs font-medium text-slate-500 pb-0.5">Subtotal</span>
                 <div className="text-right">
                   {hasDiscount && (
-                    <p className="text-[10px] text-muted-foreground line-through opacity-60">
-                      Rp {(originalPrice * quantity).toLocaleString('id-ID')}
+                    <p className="text-[11px] text-slate-400 line-through tabular-nums">
+                      Rp{(originalPrice * quantity).toLocaleString("id-ID")}
                     </p>
                   )}
-                  <div className="flex items-baseline justify-end gap-1">
-                    <span className="text-xs font-bold text-[#00AA5B]">Rp</span>
-                    <span className="text-xl font-extrabold tracking-tight text-[#212121]">
-                      {(currentPrice * quantity).toLocaleString('id-ID')}
-                    </span>
-                  </div>
+                  <span className="text-lg font-extrabold tracking-tight text-slate-900 tabular-nums">
+                    Rp{(currentPrice * quantity).toLocaleString("id-ID")}
+                  </span>
                 </div>
               </div>
             </div>
 
             {/* Purchase Action Buttons */}
-            <div className="pt-2">
+            <div className="space-y-2">
               {isOwnProduct ? (
-                <div className="flex items-center justify-center p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-semibold">
+                <div className="flex items-center justify-center p-2.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-700 text-xs font-semibold">
                   <Store className="w-4 h-4 mr-1.5 shrink-0" />
                   Produk Milik Sendiri
                 </div>
               ) : (
-                <Button
-                  onClick={handleBuyNow}
-                  disabled={isOutOfStock}
-                  className="w-full h-11 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white font-bold text-sm gap-2 shadow-md shadow-[#00AA5B]/10 transition-transform active:scale-[0.98]"
-                >
-                  {isOutOfStock ? "Stok Habis" : "Beli Langsung"}
-                </Button>
+                <>
+                  <Button
+                    onClick={handleBuyNow}
+                    disabled={isOutOfStock}
+                    className="w-full h-10 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white font-bold text-[13px] transition-colors shadow-none cursor-pointer"
+                  >
+                    {isOutOfStock ? "Stok Habis" : "Beli Langsung"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleAddToCart}
+                    disabled={isOutOfStock}
+                    className="w-full h-10 rounded-xl border-[#00AA5B] text-[#00AA5B] hover:bg-[#00AA5B]/5 hover:text-[#00AA5B] font-bold text-[13px] gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    <span>+ Keranjang</span>
+                  </Button>
+                </>
               )}
             </div>
 
             {/* Chat | Wishlist | Share Bar */}
-            <div className="pt-3 border-t border-border/60 flex items-center justify-around text-xs font-bold text-[#212121]">
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-around text-xs font-semibold text-slate-700">
               <button
                 type="button"
                 onClick={handleContactSeller}
                 className="flex items-center gap-1.5 hover:text-[#00AA5B] transition-colors cursor-pointer"
               >
-                <MessageCircle className="w-4 h-4 text-foreground" />
+                <MessageCircle className="w-3.5 h-3.5" />
                 <span>Chat</span>
               </button>
 
-              <span className="text-muted-foreground/30 font-normal">|</span>
+              <span className="h-3.5 w-px bg-slate-200" aria-hidden="true" />
 
               <button
                 type="button"
@@ -1362,29 +1680,29 @@ export default function ProductDetailPage() {
                   isWishlisted && "text-rose-500 hover:text-rose-600"
                 )}
               >
-                <Heart className={cn("w-4 h-4", isWishlisted ? "fill-rose-500 text-rose-500" : "text-foreground")} />
+                <Heart className={cn("w-3.5 h-3.5", isWishlisted && "fill-rose-500 text-rose-500")} />
                 <span>Wishlist</span>
               </button>
 
-              <span className="text-muted-foreground/30 font-normal">|</span>
+              <span className="h-3.5 w-px bg-slate-200" aria-hidden="true" />
 
               <button
                 type="button"
                 onClick={handleShare}
                 className="flex items-center gap-1.5 hover:text-[#00AA5B] transition-colors cursor-pointer"
               >
-                <Share2 className="w-4 h-4 text-foreground" />
+                <Share2 className="w-3.5 h-3.5" />
                 <span>{copied ? "Disalin!" : "Share"}</span>
               </button>
             </div>
-          </Card>
+          </div>
         </div>
 
       </div>
 
       {/* Lainnya di Toko Ini Section */}
       {otherShopProducts.length > 0 && (
-        <section className="mt-10 pt-8 border-t border-border/80 space-y-4">
+        <section className="mt-10 pt-8 border-t border-slate-200/45 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Store className="w-5 h-5 text-[#00AA5B]" />
@@ -1482,13 +1800,34 @@ export default function ProductDetailPage() {
 
       {/* Mobile Bottom Sheet: Atur jumlah & Ringkasan */}
       <Sheet open={showMobileSheet} onOpenChange={setShowMobileSheet}>
-        <SheetContent side="bottom" hideClose className="rounded-t-3xl p-5 bg-white space-y-4 max-h-[85vh] overflow-y-auto">
-          <SheetHeader className="text-left border-b border-border/60 pb-3">
-            <div className="flex items-center justify-between">
-              <SheetTitle className="text-sm font-black text-[#212121]">
-                Atur jumlah & Ringkasan
-              </SheetTitle>
-              <SheetClose className="h-7 w-7 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer outline-none">
+        <SheetContent side="bottom" hideClose className="rounded-t-3xl px-4 pt-3 pb-6 bg-white space-y-4 max-h-[85vh] overflow-y-auto">
+          {/* Drag Handle Pill */}
+          <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto" />
+
+          <SheetHeader className="text-left border-b border-slate-100 pb-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative h-14 w-14 rounded-xl overflow-hidden border border-slate-200/80 shrink-0 bg-slate-50">
+                  <Image
+                    src={images[0]?.imageUrl || "https://picsum.photos/seed/placeholder/200/200"}
+                    alt={product.title}
+                    fill
+                    className="object-cover"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <SheetTitle className="text-base font-extrabold text-slate-900 tabular-nums">
+                    Rp{currentPrice.toLocaleString("id-ID")}
+                  </SheetTitle>
+                  <p className="text-xs text-slate-500 truncate mt-0.5">
+                    {selectedVariant?.name ? `Varian: ${selectedVariant.name}` : product.title}
+                  </p>
+                  <p className="text-[11px] font-medium text-[#00AA5B] mt-0.5">
+                    Stok: {product.stockType === "REUSABLE" ? "Tersedia" : `${stockCount} Unit`}
+                  </p>
+                </div>
+              </div>
+              <SheetClose className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer outline-none shrink-0">
                 <X className="w-4 h-4" />
                 <span className="sr-only">Close</span>
               </SheetClose>

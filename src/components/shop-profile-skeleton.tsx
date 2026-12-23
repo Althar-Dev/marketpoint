@@ -1,130 +1,105 @@
 "use client";
 
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function ShopProfileSkeleton() {
   return (
-    <main className="flex-1 w-full pt-14 md:pt-16 pb-20 lg:pb-0 bg-[#F8FAFC]">
-      {/* Banner Section Skeleton */}
-      <div className="relative h-36 sm:h-52 md:h-72 lg:h-[320px] xl:h-[360px] w-full bg-muted overflow-hidden">
-        <Skeleton className="w-full h-full rounded-none" />
-      </div>
+    <main className="flex-1 w-full bg-white dark:bg-[#0A0A0A] pt-4 lg:pt-24 pb-20 lg:pb-16">
+      <div className="max-w-screen-xl mx-auto px-4 sm:px-6 space-y-6">
+        {/* 1. Shop Identity + Action Buttons Row */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+            {/* Shop Logo */}
+            <Skeleton className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl shrink-0" />
 
-      {/* Shop Info Card Skeleton */}
-      <div className="max-w-screen-xl mx-auto px-3 sm:px-4 -mt-4 sm:-mt-6 md:-mt-8 relative z-20 mb-6">
-        <Card className="border-border border-[1.5px] shadow-xl rounded-2xl bg-white overflow-hidden relative">
-          <CardContent className="p-4 md:p-8 relative">
-            <div className="flex flex-row items-start gap-4 md:gap-8">
-              {/* Logo Skeleton */}
-              <div className="relative shrink-0">
-                <Skeleton className="h-16 w-16 md:h-32 md:w-32 rounded-2xl md:rounded-3xl border-[1.5px] border-border" />
+            {/* Shop Name, Handle, Rating */}
+            <div className="space-y-2 flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-6 sm:h-7 w-40 sm:w-56 rounded-lg" />
+                <Skeleton className="h-5 w-5 rounded-md" />
+                <Skeleton className="h-5 w-5 rounded-md" />
               </div>
-
-              {/* Info Container Skeleton */}
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Skeleton className="h-6 md:h-8 w-44 md:w-64 rounded-lg" />
-                    <Skeleton className="h-5 md:h-6 w-20 md:w-24 rounded-full" />
-                  </div>
-
-                  <Skeleton className="h-3.5 w-28 rounded-md" />
-
-                  {/* Desktop Stats Skeleton */}
-                  <div className="hidden md:flex flex-wrap items-center gap-6 mt-2">
-                    <Skeleton className="h-4 w-28 rounded-md" />
-                    <Skeleton className="h-4 w-36 rounded-md" />
-                    <Skeleton className="h-4 w-32 rounded-md" />
-                  </div>
-
-                  {/* Mobile Stats Skeleton */}
-                  <div className="flex md:hidden items-center gap-3 mt-1.5">
-                    <Skeleton className="h-3 w-24 rounded-md" />
-                    <Skeleton className="h-3 w-20 rounded-md" />
-                  </div>
-                </div>
-
-                {/* Desktop Action Buttons Skeleton */}
-                <div className="hidden md:flex items-center gap-3 pt-6">
-                  <Skeleton className="h-10 w-28 rounded-xl" />
-                  <Skeleton className="h-10 w-28 rounded-xl" />
-                  <Skeleton className="h-10 w-10 rounded-xl" />
-                </div>
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-3.5 w-24 rounded" />
+                <Skeleton className="h-3.5 w-20 rounded" />
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Skeleton className="h-3.5 w-24 rounded" />
+                <Skeleton className="h-3.5 w-16 rounded" />
               </div>
             </div>
+          </div>
 
-            {/* Mobile Action Buttons Skeleton */}
-            <div className="flex md:hidden items-center gap-2 mt-6 pt-4 border-t border-border/50">
-              <Skeleton className="h-9 flex-1 rounded-xl" />
-              <Skeleton className="h-9 flex-1 rounded-xl" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          {/* Action Buttons (Chat, Follow, Share) */}
+          <div className="flex items-center gap-2 w-full lg:w-auto">
+            <Skeleton className="h-9 flex-1 lg:flex-none lg:w-32 rounded-xl" />
+            <Skeleton className="h-9 flex-1 lg:flex-none lg:w-28 rounded-xl" />
+            <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
+          </div>
+        </div>
 
-      {/* Shop Content Grid Skeleton */}
-      <div className="max-w-screen-xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-8 pb-16">
-        {/* Sidebar Business Profile Skeleton */}
-        <aside className="lg:col-span-3 space-y-6">
-          <Card className="border-border border-[1.5px] shadow-sm rounded-2xl bg-white overflow-hidden">
-            <div className="p-5 border-b border-border bg-[#F8FAFC]">
-              <Skeleton className="h-3 w-24 rounded-md" />
-            </div>
-            <CardContent className="p-5 space-y-5">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="flex items-center justify-between">
-                  <Skeleton className="h-3 w-24 rounded-md" />
-                  <Skeleton className="h-3.5 w-12 rounded-md" />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          <Card className="border-border border-[1.5px] shadow-sm rounded-2xl bg-white overflow-hidden">
-            <div className="p-5 border-b border-border bg-[#F8FAFC]">
-              <Skeleton className="h-3 w-28 rounded-md" />
-            </div>
-            <CardContent className="p-5 space-y-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center justify-between">
-                  <Skeleton className="h-3 w-16 rounded-md" />
-                  <Skeleton className="h-3 w-20 rounded-md" />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </aside>
-
-        {/* Main Products Grid Skeleton */}
-        <main className="lg:col-span-9 space-y-6">
-          {/* Tabs Bar Skeleton */}
-          <Card className="border-border border-[1.5px] shadow-sm rounded-2xl bg-white p-2">
-            <div className="flex gap-4">
-              <Skeleton className="h-10 w-28 rounded-xl" />
-              <Skeleton className="h-10 w-28 rounded-xl" />
-              <Skeleton className="h-10 w-28 rounded-xl" />
-            </div>
-          </Card>
-
-          {/* Product Cards Grid Skeleton */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3 md:gap-4">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => (
-              <Card key={i} className="border-border border-[1.5px] shadow-sm rounded-2xl bg-white overflow-hidden">
-                <Skeleton className="aspect-square w-full rounded-none" />
-                <div className="p-3.5 space-y-2">
-                  <Skeleton className="h-4 w-full rounded-md" />
-                  <Skeleton className="h-4 w-3/4 rounded-md" />
-                  <Skeleton className="h-4 w-1/2 rounded-md" />
-                  <div className="flex items-center justify-between pt-2">
-                    <Skeleton className="h-3 w-12 rounded-md" />
-                    <Skeleton className="h-3 w-16 rounded-md" />
-                  </div>
-                </div>
-              </Card>
+        {/* 2. Bottom 2-Card Row: Left (3-col Stats) | Right (2x2 Performance) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+          {/* Left Card: Produk, Pengikut, Sukses */}
+          <div className="lg:col-span-5 rounded-2xl border border-slate-200/70 dark:border-white/[0.07] bg-slate-50/50 dark:bg-[#141414] p-4 grid grid-cols-3 divide-x divide-slate-200/70 dark:divide-white/[0.06]">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="flex flex-col items-center justify-center gap-1.5 px-2">
+                <Skeleton className="h-5 w-10 rounded-md" />
+                <Skeleton className="h-3 w-14 rounded" />
+              </div>
             ))}
           </div>
-        </main>
+
+          {/* Right Card: 2x2 Performance Grid */}
+          <div className="lg:col-span-7 rounded-2xl border border-slate-200/70 dark:border-white/[0.07] bg-slate-50/50 dark:bg-[#141414] p-4 grid grid-cols-2 gap-x-4 gap-y-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="flex items-center gap-2.5">
+                <Skeleton className="h-8 w-8 rounded-lg shrink-0" />
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <Skeleton className="h-3.5 w-20 rounded" />
+                  <Skeleton className="h-3 w-28 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 3. Underline Navigation Tabs Bar */}
+        <div className="border-b border-slate-200/70 dark:border-white/[0.07] flex items-center gap-6 pb-3 overflow-x-auto no-scrollbar">
+          <Skeleton className="h-4 w-28 rounded shrink-0" />
+          <Skeleton className="h-4 w-24 rounded shrink-0" />
+          <Skeleton className="h-4 w-16 rounded shrink-0" />
+          <Skeleton className="h-4 w-24 rounded shrink-0" />
+        </div>
+
+        {/* 4. Search & Filter Toolbar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <Skeleton className="h-9 w-full sm:w-72 rounded-xl" />
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-9 w-36 rounded-xl" />
+          </div>
+        </div>
+
+        {/* 5. Product Cards Grid (matches real ProductCard) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => (
+            <div
+              key={i}
+              className="rounded-xl border border-slate-200/70 dark:border-white/[0.07] bg-white dark:bg-transparent overflow-hidden flex flex-col"
+            >
+              <Skeleton className="aspect-square w-full rounded-t-xl rounded-b-none" />
+              <div className="p-2.5 sm:p-3 space-y-2 flex-1">
+                <Skeleton className="h-3.5 w-full rounded" />
+                <Skeleton className="h-3.5 w-3/4 rounded" />
+                <Skeleton className="h-4 w-1/2 rounded mt-1" />
+                <div className="flex items-center justify-between pt-2">
+                  <Skeleton className="h-3 w-16 rounded" />
+                  <Skeleton className="h-3 w-10 rounded" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </main>
   );

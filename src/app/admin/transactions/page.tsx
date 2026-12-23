@@ -285,26 +285,26 @@ export default function AdminTransactionsPage() {
   };
 
   return (
-    <main className="p-4 sm:p-6 lg:p-8 space-y-5 bg-[#F9FAFB] min-h-screen">
+    <main className="p-4 sm:p-6 lg:p-8 space-y-5 bg-white dark:bg-[#0A0A0A] min-h-screen">
       {/* Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="hidden sm:block">
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-black tracking-tight text-slate-900">
+            <h1 className="text-xl font-bold font-headline tracking-tight text-foreground">
               Transaksi Platform
             </h1>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Monitor arus transaksi platform, verifikasi permohonan top-up manual, dan tinjau mutasi.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2">
           <Button
             variant="outline"
             size="sm"
             onClick={fetchTransactions}
             disabled={refreshing}
-            className="h-9 px-3 rounded-xl bg-white border-slate-200 text-xs font-semibold gap-1.5 text-slate-700 hover:bg-slate-50 shadow-2xs cursor-pointer"
+            className="h-9 px-3 rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10 text-xs font-semibold gap-1.5 text-foreground hover:bg-muted/60 shadow-2xs cursor-pointer"
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin text-[#00AA5B]")} />
             <span>Perbarui Data</span>
@@ -312,25 +312,25 @@ export default function AdminTransactionsPage() {
         </div>
       </div>
 
-      {/* 4 Stats Overview Cards (Harmonious Theme) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      {/* 4 Stats Overview Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Metric 1: Volume GMV Sukses */}
-        <Card className="border border-emerald-200/70 shadow-2xs rounded-xl bg-gradient-to-b from-emerald-50/70 via-emerald-50/20 to-white hover:border-emerald-300 transition-all">
+        <Card className="border border-border/80 dark:border-white/[0.08] shadow-none rounded-2xl bg-white dark:bg-[#141414] transition-all">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-900/80">Volume GMV Sukses</span>
-              <div className="w-8 h-8 rounded-lg bg-emerald-100/80 text-[#00AA5B] border border-emerald-200/60 flex items-center justify-center shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Volume GMV Sukses</span>
+              <div className="w-8 h-8 rounded-lg bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/20 flex items-center justify-center">
                 <DollarSign className="w-4 h-4 stroke-[2.2]" />
               </div>
             </div>
             <div>
-              <div className="flex items-baseline gap-1 text-slate-900 tracking-tight">
-                <span className="text-xs font-semibold text-emerald-600/80">Rp</span>
-                <span className="text-2xl font-bold">
+              <div className="flex items-baseline gap-1 text-foreground tracking-tight">
+                <span className="text-xs font-semibold text-[#00AA5B]">Rp</span>
+                <span className="text-lg sm:text-2xl font-bold font-headline tabular-nums truncate">
                   {stats.totalGmv.toLocaleString("id-ID")}
                 </span>
               </div>
-              <p className="text-[11px] text-[#00AA5B] font-medium mt-1">
+              <p className="text-[11px] text-muted-foreground font-medium mt-1">
                 Total perputaran uang berhasil
               </p>
             </div>
@@ -338,22 +338,22 @@ export default function AdminTransactionsPage() {
         </Card>
 
         {/* Metric 2: Trx Berhasil */}
-        <Card className="border border-blue-200/70 shadow-2xs rounded-xl bg-gradient-to-b from-blue-50/70 via-blue-50/20 to-white hover:border-blue-300 transition-all">
+        <Card className="border border-border/80 dark:border-white/[0.08] shadow-none rounded-2xl bg-white dark:bg-[#141414] transition-all">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-blue-900/80">Transaksi Sukses</span>
-              <div className="w-8 h-8 rounded-lg bg-blue-100/80 text-blue-700 border border-blue-200/60 flex items-center justify-center shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Transaksi Sukses</span>
+              <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center">
                 <CheckCircle2 className="w-4 h-4 stroke-[2.2]" />
               </div>
             </div>
             <div>
-              <div className="flex items-baseline gap-1.5 text-slate-900 tracking-tight">
-                <span className="text-2xl font-bold">
+              <div className="flex items-baseline gap-1.5 text-foreground tracking-tight">
+                <span className="text-lg sm:text-2xl font-bold font-headline tabular-nums">
                   {stats.countSuccess.toLocaleString("id-ID")}
                 </span>
-                <span className="text-xs font-medium text-slate-400">/ {stats.totalCount} total</span>
+                <span className="text-xs font-medium text-muted-foreground tabular-nums">/ {stats.totalCount} total</span>
               </div>
-              <p className="text-[11px] text-blue-700/80 font-medium mt-1">
+              <p className="text-[11px] text-muted-foreground font-medium mt-1 tabular-nums">
                 Tingkat keberhasilan {stats.totalCount > 0 ? Math.round((stats.countSuccess / stats.totalCount) * 100) : 0}%
               </p>
             </div>
@@ -361,49 +361,49 @@ export default function AdminTransactionsPage() {
         </Card>
 
         {/* Metric 3: Trx Menunggu */}
-        <Card className="border border-amber-200/70 shadow-2xs rounded-xl bg-gradient-to-b from-amber-50/70 via-amber-50/20 to-white hover:border-amber-300 transition-all">
+        <Card className="border border-border/80 dark:border-white/[0.08] shadow-none rounded-2xl bg-white dark:bg-[#141414] transition-all">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-amber-900/80">Menunggu Verifikasi</span>
-              <div className="w-8 h-8 rounded-lg bg-amber-100/80 text-amber-700 border border-amber-200/60 flex items-center justify-center shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Menunggu</span>
+              <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
                 <Clock className="w-4 h-4 stroke-[2.2]" />
               </div>
             </div>
             <div>
-              <div className="flex items-baseline gap-1.5 text-slate-900 tracking-tight">
-                <span className="text-2xl font-bold">
+              <div className="flex items-baseline gap-1.5 text-foreground tracking-tight">
+                <span className="text-lg sm:text-2xl font-bold font-headline tabular-nums">
                   {stats.countPending.toLocaleString("id-ID")}
                 </span>
-                <span className="text-xs font-medium text-slate-400">transaksi</span>
+                <span className="text-xs font-medium text-muted-foreground">transaksi</span>
               </div>
-              <p className="text-[11px] text-amber-700 font-medium mt-1 flex items-center gap-1.5">
+              <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-1 flex items-center gap-1.5">
                 <span className={cn(
                   "w-1.5 h-1.5 rounded-full",
                   stats.countPending > 0 ? "bg-amber-500 animate-pulse" : "bg-amber-400/60"
                 )} />
-                {stats.countPending > 0 ? "Memerlukan konfirmasi admin" : "Tidak ada antrean pending"}
+                {stats.countPending > 0 ? "Memerlukan konfirmasi" : "Tidak ada antrean pending"}
               </p>
             </div>
           </CardContent>
         </Card>
 
         {/* Metric 4: Batal / Gagal */}
-        <Card className="border border-rose-200/70 shadow-2xs rounded-xl bg-gradient-to-b from-rose-50/70 via-rose-50/20 to-white hover:border-rose-300 transition-all">
+        <Card className="border border-border/80 dark:border-white/[0.08] shadow-none rounded-2xl bg-white dark:bg-[#141414] transition-all">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-rose-900/80">Batal / Gagal</span>
-              <div className="w-8 h-8 rounded-lg bg-rose-100/80 text-rose-700 border border-rose-200/60 flex items-center justify-center shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Batal / Gagal</span>
+              <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center">
                 <AlertCircle className="w-4 h-4 stroke-[2.2]" />
               </div>
             </div>
             <div>
-              <div className="flex items-baseline gap-1.5 text-slate-900 tracking-tight">
-                <span className="text-2xl font-bold">
+              <div className="flex items-baseline gap-1.5 text-foreground tracking-tight">
+                <span className="text-lg sm:text-2xl font-bold font-headline tabular-nums">
                   {stats.countFailed.toLocaleString("id-ID")}
                 </span>
-                <span className="text-xs font-medium text-slate-400">transaksi</span>
+                <span className="text-xs font-medium text-muted-foreground">transaksi</span>
               </div>
-              <p className="text-[11px] text-rose-700/80 font-medium mt-1">
+              <p className="text-[11px] text-muted-foreground font-medium mt-1">
                 Transaksi kadaluarsa atau ditolak
               </p>
             </div>
@@ -411,116 +411,116 @@ export default function AdminTransactionsPage() {
         </Card>
       </div>
 
-      {/* Filters & Search Toolbar */}
-      <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        {/* Search */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <Input
-            placeholder="Cari Invoice, Nama Pengguna, Email..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-9 pl-9 pr-3 rounded-lg bg-slate-50/80 border-slate-200 text-xs focus-visible:ring-1 focus-visible:ring-[#00AA5B]"
-          />
+      {/* Unified Filter + Transactions Table Card */}
+      <Card className="border border-border/80 dark:border-white/[0.08] shadow-none rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+        {/* Filters & Search Toolbar */}
+        <div className="p-3.5 sm:p-4 border-b border-border/70 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          {/* Search */}
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Cari Invoice, Nama Pengguna, Email..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="h-9 pl-9 pr-3 rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10 text-xs focus-visible:ring-1 focus-visible:ring-[#00AA5B]"
+            />
+          </div>
+
+          {/* Quick Filter Buttons & Selects */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 md:pb-0">
+            {/* Quick Filter: Pending Only */}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setStatusFilter(statusFilter === "PENDING" ? "ALL" : "PENDING")}
+              className={cn(
+                "h-9 px-3 rounded-xl text-xs font-semibold gap-1.5 transition-all shadow-none cursor-pointer shrink-0",
+                statusFilter === "PENDING"
+                  ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-500"
+                  : "border-border dark:border-white/10 bg-white dark:bg-[#141414] hover:bg-muted/60 text-foreground"
+              )}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>Menunggu</span>
+              {stats.countPending > 0 && (
+                <span className={cn(
+                  "px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums",
+                  statusFilter === "PENDING" ? "bg-amber-600 text-white" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                )}>
+                  {stats.countPending}
+                </span>
+              )}
+            </Button>
+
+            {/* Quick Filter: Top Up Manual */}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setCategoryFilter(categoryFilter === "MANUAL" ? "ALL" : "MANUAL")}
+              className={cn(
+                "h-9 px-3 rounded-xl text-xs font-semibold gap-1.5 transition-all shadow-none cursor-pointer shrink-0",
+                categoryFilter === "MANUAL"
+                  ? "bg-[#00AA5B] hover:bg-[#00924E] text-white border-[#00AA5B]"
+                  : "border-border dark:border-white/10 bg-white dark:bg-[#141414] hover:bg-muted/60 text-foreground"
+              )}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Top Up Manual</span>
+            </Button>
+
+            {/* Select Status */}
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-9 w-32 rounded-xl border-border dark:border-white/10 bg-white dark:bg-[#141414] text-xs font-medium shrink-0">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-border">
+                <SelectItem value="ALL" className="text-xs">Semua Status</SelectItem>
+                <SelectItem value="PENDING" className="text-xs">PENDING</SelectItem>
+                <SelectItem value="PAID" className="text-xs">PAID / SUKSES</SelectItem>
+                <SelectItem value="CANCELLED" className="text-xs">DIBATALKAN</SelectItem>
+                <SelectItem value="FAILED" className="text-xs">GAGAL</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {/* Select Category */}
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="h-9 w-36 rounded-xl border-border dark:border-white/10 bg-white dark:bg-[#141414] text-xs font-medium shrink-0">
+                <SelectValue placeholder="Kategori" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-border">
+                <SelectItem value="ALL" className="text-xs">Semua Kategori</SelectItem>
+                <SelectItem value="MANUAL" className="text-xs">Top Up Manual</SelectItem>
+                <SelectItem value="QRIS" className="text-xs">QRIS</SelectItem>
+                <SelectItem value="VA" className="text-xs">Virtual Account</SelectItem>
+                <SelectItem value="RESELLER" className="text-xs">Reseller H2H</SelectItem>
+                <SelectItem value="STORE" className="text-xs">Produk Toko</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
-        {/* Quick Filter Buttons & Selects */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
-          {/* Quick Filter: Pending Only */}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setStatusFilter(statusFilter === "PENDING" ? "ALL" : "PENDING")}
-            className={cn(
-              "h-9 px-3 rounded-lg text-xs font-semibold gap-1.5 transition-all shadow-2xs cursor-pointer",
-              statusFilter === "PENDING"
-                ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-500"
-                : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
-            )}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Menunggu</span>
-            {stats.countPending > 0 && (
-              <span className={cn(
-                "px-1.5 py-0.2 rounded-full text-[10px] font-bold",
-                statusFilter === "PENDING" ? "bg-amber-600 text-white" : "bg-amber-100 text-amber-800"
-              )}>
-                {stats.countPending}
-              </span>
-            )}
-          </Button>
-
-          {/* Quick Filter: Top Up Manual */}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setCategoryFilter(categoryFilter === "MANUAL" ? "ALL" : "MANUAL")}
-            className={cn(
-              "h-9 px-3 rounded-lg text-xs font-semibold gap-1.5 transition-all shadow-2xs cursor-pointer",
-              categoryFilter === "MANUAL"
-                ? "bg-[#00AA5B] hover:bg-[#00924E] text-white border-[#00AA5B]"
-                : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
-            )}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Top Up Manual</span>
-          </Button>
-
-          {/* Select Status */}
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-9 w-32 rounded-lg border-slate-200 bg-white text-xs font-medium">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-slate-200">
-              <SelectItem value="ALL" className="text-xs">Semua Status</SelectItem>
-              <SelectItem value="PENDING" className="text-xs">PENDING</SelectItem>
-              <SelectItem value="PAID" className="text-xs">PAID / SUKSES</SelectItem>
-              <SelectItem value="CANCELLED" className="text-xs">DIBATALKAN</SelectItem>
-              <SelectItem value="FAILED" className="text-xs">GAGAL</SelectItem>
-            </SelectContent>
-          </Select>
-
-          {/* Select Category */}
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="h-9 w-36 rounded-lg border-slate-200 bg-white text-xs font-medium">
-              <SelectValue placeholder="Kategori" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-slate-200">
-              <SelectItem value="ALL" className="text-xs">Semua Kategori</SelectItem>
-              <SelectItem value="MANUAL" className="text-xs">Top Up Manual</SelectItem>
-              <SelectItem value="QRIS" className="text-xs">QRIS</SelectItem>
-              <SelectItem value="VA" className="text-xs">Virtual Account</SelectItem>
-              <SelectItem value="RESELLER" className="text-xs">Reseller H2H</SelectItem>
-              <SelectItem value="STORE" className="text-xs">Produk Toko</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      {/* Transactions Table Card */}
-      <Card className="border border-slate-200/80 shadow-2xs rounded-xl bg-white overflow-hidden">
         <div className="overflow-x-auto">
           <Table className="min-w-[1050px]">
-            <TableHeader className="bg-slate-50/90 border-b border-slate-200/80">
+            <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/70 dark:border-white/[0.06]">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-5 h-11 whitespace-nowrap">
+                <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-5 h-11 whitespace-nowrap">
                   Waktu & Invoice
                 </TableHead>
-                <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider h-11 whitespace-nowrap">
+                <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider h-11 whitespace-nowrap">
                   Pengguna / Pembeli
                 </TableHead>
-                <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider h-11 whitespace-nowrap">
+                <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider h-11 whitespace-nowrap">
                   Item / Kategori
                 </TableHead>
-                <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider h-11 whitespace-nowrap">
+                <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider h-11 whitespace-nowrap">
                   Nominal & Metode
                 </TableHead>
-                <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider h-11 whitespace-nowrap">
+                <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider h-11 whitespace-nowrap">
                   Status
                 </TableHead>
-                <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider text-right px-5 h-11 whitespace-nowrap">
+                <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right px-5 h-11 whitespace-nowrap">
                   Aksi
                 </TableHead>
               </TableRow>

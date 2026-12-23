@@ -617,150 +617,132 @@ export default function MerchantVouchersPage() {
   }
 
   return (
-    <main className="flex-1 p-4 md:p-6 lg:p-8 bg-[#F9FAFB] min-h-screen">
-      <div className="max-w-screen-xl mx-auto space-y-6">
+    <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A] min-h-screen">
+      <div className="max-w-screen-xl mx-auto space-y-5 sm:space-y-6">
 
         {/* Header Section */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="hidden sm:flex flex-col">
-            <h1 className="text-xl font-extrabold tracking-tight text-[#212121] flex items-center gap-2">
-              <Ticket className="w-5 h-5 text-[#00AA5B]" /> Voucher Toko
+            <h1 className="font-headline text-xl font-extrabold tracking-tight text-[#212121] dark:text-white">
+              Voucher Toko
             </h1>
-            <p className="text-xs text-muted-foreground mt-0.5 font-medium">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Buat kode promo diskon menarik untuk meningkatkan penjualan produk toko Anda.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-border/60 text-xs font-semibold text-slate-700 shadow-2xs">
-              <Ticket className="w-3.5 h-3.5 text-amber-500" />
-              <span>Kuota Voucher:</span>
-              <span className="font-extrabold text-[#00AA5B]">
+          <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#141414] border border-border/70 dark:border-white/10 text-[11px] sm:text-xs font-semibold text-foreground">
+              <Ticket className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span className="text-muted-foreground">Kuota:</span>
+              <span className="font-extrabold text-[#00AA5B] tabular-nums">
                 {subInfo.maxVouchers === -1
-                  ? `${vouchers.length} / Unlimited`
-                  : subInfo.maxVouchers === 0
-                    ? "Nonaktif (Paket Free)"
-                    : `${vouchers.length} / ${subInfo.maxVouchers}`}
+                  ? `${vouchers.length} / ∞`
+                  : `${vouchers.length} / ${subInfo.maxVouchers}`}
               </span>
             </div>
 
             <Button
               onClick={handleOpenCreate}
-              className="h-10 px-5 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-extrabold text-white text-xs gap-2 shadow-md shadow-[#00AA5B]/20 transition-transform active:scale-95"
+              className="h-9 px-4 sm:px-5 rounded-xl bg-[#00AA5B] hover:bg-[#009950] font-bold text-white text-xs gap-1.5 shadow-sm shadow-[#00AA5B]/20 cursor-pointer shrink-0"
             >
-              <Plus className="w-4 h-4 stroke-[3]" /> Buat Voucher Baru
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Buat Voucher</span>
             </Button>
           </div>
         </div>
 
-        {/* Upgrade Alert Banner if voucher feature not allowed or 0 limit */}
-        {(!subInfo.voucherAllowed || subInfo.maxVouchers === 0) && (
-          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-between gap-3 text-xs text-amber-900 shadow-2xs">
-            <div className="flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>
-                Toko Anda saat ini menggunakan paket <strong>{subInfo.planName}</strong> yang belum mendukung pembuatan voucher toko.
-              </span>
-            </div>
-            <a
-              href="/my-shop/subscription"
-              className="shrink-0 font-bold text-amber-800 hover:underline flex items-center gap-1 bg-white px-3 py-1.5 rounded-lg border border-amber-200 shadow-2xs"
-            >
-              <Crown className="w-3.5 h-3.5 text-amber-600" /> Upgrade Plan
-            </a>
-          </div>
-        )}
-
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {[
             {
               label: "Total Voucher",
               value: stats.total,
               icon: Ticket,
-              color: "text-[#2E3137]",
-              bg: "bg-slate-100",
+              color: "text-slate-600 dark:text-slate-300",
+              bg: "bg-slate-500/10 border-slate-500/20",
             },
             {
               label: "Voucher Aktif",
               value: stats.active,
               icon: CheckCircle2,
               color: "text-[#00AA5B]",
-              bg: "bg-emerald-50",
+              bg: "bg-[#00AA5B]/10 border-[#00AA5B]/20",
             },
             {
               label: "Total Digunakan",
               value: `${stats.totalUsed} Klaim`,
               icon: Users,
-              color: "text-[#8B5CF6]",
-              bg: "bg-purple-50",
+              color: "text-purple-500",
+              bg: "bg-purple-500/10 border-purple-500/20",
             },
             {
               label: "Estimasi Hemat",
               value: `Rp ${stats.estSaved.toLocaleString("id-ID")}`,
               icon: Coins,
               color: "text-amber-500",
-              bg: "bg-amber-50",
+              bg: "bg-amber-500/10 border-amber-500/20",
             },
           ].map((stat, idx) => (
             <Card
               key={idx}
-              className="border-border border-[1.5px] shadow-2xs rounded-2xl bg-white overflow-hidden"
+              className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden"
             >
-              <CardContent className="p-4 flex flex-col justify-between h-full space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className={cn("p-2 rounded-xl", stat.bg)}>
-                    <stat.icon className={cn("w-4 h-4", stat.color)} />
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase whitespace-nowrap truncate">
+              <CardContent className="p-3.5 sm:p-5 flex flex-col justify-between h-full space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase truncate">
                     {stat.label}
                   </p>
-                  <p className="text-lg sm:text-xl font-black text-[#212121] tracking-tight mt-0.5 whitespace-nowrap truncate">
-                    {stat.value}
-                  </p>
+                  <div className={cn("w-7 h-7 sm:w-8 sm:h-8 rounded-xl border flex items-center justify-center shrink-0", stat.bg)}>
+                    <stat.icon className={cn("w-3.5 h-3.5 sm:w-4 sm:h-4", stat.color)} />
+                  </div>
                 </div>
+                <p className="text-base sm:text-xl font-black text-[#212121] dark:text-white tracking-tight tabular-nums truncate">
+                  {stat.value}
+                </p>
               </CardContent>
             </Card>
           ))}
         </div>
 
-        {/* List Section (Search, Filter, & Table merged into single Card) */}
-        <Card className="border-border border-[1.5px] shadow-sm rounded-2xl bg-white overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-border/70 bg-[#F8FAFC]/60 space-y-3.5">
-            <div className="flex items-center justify-between">
+        {/* List Section (Search, Filter, Mobile Cards & Desktop Table) */}
+        <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-border/50 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] space-y-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Tag className="w-4 h-4 text-[#00AA5B]" />
-                <h2 className="text-xs sm:text-sm font-extrabold text-[#2E3137]">
-                  Daftar Voucher Toko ({filteredVouchers.length})
+                <h2 className="text-xs sm:text-sm font-extrabold text-[#212121] dark:text-white">
+                  Daftar Voucher Toko
                 </h2>
+                <Badge variant="secondary" className="bg-[#00AA5B]/10 text-[#00AA5B] border-none text-[10px] font-bold">
+                  {filteredVouchers.length}
+                </Badge>
               </div>
               {filteredVouchers.length > 0 && (
-                <span className="text-[11px] font-semibold text-muted-foreground hidden sm:inline">
+                <span className="text-[11px] text-muted-foreground hidden sm:inline">
                   Kelola kuota, diskon, dan status aktif voucher secara instan
                 </span>
               )}
             </div>
 
             {/* Integrated Search & Filter Controls */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-0.5">
-              <div className="relative flex-1 max-w-sm">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div className="relative flex-1 sm:max-w-xs">
                 <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari kode voucher..."
-                  className="h-9 pl-9 text-xs rounded-xl bg-white border-border shadow-2xs"
+                  className="h-9 pl-9 text-xs rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10"
                 />
               </div>
 
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 sm:pb-0">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
                 {(
                   [
                     { id: "ALL", label: "Semua" },
                     { id: "ACTIVE", label: "Aktif" },
                     { id: "INACTIVE", label: "Nonaktif" },
-                    { id: "EXPIRED", label: "Kedaluwarsa / Habis" },
+                    { id: "EXPIRED", label: "Habis" },
                   ] as const
                 ).map((filter) => (
                   <Button
@@ -770,10 +752,10 @@ export default function MerchantVouchersPage() {
                     size="sm"
                     onClick={() => setStatusFilter(filter.id)}
                     className={cn(
-                      "h-8 px-3 rounded-lg text-xs font-bold transition-all shrink-0 whitespace-nowrap",
+                      "h-8 px-3 rounded-xl text-[11px] font-bold transition-all shrink-0 whitespace-nowrap cursor-pointer",
                       statusFilter === filter.id
-                        ? "bg-[#00AA5B] text-white hover:bg-[#00AA5B]/90 hover:text-white shadow-2xs"
-                        : "text-slate-600 hover:bg-slate-200/70"
+                        ? "bg-[#00AA5B] text-white hover:bg-[#009950] hover:text-white"
+                        : "text-muted-foreground hover:text-foreground hover:bg-slate-200/70 dark:hover:bg-white/[0.06]"
                     )}
                   >
                     {filter.label}
@@ -784,12 +766,12 @@ export default function MerchantVouchersPage() {
           </div>
 
           {filteredVouchers.length === 0 ? (
-            <div className="p-12 text-center flex flex-col items-center justify-center space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center text-[#00AA5B]">
-                <Ticket className="w-7 h-7" />
+            <div className="p-10 sm:p-12 text-center flex flex-col items-center justify-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-[#00AA5B]/10 border border-[#00AA5B]/20 flex items-center justify-center text-[#00AA5B]">
+                <Ticket className="w-6 h-6" />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-bold text-[#212121]">Belum Ada Voucher</p>
+                <p className="text-sm font-bold text-[#212121] dark:text-white">Belum Ada Voucher</p>
                 <p className="text-xs text-muted-foreground max-w-sm">
                   {searchQuery || statusFilter !== "ALL"
                     ? "Tidak ada voucher yang cocok dengan pencarian atau filter saat ini."
@@ -800,17 +782,142 @@ export default function MerchantVouchersPage() {
                 <Button
                   onClick={handleOpenCreate}
                   size="sm"
-                  className="mt-2 h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-xs text-white gap-1.5"
+                  className="mt-1 h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#009950] font-bold text-xs text-white gap-1.5 cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 stroke-[3]" /> Buat Voucher Pertama
+                  <Plus className="w-4 h-4 stroke-[2.5]" /> Buat Voucher Pertama
                 </Button>
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto w-full scrollbar-thin">
-              <Table className="min-w-[760px] w-full whitespace-nowrap">
-                <TableHeader className="bg-slate-50/50">
-                  <TableRow className="border-b border-border hover:bg-transparent">
+            <>
+              {/* Mobile Voucher Card List */}
+              <div className="md:hidden divide-y divide-border/50 dark:divide-white/[0.06]">
+                {filteredVouchers.map((v) => {
+                  const today = new Date().toISOString().split("T")[0];
+                  const isExpired = v.expiry && v.expiry < today;
+                  const isQuotaFull = v.used >= v.quota;
+                  const percentUsed = Math.min(100, Math.round((v.used / Math.max(1, v.quota)) * 100));
+
+                  return (
+                    <div key={v.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono text-xs font-black text-[#00AA5B] bg-[#00AA5B]/10 px-2.5 py-1 rounded-lg border border-[#00AA5B]/25 truncate">
+                            {v.code}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleCopyCode(v.code, v.id)}
+                            className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground shrink-0"
+                            title="Salin Kode"
+                          >
+                            {copiedId === v.id ? <Check className="w-3.5 h-3.5 text-[#00AA5B]" /> : <Copy className="w-3.5 h-3.5" />}
+                          </Button>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={cn(
+                            "text-[10px] font-bold",
+                            isExpired || isQuotaFull
+                              ? "text-rose-500"
+                              : v.status === "ACTIVE"
+                              ? "text-[#00AA5B]"
+                              : "text-muted-foreground"
+                          )}>
+                            {isExpired ? "Kedaluwarsa" : isQuotaFull ? "Habis" : v.status === "ACTIVE" ? "Aktif" : "Nonaktif"}
+                          </span>
+                          <Switch
+                            checked={v.status === "ACTIVE" && !isExpired && !isQuotaFull}
+                            disabled={Boolean(isExpired || isQuotaFull)}
+                            onCheckedChange={() => handleToggleStatus(v)}
+                            className="data-[state=checked]:bg-[#00AA5B]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div>
+                          <p className="text-base font-black text-[#212121] dark:text-white tabular-nums">
+                            {v.type === "percentage" ? `Diskon ${v.value}%` : `Potongan Rp ${v.value.toLocaleString("id-ID")}`}
+                          </p>
+                          <p className="text-[10.5px] text-muted-foreground mt-0.5">
+                            {v.minPurchase && v.minPurchase > 0
+                              ? `Min. Rp ${v.minPurchase.toLocaleString("id-ID")}`
+                              : "Tanpa min. belanja"}
+                            {v.type === "percentage" && v.maxDiscount ? ` • Maks. Rp ${v.maxDiscount.toLocaleString("id-ID")}` : ""}
+                          </p>
+                        </div>
+                        <span className={cn(
+                          "inline-flex items-center gap-1 text-[9.5px] font-bold px-2 py-0.5 rounded-md border shrink-0",
+                          v.scope === "SPECIFIC_PRODUCTS"
+                            ? "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20"
+                            : "text-muted-foreground bg-slate-500/10 border-border/60 dark:border-white/10"
+                        )}>
+                          {v.scope === "SPECIFIC_PRODUCTS" ? (
+                            <>
+                              <Package className="w-2.5 h-2.5" />
+                              {v.applicableProductIds?.length || 0} Produk
+                            </>
+                          ) : (
+                            <>
+                              <Store className="w-2.5 h-2.5" />
+                              Semua Produk
+                            </>
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[10.5px]">
+                          <span className="font-semibold text-muted-foreground tabular-nums">
+                            Terpakai: <strong className="text-foreground">{v.used}</strong> / {v.quota}
+                          </span>
+                          <span className={cn(
+                            "inline-flex items-center gap-1 font-semibold",
+                            isExpired ? "text-rose-500" : "text-muted-foreground"
+                          )}>
+                            <Calendar className="w-3 h-3" />
+                            {v.expiry || "Selamanya"}
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
+                          <div
+                            className={cn("h-full rounded-full", isQuotaFull ? "bg-rose-500" : "bg-[#00AA5B]")}
+                            style={{ width: `${percentUsed}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenEdit(v)}
+                          className="h-8 px-3 rounded-lg text-[11px] font-bold border-border dark:border-white/10 gap-1.5"
+                        >
+                          <Edit className="w-3 h-3" /> Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setDeletingVoucher(v)}
+                          className="h-8 px-3 rounded-lg text-[11px] font-bold border-rose-500/25 text-rose-500 hover:bg-rose-500/10 gap-1.5"
+                        >
+                          <Trash2 className="w-3 h-3" /> Hapus
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto w-full scrollbar-thin">
+                <Table className="min-w-[760px] w-full whitespace-nowrap">
+                  <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                    <TableRow className="border-b border-border/60 dark:border-white/[0.06] hover:bg-transparent">
                     <TableHead className="text-[11px] font-extrabold text-muted-foreground uppercase h-11 px-5 whitespace-nowrap">
                       Kode & Tipe
                     </TableHead>
@@ -994,18 +1101,19 @@ export default function MerchantVouchersPage() {
                       </TableRow>
                     );
                   })}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </Card>
       </div>
 
       {/* MODAL / DIALOG FORM BUAT & EDIT VOUCHER */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md max-h-[88vh] flex flex-col p-0 gap-0 rounded-2xl overflow-hidden border border-border/80 shadow-2xl bg-white">
-          <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border/60 shrink-0 text-left pr-12 bg-white">
-            <DialogTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-[#212121]">
+        <DialogContent className="w-[calc(100%-24px)] sm:max-w-md max-h-[90dvh] flex flex-col p-0 gap-0 rounded-2xl overflow-hidden border border-border dark:border-white/10 shadow-2xl bg-white dark:bg-[#141414]">
+          <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border/60 dark:border-white/10 shrink-0 text-left pr-12 bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+            <DialogTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-[#212121] dark:text-white">
               <div className="w-7 h-7 rounded-lg bg-[#00AA5B]/10 flex items-center justify-center text-[#00AA5B] shrink-0">
                 <Ticket className="w-4 h-4" />
               </div>
@@ -1395,7 +1503,7 @@ export default function MerchantVouchersPage() {
               </div>
             </div>
 
-            <DialogFooter className="p-3.5 sm:p-4 border-t border-border/60 shrink-0 bg-slate-50/90 flex flex-row items-center justify-end gap-2">
+            <DialogFooter className="p-3.5 sm:p-4 border-t border-border/60 dark:border-white/10 shrink-0 bg-[#FAFAFA] dark:bg-[#0F0F0F] flex flex-row items-center justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -1425,7 +1533,7 @@ export default function MerchantVouchersPage() {
 
       {/* MODAL KONFIRMASI HAPUS VOUCHER */}
       <Dialog open={!!deletingVoucher} onOpenChange={(open) => !open && setDeletingVoucher(null)}>
-        <DialogContent className="max-w-sm rounded-2xl p-5 border border-border bg-white shadow-2xl">
+        <DialogContent className="w-[calc(100%-24px)] max-w-sm rounded-2xl p-5 border border-border dark:border-white/10 bg-white dark:bg-[#141414] shadow-2xl">
           <div className="flex flex-col items-center text-center space-y-3 pt-2">
             <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
               <Trash2 className="w-6 h-6" />
@@ -1470,7 +1578,7 @@ export default function MerchantVouchersPage() {
 
       {/* Dialog Peringatan Kuota Voucher / Upgrade */}
       <Dialog open={showUpgradeModal} onOpenChange={setShowUpgradeModal}>
-        <DialogContent className="max-w-md rounded-2xl p-6 bg-white">
+        <DialogContent className="w-[calc(100%-24px)] max-w-md rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#141414] border border-border dark:border-white/10">
           <DialogHeader className="space-y-2">
             <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
               <Crown className="w-6 h-6 text-amber-600" />

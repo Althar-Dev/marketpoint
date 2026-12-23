@@ -635,7 +635,7 @@ export function DesktopSettings({
       }
       toast({
         title: "PIN Berhasil Disimpan",
-        description: "PIN MarketPoint Anda kini telah aktif untuk mengamankan transaksi dompet.",
+        description: "PIN MarketPointID Anda kini telah aktif untuk mengamankan transaksi dompet.",
       });
       setIsPinDialogOpen(false);
       setPinDigits(["", "", "", "", "", ""]);
@@ -727,7 +727,7 @@ export function DesktopSettings({
       }
       let errorMsg = "Terjadi kesalahan saat menghubungkan akun Google.";
       if (error.code === "auth/credential-already-in-use") {
-        errorMsg = "Akun Google ini sudah terhubung ke akun MarketPoint lain.";
+        errorMsg = "Akun Google ini sudah terhubung ke akun MarketPointID lain.";
       } else if (error.code === "auth/unauthorized-domain") {
         errorMsg = "Domain ini belum diizinkan di Firebase Authentication (Authorized Domains).";
       } else if (error.code === "auth/provider-already-linked") {
@@ -782,7 +782,7 @@ export function DesktopSettings({
       }
       let desc = error.message || "Terjadi kesalahan saat menghubungkan Facebook.";
       if (error.code === "auth/credential-already-in-use") {
-        desc = "Akun Facebook ini sudah terhubung ke akun MarketPoint lain.";
+        desc = "Akun Facebook ini sudah terhubung ke akun MarketPointID lain.";
       } else if (error.code === "auth/unauthorized-domain") {
         desc = "Domain ini belum diizinkan di Firebase Authentication (Authorized Domains).";
       }
@@ -1053,7 +1053,7 @@ export function DesktopSettings({
               <TabsContent value="keamanan" className="p-6 mt-0 focus-visible:outline-none space-y-6">
                 <div>
                   <h3 className="text-sm font-bold text-foreground mb-1">Autentikasi & Sandi</h3>
-                  <p className="text-xs text-muted-foreground mb-4">Kelola kunci masuk dan kata sandi transaksi akun MarketPoint Anda.</p>
+                  <p className="text-xs text-muted-foreground mb-4">Kelola kunci masuk dan kata sandi transaksi akun MarketPointID Anda.</p>
 
                   <div className="space-y-3">
                     <div className="p-4 rounded-xl border border-border/60 bg-white flex items-center justify-between">
@@ -1085,7 +1085,7 @@ export function DesktopSettings({
                           <Lock className="w-4.5 h-4.5" />
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-[#212121]">PIN MarketPoint (6 Digit)</p>
+                          <p className="text-xs font-bold text-[#212121]">PIN MarketPointID (6 Digit)</p>
                           <p className="text-[11px] text-muted-foreground mt-0.5">
                             {hasPin ? "PIN aktif untuk keamanan dompet & saldo" : "Belum diatur untuk proteksi transaksi"}
                           </p>
@@ -2432,11 +2432,10 @@ export function DesktopSettings({
                     </p>
                   </div>
                 </div>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                  selectedDeviceForLocation.id === currentDeviceId
-                    ? "text-emerald-700 bg-emerald-100/70 border border-emerald-300"
-                    : "text-slate-600 bg-slate-200/80"
-                }`}>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${selectedDeviceForLocation.id === currentDeviceId
+                  ? "text-emerald-700 bg-emerald-100/70 border border-emerald-300"
+                  : "text-slate-600 bg-slate-200/80"
+                  }`}>
                   {selectedDeviceForLocation.id === currentDeviceId ? "Perangkat Ini" : "Perangkat Lain"}
                 </span>
               </div>

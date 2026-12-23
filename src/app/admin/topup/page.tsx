@@ -356,26 +356,26 @@ export default function AdminTopUpPage() {
   };
 
   return (
-    <main className="p-4 sm:p-6 lg:p-8 space-y-6 bg-[#F8FAFC] min-h-screen">
+    <main className="p-4 sm:p-6 lg:p-8 space-y-5 bg-white dark:bg-[#0A0A0A] min-h-screen">
       {/* Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="hidden sm:block">
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+            <h1 className="text-xl font-bold font-headline tracking-tight text-foreground flex items-center gap-2">
               Verifikasi Top Up Saldo
             </h1>
             {refreshing && <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#00AA5B]" />}
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Kelola antrean permohonan isi ulang saldo manual, verifikasi mutasi rekening, dan setujui penambahan saldo akun secara instan.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-end gap-2">
           <Button
             variant="outline"
             onClick={fetchTopUps}
             disabled={refreshing}
-            className="h-9 px-3 text-xs font-medium text-slate-700 bg-white border-slate-200 rounded-xl hover:bg-slate-100 shadow-2xs gap-1.5"
+            className="h-9 px-3 text-xs font-medium text-foreground bg-white dark:bg-[#141414] border-border dark:border-white/10 rounded-xl hover:bg-muted/60 shadow-none gap-1.5"
             title="Muat ulang data"
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin text-[#00AA5B]")} />
@@ -383,7 +383,7 @@ export default function AdminTopUpPage() {
           </Button>
           <Button
             onClick={() => setIsDirectCreditOpen(true)}
-            className="h-9 px-3.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-xs gap-1.5"
+            className="h-9 px-3.5 text-xs font-semibold bg-[#00AA5B] hover:bg-[#00924e] text-white rounded-xl shadow-xs gap-1.5"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>Tambah Saldo Manual</span>
@@ -392,51 +392,51 @@ export default function AdminTopUpPage() {
       </div>
 
       {/* 4 Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Metric 1: Antrean Menunggu */}
-        <Card className="border border-amber-200/70 shadow-2xs rounded-xl bg-gradient-to-b from-amber-50/70 via-amber-50/20 to-white hover:border-amber-300 transition-all">
+        <Card className="border border-border/80 dark:border-white/[0.08] shadow-none rounded-2xl bg-white dark:bg-[#141414] transition-all">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-amber-900/80">Antrean Verifikasi</span>
-              <div className="w-8 h-8 rounded-lg bg-amber-100/80 text-amber-700 border border-amber-200/60 flex items-center justify-center shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Antrean</span>
+              <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
                 <Clock className="w-4 h-4 stroke-[2.2]" />
               </div>
             </div>
             <div>
-              <div className="flex items-baseline gap-1.5 text-slate-900 tracking-tight">
-                <span className="text-2xl font-bold">
+              <div className="flex items-baseline gap-1.5 text-foreground tracking-tight">
+                <span className="text-lg sm:text-2xl font-bold font-headline tabular-nums">
                   {stats.countPending}
                 </span>
-                <span className="text-xs font-medium text-slate-400">permohonan</span>
+                <span className="text-xs font-medium text-muted-foreground">permohonan</span>
               </div>
-              <p className="text-[11px] text-amber-700 font-medium mt-1 flex items-center gap-1.5">
+              <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium mt-1 flex items-center gap-1.5">
                 <span className={cn(
                   "w-1.5 h-1.5 rounded-full",
                   stats.countPending > 0 ? "bg-amber-500 animate-pulse" : "bg-amber-400/60"
                 )} />
-                {stats.countPending > 0 ? "Memerlukan konfirmasi admin" : "Tidak ada antrean pending"}
+                {stats.countPending > 0 ? "Memerlukan konfirmasi" : "Tidak ada antrean pending"}
               </p>
             </div>
           </CardContent>
         </Card>
 
         {/* Metric 2: Saldo Masuk Hari Ini */}
-        <Card className="border border-emerald-200/70 shadow-2xs rounded-xl bg-gradient-to-b from-emerald-50/70 via-emerald-50/20 to-white hover:border-emerald-300 transition-all">
+        <Card className="border border-border/80 dark:border-white/[0.08] shadow-none rounded-2xl bg-white dark:bg-[#141414] transition-all">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-900/80">Masuk Hari Ini</span>
-              <div className="w-8 h-8 rounded-lg bg-emerald-100/80 text-[#00AA5B] border border-emerald-200/60 flex items-center justify-center shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Masuk Hari Ini</span>
+              <div className="w-8 h-8 rounded-lg bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/20 flex items-center justify-center">
                 <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
               </div>
             </div>
             <div>
-              <div className="flex items-baseline gap-1 text-slate-900 tracking-tight">
-                <span className="text-xs font-semibold text-emerald-600/80">Rp</span>
-                <span className="text-2xl font-bold">
+              <div className="flex items-baseline gap-1 text-foreground tracking-tight">
+                <span className="text-xs font-semibold text-[#00AA5B]">Rp</span>
+                <span className="text-lg sm:text-2xl font-bold font-headline tabular-nums truncate">
                   {stats.todayVolume.toLocaleString("id-ID")}
                 </span>
               </div>
-              <p className="text-[11px] text-[#00AA5B] font-medium mt-1">
+              <p className="text-[11px] text-muted-foreground font-medium mt-1">
                 Volume top up disetujui hari ini
               </p>
             </div>
@@ -444,22 +444,22 @@ export default function AdminTopUpPage() {
         </Card>
 
         {/* Metric 3: Total Akumulasi Top Up */}
-        <Card className="border border-blue-200/70 shadow-2xs rounded-xl bg-gradient-to-b from-blue-50/70 via-blue-50/20 to-white hover:border-blue-300 transition-all">
+        <Card className="border border-border/80 dark:border-white/[0.08] shadow-none rounded-2xl bg-white dark:bg-[#141414] transition-all">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-blue-900/80">Total Akumulasi</span>
-              <div className="w-8 h-8 rounded-lg bg-blue-100/80 text-blue-700 border border-blue-200/60 flex items-center justify-center shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Total Akumulasi</span>
+              <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center">
                 <DollarSign className="w-4 h-4 stroke-[2.2]" />
               </div>
             </div>
             <div>
-              <div className="flex items-baseline gap-1 text-slate-900 tracking-tight">
-                <span className="text-xs font-semibold text-blue-600/80">Rp</span>
-                <span className="text-2xl font-bold">
+              <div className="flex items-baseline gap-1 text-foreground tracking-tight">
+                <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">Rp</span>
+                <span className="text-lg sm:text-2xl font-bold font-headline tabular-nums truncate">
                   {stats.totalVolume.toLocaleString("id-ID")}
                 </span>
               </div>
-              <p className="text-[11px] text-blue-700/80 font-medium mt-1">
+              <p className="text-[11px] text-muted-foreground font-medium mt-1">
                 Total keseluruhan saldo masuk
               </p>
             </div>
@@ -467,22 +467,22 @@ export default function AdminTopUpPage() {
         </Card>
 
         {/* Metric 4: Total Permohonan Berhasil */}
-        <Card className="border border-purple-200/70 shadow-2xs rounded-xl bg-gradient-to-b from-purple-50/70 via-purple-50/20 to-white hover:border-purple-300 transition-all">
+        <Card className="border border-border/80 dark:border-white/[0.08] shadow-none rounded-2xl bg-white dark:bg-[#141414] transition-all">
           <CardContent className="p-4 sm:p-5 flex flex-col justify-between h-full space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-purple-900/80">Total Sukses</span>
-              <div className="w-8 h-8 rounded-lg bg-purple-100/80 text-purple-700 border border-purple-200/60 flex items-center justify-center shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Total Sukses</span>
+              <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center justify-center">
                 <CheckCircle2 className="w-4 h-4 stroke-[2.2]" />
               </div>
             </div>
             <div>
-              <div className="flex items-baseline gap-1.5 text-slate-900 tracking-tight">
-                <span className="text-2xl font-bold">
+              <div className="flex items-baseline gap-1.5 text-foreground tracking-tight">
+                <span className="text-lg sm:text-2xl font-bold font-headline tabular-nums">
                   {stats.countSuccess}
                 </span>
-                <span className="text-xs font-medium text-slate-400">/ {stats.totalCount} total</span>
+                <span className="text-xs font-medium text-muted-foreground tabular-nums">/ {stats.totalCount} total</span>
               </div>
-              <p className="text-[11px] text-purple-700/80 font-medium mt-1">
+              <p className="text-[11px] text-muted-foreground font-medium mt-1 tabular-nums">
                 Tingkat keberhasilan {stats.totalCount > 0 ? Math.round((stats.countSuccess / stats.totalCount) * 100) : 0}%
               </p>
             </div>
@@ -491,11 +491,11 @@ export default function AdminTopUpPage() {
       </div>
 
       {/* Main Table Card */}
-      <Card className="border border-slate-200/90 shadow-2xs rounded-2xl bg-white overflow-hidden">
+      <Card className="border border-border/80 dark:border-white/[0.08] shadow-none rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
         {/* Controls Toolbar */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-50/40">
+        <div className="p-3.5 sm:p-4 border-b border-border/70 dark:border-white/[0.06] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-[#FAFAFA] dark:bg-[#0F0F0F]">
           {/* Quick Filter Status Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 md:pb-0">
             {[
               { id: "ALL", label: "Semua", count: stats.totalCount },
               { id: "PENDING", label: "Menunggu", count: stats.countPending, highlight: true },
@@ -510,22 +510,22 @@ export default function AdminTopUpPage() {
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
                   className={cn(
-                    "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer",
+                    "px-3 py-1.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer",
                     isActive
-                      ? "bg-slate-900 text-white shadow-2xs font-semibold"
-                      : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                      ? "bg-[#00AA5B] text-white shadow-none font-semibold"
+                      : "bg-white dark:bg-[#141414] text-muted-foreground hover:text-foreground border border-border dark:border-white/10"
                   )}
                 >
                   <span>{tab.label}</span>
                   {tab.count !== undefined && tab.count > 0 && (
                     <span
                       className={cn(
-                        "text-[10px] px-1.5 py-0.2 rounded-full font-semibold",
+                        "text-[10px] px-1.5 py-0.5 rounded-full font-semibold tabular-nums",
                         isActive
                           ? "bg-white/20 text-white"
                           : tab.highlight
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-slate-100 text-slate-600"
+                            ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                            : "bg-muted text-muted-foreground"
                       )}
                     >
                       {tab.count}
@@ -538,18 +538,18 @@ export default function AdminTopUpPage() {
 
           {/* Search Box */}
           <div className="relative w-full md:w-72 shrink-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
             <Input
               placeholder="Cari no. tagihan, nama, email..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-8 pr-7 h-8.5 text-xs rounded-lg bg-white border-slate-200 placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-[#00AA5B]"
+              className="pl-8 pr-7 h-9 text-xs rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10 placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-[#00AA5B]"
             />
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => setSearchTerm("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5"
                 title="Hapus pencarian"
               >
                 <X className="w-3 h-3" />
@@ -561,24 +561,24 @@ export default function AdminTopUpPage() {
         {/* Data Table */}
         <div className="overflow-x-auto">
           <Table className="min-w-[1000px]">
-            <TableHeader className="bg-slate-50/80">
-              <TableRow className="border-b border-slate-100 hover:bg-transparent">
-                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 px-6 py-3 whitespace-nowrap">
+            <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+              <TableRow className="border-b border-border/70 dark:border-white/[0.06] hover:bg-transparent">
+                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground px-6 py-3 whitespace-nowrap">
                   Tagihan & Waktu
                 </TableHead>
-                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
                   Pemohon
                 </TableHead>
-                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
                   Metode Pembayaran
                 </TableHead>
-                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
                   Nominal Top Up
                 </TableHead>
-                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
                   Status
                 </TableHead>
-                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right px-6 whitespace-nowrap">
+                <TableHead className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right px-6 whitespace-nowrap">
                   Aksi
                 </TableHead>
               </TableRow>

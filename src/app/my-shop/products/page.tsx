@@ -700,44 +700,66 @@ export default function MerchantProductsPage() {
 
   if (!mounted || authLoading || shopLoading) {
     return (
-      <div className="p-4 md:p-6 lg:p-8 space-y-6">
-        <div className="flex justify-between items-center">
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="h-9 w-32" />
+      <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
+        <div className="max-w-7xl mx-auto space-y-5">
+          <div className="hidden sm:flex justify-between items-center">
+            <Skeleton className="h-8 w-44 rounded-xl" />
+            <Skeleton className="h-9 w-36 rounded-xl" />
+          </div>
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-24 w-full rounded-2xl" />
+            ))}
+          </div>
+          <Skeleton className="h-[360px] w-full rounded-2xl" />
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}
-        </div>
-        <Skeleton className="h-[400px] w-full rounded-2xl" />
-      </div>
+      </main>
     );
   }
 
   return (
-    <main className="flex-1 p-4 md:p-6 lg:p-8 bg-[#F8FAFC]">
-      <div className="max-w-screen-xl mx-auto space-y-6">
+    <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A]">
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 pb-16">
 
         {/* Header Section */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="hidden sm:flex flex-col">
-            <h2 className="text-xl font-black tracking-tight text-[#212121]">Manajemen Produk Digital</h2>
-            <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">Kelola inventaris, harga, dan ketersediaan produk digital Anda.</p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="hidden sm:flex flex-col space-y-1">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl lg:text-2xl font-headline font-bold tracking-tight text-foreground">
+                Manajemen Produk Digital
+              </h1>
+              <Badge className="bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/20 font-bold text-[11px] px-2 py-0.5 tabular-nums">
+                {products.length} Produk
+              </Badge>
+            </div>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              Kelola inventaris, harga, dan ketersediaan produk digital Anda.
+            </p>
           </div>
+
+          {/* Mobile compact counter pill */}
+          <div className="flex sm:hidden items-center gap-2">
+            <Badge className="bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/20 font-bold text-[11px] px-2.5 py-1 rounded-xl tabular-nums">
+              {products.length} Produk
+            </Badge>
+          </div>
+
           <div className="flex gap-2">
             {canManageProducts ? (
               <Button
                 onClick={handleOpenAddProduct}
                 className={cn(
-                  "h-10 px-5 rounded-xl font-bold text-white text-xs gap-2 shadow-md active:scale-[0.98] transition-all",
+                  "h-9 px-4 rounded-xl font-bold text-white text-xs gap-1.5 shadow-xs active:scale-[0.98] transition-all cursor-pointer",
                   isQuotaFull
-                    ? "bg-amber-600 hover:bg-amber-700 shadow-amber-600/15"
-                    : "bg-[#00AA5B] hover:bg-[#00AA5B]/90 shadow-[#00AA5B]/10"
+                    ? "bg-amber-600 hover:bg-amber-700"
+                    : "bg-[#00AA5B] hover:bg-[#00AA5B]/90"
                 )}
               >
                 <Plus className="w-4 h-4" /> Tambah Produk
               </Button>
             ) : (
-              <Badge variant="outline" className="h-9 px-3 text-[11px] font-semibold text-muted-foreground bg-muted/30 border-dashed">
+              <Badge variant="outline" className="h-9 px-3 text-[11px] font-semibold text-muted-foreground bg-neutral-50 dark:bg-[#141414] border-dashed">
                 Mode Hanya Lihat (Read-Only)
               </Badge>
             )}
@@ -746,63 +768,63 @@ export default function MerchantProductsPage() {
 
         {/* Product Quota & Plan Status Card */}
         <Card className={cn(
-          "border-[1.5px] rounded-2xl overflow-hidden transition-all shadow-sm",
+          "border rounded-2xl overflow-hidden transition-all shadow-xs bg-white dark:bg-[#141414]",
           isQuotaFull
-            ? "border-rose-300 bg-gradient-to-r from-rose-50/70 via-white to-rose-50/40"
+            ? "border-rose-300/80 dark:border-rose-500/35"
             : quotaPercentage >= 80
-              ? "border-amber-300 bg-gradient-to-r from-amber-50/70 via-white to-amber-50/40"
-              : "border-border bg-white"
+              ? "border-amber-300/80 dark:border-amber-500/35"
+              : "border-border/70 dark:border-white/[0.08]"
         )}>
           <CardContent className="p-4 sm:p-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start sm:items-center gap-3.5">
                 <div className={cn(
-                  "p-2.5 rounded-xl shrink-0 flex items-center justify-center",
+                  "p-2.5 rounded-xl border shrink-0 flex items-center justify-center",
                   activePlanId === "prime"
-                    ? "bg-amber-100 text-amber-700"
+                    ? "bg-amber-50 dark:bg-amber-500/10 border-amber-200/70 dark:border-amber-500/20 text-amber-600 dark:text-amber-400"
                     : activePlanId === "pro"
-                      ? "bg-purple-100 text-purple-700"
+                      ? "bg-purple-50 dark:bg-purple-500/10 border-purple-200/70 dark:border-purple-500/20 text-purple-600 dark:text-purple-400"
                       : activePlanId === "plus"
-                        ? "bg-blue-100 text-blue-700"
-                        : "bg-gray-100 text-gray-700"
+                        ? "bg-blue-50 dark:bg-blue-500/10 border-blue-200/70 dark:border-blue-500/20 text-blue-600 dark:text-blue-400"
+                        : "bg-neutral-100 dark:bg-white/[0.06] border-border/70 dark:border-white/[0.08] text-muted-foreground"
                 )}>
                   {activePlanId === "prime" ? (
-                    <Crown className="w-5 h-5 text-amber-600 fill-amber-600" />
+                    <Crown className="w-5 h-5" />
                   ) : activePlanId === "pro" ? (
-                    <Award className="w-5 h-5 text-purple-600" />
+                    <Award className="w-5 h-5" />
                   ) : (
-                    <Layers className="w-5 h-5 text-blue-600" />
+                    <Layers className="w-5 h-5" />
                   )}
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-black text-[#212121] tracking-tight">
+                    <span className="text-sm font-headline font-bold text-foreground tracking-tight">
                       Kuota Produk Toko
                     </span>
                     <Badge className={cn(
                       "text-[10px] font-bold px-2 py-0.5 rounded-full border-none",
                       activePlanId === "prime"
-                        ? "bg-gradient-to-r from-amber-500 to-yellow-500 text-white"
+                        ? "bg-amber-500 text-white"
                         : activePlanId === "pro"
                           ? "bg-purple-600 text-white"
                           : activePlanId === "plus"
                             ? "bg-blue-600 text-white"
-                            : "bg-gray-200 text-gray-700"
+                            : "bg-neutral-200 dark:bg-white/[0.1] text-foreground"
                     )}>
                       Paket {activePlanName}
                     </Badge>
                     {isQuotaFull && (
-                      <Badge variant="destructive" className="text-[10px] font-bold px-2 py-0.5 rounded-full animate-pulse">
+                      <Badge variant="destructive" className="text-[10px] font-bold px-2 py-0.5 rounded-full">
                         Kuota Penuh
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs text-muted-foreground font-medium">
+                  <p className="text-xs text-muted-foreground">
                     {isUnlimited ? (
-                      <span>Toko Anda memiliki kuota produk <strong>tanpa batas</strong> (Unlimited) untuk memaksimalkan seluruh katalog.</span>
+                      <span>Toko Anda memiliki kuota produk <strong className="text-foreground">tanpa batas</strong> (Unlimited) untuk memaksimalkan seluruh katalog.</span>
                     ) : (
                       <span>
-                        Telah digunakan <strong>{totalProductsCount}</strong> dari <strong>{maxProductsLimit}</strong> produk maksimal ({quotaPercentage}%).
+                        Telah digunakan <strong className="text-foreground tabular-nums">{totalProductsCount}</strong> dari <strong className="text-foreground tabular-nums">{maxProductsLimit}</strong> produk maksimal ({quotaPercentage}%).
                         {isQuotaFull ? " Toko tidak dapat menambah produk baru sampai paket di-upgrade." : ""}
                       </span>
                     )}
@@ -815,11 +837,11 @@ export default function MerchantProductsPage() {
                   <div className="w-full sm:w-44 space-y-1.5">
                     <div className="flex justify-between text-[11px] font-bold text-muted-foreground">
                       <span>Kapasitas</span>
-                      <span className={cn(isQuotaFull ? "text-rose-600" : quotaPercentage >= 80 ? "text-amber-600" : "text-[#00AA5B]")}>
+                      <span className={cn("tabular-nums", isQuotaFull ? "text-rose-500" : quotaPercentage >= 80 ? "text-amber-500" : "text-[#00AA5B]")}>
                         {totalProductsCount} / {maxProductsLimit}
                       </span>
                     </div>
-                    <div className="w-full h-2 rounded-full bg-muted/60 overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-neutral-200 dark:bg-white/10 overflow-hidden">
                       <div
                         className={cn(
                           "h-full rounded-full transition-all duration-500",
@@ -836,8 +858,8 @@ export default function MerchantProductsPage() {
                     variant={isQuotaFull ? "destructive" : "outline"}
                     size="sm"
                     className={cn(
-                      "w-full sm:w-auto h-9 px-3.5 rounded-xl text-xs font-bold gap-1.5 transition-all shadow-2xs",
-                      !isQuotaFull && "hover:border-[#00AA5B] hover:text-[#00AA5B] bg-white"
+                      "w-full sm:w-auto h-9 px-3.5 rounded-xl text-xs font-bold gap-1.5 transition-all cursor-pointer",
+                      !isQuotaFull && "border-border/70 dark:border-white/[0.08] bg-transparent hover:border-[#00AA5B] hover:text-[#00AA5B]"
                     )}
                   >
                     <Icon icon="ph:arrow-up-right-bold" className="w-3.5 h-3.5" />
@@ -850,160 +872,236 @@ export default function MerchantProductsPage() {
         </Card>
 
         {/* Stats Grid - 4 Columns */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {[
-            { label: "Total Produk", value: products.length, icon: "ph:package", color: "text-[#2E3137]", bg: "bg-gray-100" },
-            { label: "Produk Aktif", value: activeCount, icon: "ph:check-circle", color: "text-[#00AA5B]", bg: "bg-green-50" },
-            { label: "Stok Habis", value: outOfStockCount, icon: "ph:warning-circle", color: "text-amber-600", bg: "bg-amber-50" },
-            { label: "Total Terjual", value: totalSalesCount, icon: "ph:shopping-cart-simple", color: "text-blue-600", bg: "bg-blue-50" },
+            {
+              label: "Total Produk",
+              value: products.length,
+              icon: "ph:package-bold",
+              color: "text-foreground",
+              bg: "bg-neutral-100 dark:bg-white/[0.06] border-border/70 dark:border-white/[0.08]",
+            },
+            {
+              label: "Produk Aktif",
+              value: activeCount,
+              icon: "ph:check-circle-bold",
+              color: "text-[#00AA5B]",
+              bg: "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200/70 dark:border-emerald-500/20",
+            },
+            {
+              label: "Stok Habis",
+              value: outOfStockCount,
+              icon: "ph:warning-circle-bold",
+              color: "text-amber-600 dark:text-amber-400",
+              bg: "bg-amber-50 dark:bg-amber-500/10 border-amber-200/70 dark:border-amber-500/20",
+            },
+            {
+              label: "Total Terjual",
+              value: totalSalesCount,
+              icon: "ph:shopping-cart-simple-bold",
+              color: "text-blue-600 dark:text-blue-400",
+              bg: "bg-blue-50 dark:bg-blue-500/10 border-blue-200/70 dark:border-blue-500/20",
+            },
           ].map((stat, idx) => (
-            <Card key={idx} className="border-border border-[1.5px] shadow-sm rounded-2xl bg-white overflow-hidden">
-              <CardContent className="p-4 flex flex-col justify-between h-full">
-                <div className="flex items-center justify-between mb-2">
-                  <div className={cn("p-2 rounded-xl", stat.bg)}>
+            <Card key={idx} className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+              <CardContent className="p-3.5 sm:p-4 flex flex-col justify-between h-full">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <p className="text-[11px] font-bold text-muted-foreground tracking-wide uppercase truncate">
+                    {stat.label}
+                  </p>
+                  <div className={cn("p-1.5 rounded-xl border shrink-0", stat.bg)}>
                     <Icon icon={stat.icon} className={cn("w-4 h-4", stat.color)} />
                   </div>
                 </div>
-                <div>
-                  <p className="text-[10px] font-bold text-muted-foreground tracking-wide uppercase">{stat.label}</p>
-                  <p className="text-xl font-black text-[#212121] tracking-tight">{stat.value}</p>
-                </div>
+                <p className="text-2xl sm:text-3xl font-headline font-black text-foreground tracking-tight tabular-nums">
+                  {stat.value}
+                </p>
               </CardContent>
             </Card>
           ))}
         </div>
 
-        {/* Search & Filter Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-3 rounded-2xl border border-border shadow-sm">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            <Button
-              variant={statusFilter === "ALL" ? "secondary" : "ghost"}
-              onClick={() => setStatusFilter("ALL")}
-              className={cn("h-8 rounded-lg text-[10px] font-bold", statusFilter === "ALL" ? "bg-[#00AA5B]/10 text-[#00AA5B]" : "text-muted-foreground")}
-            >
-              Semua ({products.length})
-            </Button>
-            <Button
-              variant={statusFilter === "ACTIVE" ? "secondary" : "ghost"}
-              onClick={() => setStatusFilter("ACTIVE")}
-              className={cn("h-8 rounded-lg text-[10px] font-bold", statusFilter === "ACTIVE" ? "bg-[#00AA5B]/10 text-[#00AA5B]" : "text-muted-foreground")}
-            >
-              Aktif ({activeCount})
-            </Button>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="relative md:w-64">
+        {/* Unified Products Card: Filter Bar + Table / Empty State */}
+        <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+          {/* Search & Filter Toolbar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 border-b border-border/60 dark:border-white/[0.06]">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <Button
+                variant={statusFilter === "ALL" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setStatusFilter("ALL")}
+                className={cn(
+                  "h-8 rounded-xl text-xs font-semibold cursor-pointer tabular-nums shrink-0",
+                  statusFilter === "ALL"
+                    ? "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground hover:bg-neutral-50 dark:hover:bg-white/[0.05]"
+                )}
+              >
+                Semua ({products.length})
+              </Button>
+              <Button
+                variant={statusFilter === "ACTIVE" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setStatusFilter("ACTIVE")}
+                className={cn(
+                  "h-8 rounded-xl text-xs font-semibold cursor-pointer tabular-nums shrink-0",
+                  statusFilter === "ACTIVE"
+                    ? "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground hover:bg-neutral-50 dark:hover:bg-white/[0.05]"
+                )}
+              >
+                Aktif ({activeCount})
+              </Button>
+            </div>
+            <div className="relative sm:w-64">
               <Icon icon="ph:magnifying-glass" className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
               <Input
                 placeholder="Cari judul produk..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-8 pl-8 rounded-lg border-border text-xs bg-muted/20"
+                className="h-9 pl-9 rounded-xl border-border/70 dark:border-white/[0.08] text-xs bg-neutral-50 dark:bg-[#0F0F0F]"
               />
             </div>
           </div>
-        </div>
 
-        {/* Product Table / Empty State */}
-        {isLoadingProducts ? (
-          <Card className="border-border border-[1.5px] p-8 shadow-sm rounded-2xl bg-white text-center">
-            <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#00AA5B]" />
-            <p className="text-xs font-bold text-muted-foreground mt-2">Memuat produk...</p>
-          </Card>
-        ) : filteredProducts.length === 0 ? (
-          <Card className="border-border border-[1.5px] border-dashed p-10 shadow-sm rounded-2xl bg-white text-center">
-            <div className="w-14 h-14 rounded-2xl bg-[#00AA5B]/10 text-[#00AA5B] flex items-center justify-center mx-auto mb-3">
-              <Icon icon="ph:package" className="w-7 h-7" />
-            </div>
-            <h3 className="text-sm font-bold text-[#212121]">Belum Ada Produk Digital</h3>
-            <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-5 font-medium">
-              Tambahkan produk digital pertama Anda (source code, e-book, lisensi software, atau template) untuk mulai berjualan.
-            </p>
-            <Button
-              onClick={() => setShowAddDialog(true)}
-              className="h-10 px-6 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs gap-2 shadow-md shadow-[#00AA5B]/10"
-            >
-              <Plus className="w-4 h-4" /> Tambah Produk Sekarang
-            </Button>
-          </Card>
-        ) : (
-          <Card className="border-border border-[1.5px] shadow-sm rounded-2xl bg-white overflow-hidden">
+          {isLoadingProducts ? (
             <div className="overflow-x-auto">
               <Table className="w-full whitespace-nowrap min-w-[720px]">
-                <TableHeader className="bg-[#F8FAFC]">
-                  <TableRow className="border-b border-border hover:bg-transparent">
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase h-10 px-6 whitespace-nowrap">Info Produk</TableHead>
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase h-10 px-4 whitespace-nowrap">Harga</TableHead>
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase h-10 px-4 whitespace-nowrap">Stok</TableHead>
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase h-10 px-4 whitespace-nowrap">Status</TableHead>
-                    <TableHead className="text-[10px] font-black text-muted-foreground uppercase h-10 text-right px-6 whitespace-nowrap">Aksi</TableHead>
+                <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                  <TableRow className="border-b border-border/60 dark:border-white/[0.06] hover:bg-transparent">
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider py-3 px-5">Info Produk</TableHead>
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">Harga</TableHead>
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">Stok</TableHead>
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">Status</TableHead>
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right px-5">Aksi</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {[1, 2, 3, 4].map((i) => (
+                    <TableRow key={i} className="border-b border-border/50 dark:border-white/[0.05] hover:bg-transparent">
+                      <TableCell className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <Skeleton className="h-10 w-10 rounded-xl shrink-0" />
+                          <div className="space-y-1.5">
+                            <Skeleton className="h-3.5 w-44 rounded-md" />
+                            <Skeleton className="h-2.5 w-28 rounded-md" />
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <Skeleton className="h-3.5 w-20 rounded-md" />
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <Skeleton className="h-5 w-24 rounded-full" />
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <Skeleton className="h-5 w-16 rounded-lg" />
+                      </TableCell>
+                      <TableCell className="text-right px-5 py-3.5">
+                        <Skeleton className="h-8 w-8 rounded-lg ml-auto" />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : filteredProducts.length === 0 ? (
+            <div className="p-10 sm:p-12 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-[#00AA5B]/10 border border-[#00AA5B]/20 text-[#00AA5B] flex items-center justify-center mx-auto mb-3.5">
+                <Icon icon="ph:package" className="w-7 h-7" />
+              </div>
+              <h3 className="text-sm sm:text-base font-bold text-foreground">Belum Ada Produk Digital</h3>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1.5 mb-5 leading-relaxed">
+                Tambahkan produk digital pertama Anda (source code, e-book, lisensi software, atau template) untuk mulai berjualan.
+              </p>
+              {canManageProducts && (
+                <Button
+                  onClick={handleOpenAddProduct}
+                  className="h-9 px-5 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Tambah Produk Sekarang
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table className="w-full whitespace-nowrap min-w-[720px]">
+                <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                  <TableRow className="border-b border-border/60 dark:border-white/[0.06] hover:bg-transparent">
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider py-3 px-5">Info Produk</TableHead>
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">Harga</TableHead>
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">Stok</TableHead>
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider px-4">Status</TableHead>
+                    <TableHead className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right px-5">Aksi</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredProducts.map((product) => {
                     const primaryImg = product.images?.[0]?.imageUrl || "https://cdn.marketpoint.id/marketpoint.png";
                     return (
-                      <TableRow key={product.id} className="border-b border-border/50 hover:bg-[#F8FAFC]/50 transition-colors group">
-                        <TableCell className="px-6 py-4 whitespace-nowrap">
+                      <TableRow key={product.id} className="border-b border-border/50 dark:border-white/[0.05] hover:bg-neutral-50/70 dark:hover:bg-white/[0.03] transition-colors">
+                        <TableCell className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-lg border border-border shadow-sm overflow-hidden bg-muted relative shrink-0">
+                            <div className="h-10 w-10 rounded-xl border border-border/70 dark:border-white/[0.08] overflow-hidden bg-neutral-100 dark:bg-[#0F0F0F] relative shrink-0">
                               <Image src={primaryImg} alt={product.title} fill className="object-cover" />
                             </div>
                             <div className="flex flex-col gap-0.5 min-w-0">
-                              <span className="text-xs font-bold text-[#2E3137] truncate max-w-[260px]">{product.title}</span>
-                              <div className="flex items-center gap-1.5 whitespace-nowrap">
-                                <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">{product.categoryName || "Digital"}</span>
-                                <span className="text-[8px] text-muted-foreground/30">•</span>
-                                <span className="text-[9px] text-[#00AA5B] font-bold">{product.salesCount} Terjual</span>
+                              <span className="text-xs font-bold text-foreground truncate max-w-[280px]">{product.title}</span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">{product.categoryName || "Digital"}</span>
+                                <span className="text-[10px] text-muted-foreground/40">·</span>
+                                <span className="text-[10px] text-[#00AA5B] font-bold tabular-nums">{product.salesCount} Terjual</span>
                               </div>
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="px-4 py-4 whitespace-nowrap">
-                          <span className="text-xs font-black text-[#2E3137]">Rp {product.price.toLocaleString("id-ID")}</span>
-                        </TableCell>
-                        <TableCell className="px-4 py-4 whitespace-nowrap">
-                          <span className="text-xs font-bold text-[#2E3137]">
-                            {product.stockType === "REUSABLE" ? (
-                              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold gap-1 inline-flex items-center">
-                                <Repeat className="w-3 h-3 text-emerald-600" /> Reusable
-                              </Badge>
-                            ) : (
-                              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-[10px] font-bold gap-1 inline-flex items-center">
-                                <Key className="w-3 h-3 text-blue-600" /> {product.stockCount} Akun / Baris
-                              </Badge>
-                            )}
+                        <TableCell className="px-4 py-3.5">
+                          <span className="text-xs font-bold text-foreground tabular-nums">
+                            Rp {product.price.toLocaleString("id-ID")}
                           </span>
                         </TableCell>
-                        <TableCell className="px-4 py-4 whitespace-nowrap">
+                        <TableCell className="px-4 py-3.5">
+                          {product.stockType === "REUSABLE" ? (
+                            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 text-[10px] font-semibold gap-1 inline-flex items-center">
+                              <Repeat className="w-3 h-3" /> Reusable
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20 text-[10px] font-semibold gap-1 inline-flex items-center tabular-nums">
+                              <Key className="w-3 h-3" /> {product.stockCount} Akun / Baris
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5">
                           <Badge className={cn(
-                            "text-[9px] font-bold px-2 py-0.5 rounded-md border-none",
-                            product.status === "ACTIVE" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"
+                            "text-[10px] font-bold px-2 py-0.5 rounded-lg border-none",
+                            product.status === "ACTIVE"
+                              ? "bg-emerald-500/15 text-[#00AA5B]"
+                              : "bg-neutral-200/70 dark:bg-white/[0.08] text-muted-foreground"
                           )}>
                             {product.status}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-right px-6 py-4 whitespace-nowrap">
+                        <TableCell className="text-right px-5 py-3.5">
                           {canManageProducts ? (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
+                                  className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-neutral-100 dark:hover:bg-white/[0.06] cursor-pointer"
                                 >
                                   <MoreVertical className="w-4 h-4" />
                                 </Button>
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-36 rounded-xl border-border p-1">
+                              <DropdownMenuContent align="end" className="w-36 rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] p-1">
                                 <DropdownMenuItem
                                   onSelect={(e) => {
                                     e.preventDefault();
                                     handleEditProduct(product);
                                   }}
-                                  className="text-xs font-bold gap-2 cursor-pointer py-2 focus:bg-muted"
+                                  className="text-xs font-semibold gap-2 cursor-pointer py-2"
                                 >
-                                  <Pencil className="w-3.5 h-3.5 text-blue-600" />
+                                  <Pencil className="w-3.5 h-3.5 text-blue-500" />
                                   Edit Produk
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
@@ -1011,7 +1109,7 @@ export default function MerchantProductsPage() {
                                     e.preventDefault();
                                     handleOpenDeleteDialog(product);
                                   }}
-                                  className="text-xs font-bold gap-2 cursor-pointer py-2 focus:bg-red-50 text-red-600 focus:text-red-600"
+                                  className="text-xs font-semibold gap-2 cursor-pointer py-2 text-red-500 focus:text-red-500"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                   Hapus Produk
@@ -1028,8 +1126,8 @@ export default function MerchantProductsPage() {
                 </TableBody>
               </Table>
             </div>
-          </Card>
-        )}
+          )}
+        </Card>
 
       </div>
 
@@ -1038,34 +1136,34 @@ export default function MerchantProductsPage() {
         if (!open) resetForm();
         setShowAddDialog(open);
       }}>
-        <DialogContent className="max-w-md md:max-w-lg rounded-2xl p-6 bg-white max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-base font-black text-[#212121]">
+        <DialogContent className="w-[calc(100%-24px)] sm:max-w-lg max-h-[90dvh] flex flex-col p-0 rounded-2xl bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] overflow-hidden">
+          <DialogHeader className="p-4 sm:p-5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06] shrink-0 text-left">
+            <DialogTitle className="text-sm sm:text-base font-headline font-bold text-foreground">
               {editingProduct ? "Edit Produk Digital" : "Tambah Produk Baru"}
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground font-medium">
+            <DialogDescription className="text-xs text-muted-foreground">
               Isi informasi produk digital Anda untuk disimpan di database MarketPointID.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-2">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-muted-foreground">Judul Produk <span className="text-red-500">*</span></Label>
+              <Label className="text-xs font-semibold text-foreground">Judul Produk <span className="text-red-500">*</span></Label>
               <Input
                 placeholder="Contoh: Source Code Website Top Up Game Next.js"
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
-                className="h-10 rounded-xl text-xs font-bold bg-muted/20"
+                className="h-9 rounded-xl text-xs bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08]"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-muted-foreground">Kategori Produk <span className="text-red-500">*</span></Label>
+              <Label className="text-xs font-semibold text-foreground">Kategori Produk <span className="text-red-500">*</span></Label>
               <Select value={formCategoryId} onValueChange={setFormCategoryId}>
-                <SelectTrigger className="h-10 rounded-xl text-xs font-bold bg-muted/20">
+                <SelectTrigger className="h-9 rounded-xl text-xs bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08]">
                   <SelectValue placeholder="Pilih Kategori" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl">
+                <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414]">
                   {categories.map((c) => (
                     <SelectItem key={c.id} value={String(c.id)} className="text-xs font-medium">
                       {c.name}
@@ -1078,8 +1176,8 @@ export default function MerchantProductsPage() {
             {/* Deskripsi Produk (Maksimal 10.000 Karakter) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-bold text-muted-foreground">Deskripsi Produk <span className="text-red-500">*</span></Label>
-                <span className={cn("text-[10px] font-bold", formDesc.length > 2000 ? "text-red-600" : "text-muted-foreground")}>
+                <Label className="text-xs font-semibold text-foreground">Deskripsi Produk <span className="text-red-500">*</span></Label>
+                <span className={cn("text-[10px] font-semibold tabular-nums", formDesc.length > 2000 ? "text-red-500" : "text-muted-foreground")}>
                   {formDesc.length}/2000 Karakter
                 </span>
               </div>
@@ -1088,26 +1186,26 @@ export default function MerchantProductsPage() {
                 value={formDesc}
                 maxLength={10000}
                 onChange={(e) => setFormDesc(e.target.value)}
-                className="min-h-[110px] rounded-xl text-xs font-medium bg-muted/20 resize-y leading-relaxed"
+                className="min-h-[110px] rounded-xl text-xs bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08] resize-y leading-relaxed"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-muted-foreground">Tipe Stok Produk</Label>
+              <Label className="text-xs font-semibold text-foreground">Tipe Stok Produk</Label>
               <Select value={formStockType} onValueChange={(val: "REUSABLE" | "SINGLE_USE") => setFormStockType(val)}>
-                <SelectTrigger className="h-10 rounded-xl text-xs font-bold bg-muted/20">
+                <SelectTrigger className="h-9 rounded-xl text-xs bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08]">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl">
+                <SelectContent className="rounded-xl border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414]">
                   <SelectItem value="REUSABLE" className="text-xs font-medium">
                     <div className="flex items-center gap-2">
-                      <Repeat className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <Repeat className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                       <span>Reusable (1 Link/File untuk Semua Pembeli)</span>
                     </div>
                   </SelectItem>
                   <SelectItem value="SINGLE_USE" className="text-xs font-medium">
                     <div className="flex items-center gap-2">
-                      <Key className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                      <Key className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                       <span>Single Use (1 Akun / 1 Baris Per Pembeli)</span>
                     </div>
                   </SelectItem>
@@ -1116,15 +1214,15 @@ export default function MerchantProductsPage() {
             </div>
 
             {/* Multi-Image Upload (Max 3 Images, Max 3MB/file) */}
-            <div className="space-y-2 pt-2 border-t border-border/60">
+            <div className="space-y-2 pt-2 border-t border-border/60 dark:border-white/[0.06]">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-bold text-muted-foreground">Foto Produk (Maksimal 3 Foto) <span className="text-red-500">*</span></Label>
-                <span className="text-[10px] font-bold text-muted-foreground">{formImages.length}/3 Foto</span>
+                <Label className="text-xs font-semibold text-foreground">Foto Produk (Maksimal 3 Foto) <span className="text-red-500">*</span></Label>
+                <span className="text-[10px] font-semibold text-muted-foreground tabular-nums">{formImages.length}/3 Foto</span>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2.5">
                 {formImages.map((img, idx) => (
-                  <div key={img.id || idx} className="relative h-20 rounded-xl overflow-hidden border border-border group bg-muted shadow-sm">
+                  <div key={img.id || idx} className="relative h-20 rounded-xl overflow-hidden border border-border/70 dark:border-white/[0.08] group bg-neutral-100 dark:bg-[#0F0F0F]">
                     <Image src={img.previewUrl} alt={`Foto ${idx + 1}`} fill className="object-cover" />
                     {idx === 0 && (
                       <span className="absolute bottom-1 left-1 text-[8px] font-extrabold bg-[#00AA5B] text-white px-1.5 py-0.5 rounded shadow">
@@ -1134,7 +1232,7 @@ export default function MerchantProductsPage() {
                     <button
                       type="button"
                       onClick={() => handleRemoveImage(idx)}
-                      className="absolute top-1 right-1 h-5 w-5 rounded-full bg-red-500 text-white flex items-center justify-center shadow-md hover:bg-red-600 transition-colors"
+                      className="absolute top-1 right-1 h-5 w-5 rounded-full bg-red-500 text-white flex items-center justify-center shadow-md hover:bg-red-600 transition-colors cursor-pointer"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1142,7 +1240,7 @@ export default function MerchantProductsPage() {
                 ))}
 
                 {formImages.length < 3 && (
-                  <label className="h-20 rounded-xl border-2 border-dashed border-border hover:border-[#00AA5B] bg-muted/20 hover:bg-[#00AA5B]/5 transition-all flex flex-col items-center justify-center cursor-pointer p-2 text-center">
+                  <label className="h-20 rounded-xl border-2 border-dashed border-border/80 dark:border-white/[0.12] hover:border-[#00AA5B] bg-neutral-50 dark:bg-[#0F0F0F] hover:bg-[#00AA5B]/5 transition-all flex flex-col items-center justify-center cursor-pointer p-2 text-center">
                     <input
                       type="file"
                       accept="image/png, image/jpeg, image/webp"
@@ -1151,26 +1249,24 @@ export default function MerchantProductsPage() {
                       className="hidden"
                     />
                     <Upload className="w-4 h-4 text-muted-foreground mb-1" />
-                    <span className="text-[10px] font-bold text-muted-foreground">Pilih Foto</span>
+                    <span className="text-[10px] font-semibold text-muted-foreground">Pilih Foto</span>
                   </label>
                 )}
               </div>
             </div>
 
             {/* Fitur Varian Produk (Wajib Minimal 1 Varian) */}
-            <div className="space-y-2.5 pt-2 border-t border-border/60">
+            <div className="space-y-2.5 pt-2 border-t border-border/60 dark:border-white/[0.06]">
               <div className="flex items-center justify-between">
-                <div>
-                  <Label className="text-xs font-bold text-[#212121] flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-[#00AA5B]" /> Varian Produk <span className="text-red-500">*</span>
-                  </Label>
-                </div>
+                <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-[#00AA5B]" /> Varian Produk <span className="text-red-500">*</span>
+                </Label>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleAddVariant}
-                  className="h-7 px-2.5 rounded-lg text-[10px] font-bold border-[#00AA5B]/40 text-[#00AA5B] hover:bg-[#00AA5B]/10 gap-1 shrink-0"
+                  className="h-7 px-2.5 rounded-lg text-[11px] font-semibold border-[#00AA5B]/40 text-[#00AA5B] bg-transparent hover:bg-[#00AA5B]/10 gap-1 shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3 h-3" /> Tambah Varian
                 </Button>
@@ -1179,9 +1275,9 @@ export default function MerchantProductsPage() {
               {formVariants.length > 0 && (
                 <div className="space-y-2.5">
                   {formVariants.map((variant, idx) => (
-                    <div key={variant.id || idx} className="p-3.5 rounded-xl border border-border bg-muted/10 space-y-2.5 relative">
+                    <div key={variant.id || idx} className="p-3.5 rounded-xl border border-border/70 dark:border-white/[0.08] bg-[#FAFAFA] dark:bg-[#0F0F0F] space-y-2.5 relative">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-black text-[#00AA5B] bg-[#00AA5B]/10 px-2 py-0.5 rounded-md">
+                        <span className="text-[10px] font-bold text-[#00AA5B] bg-[#00AA5B]/10 px-2 py-0.5 rounded-md">
                           Varian #{idx + 1}
                         </span>
                         {formVariants.length > 1 && (
@@ -1190,7 +1286,7 @@ export default function MerchantProductsPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleRemoveVariant(idx)}
-                            className="h-6 w-6 rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-50"
+                            className="h-6 w-6 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </Button>
@@ -1199,41 +1295,41 @@ export default function MerchantProductsPage() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="space-y-1">
-                          <Label className="text-[10px] font-bold text-muted-foreground">Nama Varian <span className="text-red-500">*</span></Label>
+                          <Label className="text-[11px] font-semibold text-muted-foreground">Nama Varian <span className="text-red-500">*</span></Label>
                           <Input
                             placeholder="Contoh: Default / 1 Bulan / License Pro"
                             value={variant.name}
                             onChange={(e) => handleUpdateVariant(idx, "name", e.target.value)}
-                            className="h-9 rounded-xl text-xs font-medium bg-white border-border"
+                            className="h-9 rounded-xl text-xs bg-white dark:bg-[#141414] border-border/70 dark:border-white/[0.08]"
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-[10px] font-bold text-muted-foreground">Harga Varian (Rp) <span className="text-red-500">*</span></Label>
+                          <Label className="text-[11px] font-semibold text-muted-foreground">Harga Varian (Rp) <span className="text-red-500">*</span></Label>
                           <div className="relative">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">Rp</span>
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-muted-foreground">Rp</span>
                             <Input
                               type="number"
                               placeholder="50000"
                               value={variant.price || ""}
                               onChange={(e) => handleUpdateVariant(idx, "price", e.target.value)}
-                              className="h-9 pl-8 rounded-xl text-xs font-bold bg-white border-border"
+                              className="h-9 pl-8 rounded-xl text-xs font-bold tabular-nums bg-white dark:bg-[#141414] border-border/70 dark:border-white/[0.08]"
                             />
                           </div>
                         </div>
                       </div>
 
                       {formStockType === "REUSABLE" && (
-                        <div className="space-y-1 pt-1.5 border-t border-border/50">
-                          <Label className="text-[10px] font-bold text-muted-foreground flex items-center gap-1">
+                        <div className="space-y-1 pt-2 border-t border-border/50 dark:border-white/[0.06]">
+                          <Label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
                             <Globe className="w-3 h-3 text-[#00AA5B]" /> URL Link File / Data Digital Varian <span className="text-red-500">*</span>
                           </Label>
                           <Input
                             placeholder="https://cdn.marketpoint.id/files/varian-1bulan.zip"
                             value={variant.fileUrl || ""}
                             onChange={(e) => handleUpdateVariant(idx, "fileUrl", e.target.value)}
-                            className="h-9 rounded-xl text-xs font-medium bg-white border-border"
+                            className="h-9 rounded-xl text-xs bg-white dark:bg-[#141414] border-border/70 dark:border-white/[0.08]"
                           />
-                          <p className="text-[9px] text-muted-foreground font-medium">
+                          <p className="text-[10px] text-muted-foreground">
                             Link file digital ini akan diberikan otomatis kepada pembeli varian ini.
                           </p>
                         </div>
@@ -1247,32 +1343,36 @@ export default function MerchantProductsPage() {
             {formStockType === "SINGLE_USE" && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold text-muted-foreground">Daftar Akun / Lisensi (1 Baris = 1 Stok)</Label>
-                  <Badge variant="outline" className="text-[10px] font-bold text-[#00AA5B] border-[#00AA5B]/30">
-                    {formLicenseKeysText.split("\n").map(l => l.trim()).filter(Boolean).length} Stok
+                  <Label className="text-xs font-semibold text-foreground">Daftar Akun / Lisensi (1 Baris = 1 Stok)</Label>
+                  <Badge variant="outline" className="text-[10px] font-bold text-[#00AA5B] border-[#00AA5B]/30 tabular-nums">
+                    {formLicenseKeysText.split("\n").map((l) => l.trim()).filter(Boolean).length} Stok
                   </Badge>
                 </div>
                 <Textarea
                   placeholder={`user1@gmail.com:pass123\nuser2@gmail.com:pass456\nLICENSE-KEY-ABC-123`}
                   value={formLicenseKeysText}
                   onChange={(e) => setFormLicenseKeysText(e.target.value)}
-                  className="min-h-[100px] rounded-xl text-xs font-mono bg-muted/20 resize-y"
+                  className="min-h-[100px] rounded-xl text-xs font-mono bg-neutral-50 dark:bg-[#0F0F0F] border-border/70 dark:border-white/[0.08] resize-y"
                 />
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   Setiap baris akun/lisensi akan diberikan secara eksklusif ke 1 pembeli saja.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t">
-            <Button variant="outline" onClick={() => setShowAddDialog(false)} className="rounded-xl text-xs font-bold">
+          <div className="p-3.5 sm:p-4 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-t border-border/60 dark:border-white/[0.06] shrink-0 flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setShowAddDialog(false)}
+              className="rounded-xl text-xs font-semibold h-9 border-border/70 dark:border-white/[0.08] cursor-pointer"
+            >
               Batal
             </Button>
             <Button
               onClick={handleCreateProduct}
               disabled={isSubmitting || !isFormValid}
-              className="rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white font-bold text-xs gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white font-bold text-xs h-9 gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
               {editingProduct ? "Simpan Perubahan" : "Simpan Produk"}
@@ -1288,31 +1388,31 @@ export default function MerchantProductsPage() {
           if (!open && !isDeletingProduct) setProductToDelete(null);
         }}
       >
-        <DialogContent className="max-w-md rounded-2xl p-6 bg-white">
-          <DialogHeader className="space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-100 flex items-center justify-center text-red-600">
+        <DialogContent className="w-[calc(100%-24px)] max-w-md rounded-2xl p-0 bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] overflow-hidden">
+          <DialogHeader className="p-4 sm:p-5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06] space-y-2 text-left">
+            <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-600 dark:text-red-400">
               <Trash2 className="w-5 h-5" />
             </div>
-            <DialogTitle className="text-base font-black text-[#212121]">
+            <DialogTitle className="text-sm sm:text-base font-headline font-bold text-foreground">
               Hapus Produk Digital?
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground font-medium leading-relaxed">
-              Apakah Anda yakin ingin menghapus produk <span className="font-bold text-[#212121]">"{productToDelete?.title}"</span>? Gambar produk di storage R2 juga akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Apakah Anda yakin ingin menghapus produk <span className="font-bold text-foreground">&quot;{productToDelete?.title}&quot;</span>? Gambar produk di storage R2 juga akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex justify-end gap-2 pt-4 border-t mt-3">
+          <div className="p-3.5 sm:p-4 flex justify-end gap-2">
             <Button
               variant="outline"
               onClick={() => setProductToDelete(null)}
               disabled={isDeletingProduct}
-              className="rounded-xl text-xs font-bold"
+              className="rounded-xl text-xs font-semibold h-9 border-border/70 dark:border-white/[0.08] cursor-pointer"
             >
               Batal
             </Button>
             <Button
               onClick={handleConfirmDelete}
               disabled={isDeletingProduct}
-              className="rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs gap-2 shadow-sm"
+              className="rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs h-9 gap-1.5 shadow-xs cursor-pointer"
             >
               {isDeletingProduct ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
               Hapus Produk
@@ -1326,31 +1426,31 @@ export default function MerchantProductsPage() {
         open={showQuotaExceededDialog}
         onOpenChange={setShowQuotaExceededDialog}
       >
-        <DialogContent className="max-w-md rounded-2xl p-6 bg-white">
-          <DialogHeader className="space-y-2">
-            <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-              <AlertCircle className="w-6 h-6 text-amber-600" />
+        <DialogContent className="w-[calc(100%-24px)] max-w-md rounded-2xl p-0 bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] overflow-hidden">
+          <DialogHeader className="p-4 sm:p-5 bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/60 dark:border-white/[0.06] space-y-2 text-left">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400">
+              <AlertCircle className="w-5 h-5" />
             </div>
-            <DialogTitle className="text-base font-black text-[#212121]">
+            <DialogTitle className="text-sm sm:text-base font-headline font-bold text-foreground">
               Batas Kuota Produk Tercapai
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground font-medium leading-relaxed">
-              Toko Anda saat ini telah mencapai batas maksimal <strong className="text-[#212121]">{maxProductsLimit} produk</strong> pada <strong className="text-[#212121]">Paket {activePlanName}</strong> ({totalProductsCount}/{maxProductsLimit} produk).
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Toko Anda saat ini telah mencapai batas maksimal <strong className="text-foreground">{maxProductsLimit} produk</strong> pada <strong className="text-foreground">Paket {activePlanName}</strong> ({totalProductsCount}/{maxProductsLimit} produk).
               <br /><br />
               Tingkatkan paket toko Anda ke paket lebih tinggi untuk menambah produk tanpa kendala, menikmati biaya komisi lebih rendah, dan fitur eksklusif lainnya.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-4 border-t mt-3">
+          <div className="p-3.5 sm:p-4 flex flex-col-reverse sm:flex-row justify-end gap-2">
             <Button
               variant="outline"
               onClick={() => setShowQuotaExceededDialog(false)}
-              className="rounded-xl text-xs font-bold h-9"
+              className="rounded-xl text-xs font-semibold h-9 border-border/70 dark:border-white/[0.08] cursor-pointer"
             >
               Nanti Saja
             </Button>
             <Link href="/my-shop/subscription" onClick={() => setShowQuotaExceededDialog(false)}>
               <Button
-                className="w-full sm:w-auto rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white font-bold text-xs gap-1.5 shadow-sm h-9"
+                className="w-full sm:w-auto rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white font-bold text-xs gap-1.5 shadow-xs h-9 cursor-pointer"
               >
                 <Crown className="w-3.5 h-3.5" />
                 Upgrade Plan Toko

@@ -107,8 +107,8 @@ export async function GET(req: Request) {
       query(`
         SELECT
           shop_id AS "shopId",
-          COUNT(id)::int AS "totalOrders",
-          COALESCE(SUM(CASE WHEN status IN ('PAID', 'SETTLED') THEN COALESCE(net_amount, total_amount) ELSE 0 END), 0)::numeric AS "totalRevenue"
+          COUNT(CASE WHEN UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED') THEN 1 END)::int AS "totalOrders",
+          COALESCE(SUM(CASE WHEN UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED') THEN COALESCE(net_amount, total_amount) ELSE 0 END), 0)::numeric AS "totalRevenue"
         FROM transactions
         WHERE shop_id IS NOT NULL
         GROUP BY shop_id
@@ -271,7 +271,16 @@ export async function PATCH(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { shopId, status, isVerified, isOfficial } = body;
+    const {
+      shopId,
+      status,
+      isVerified,
+      isOfficial,
+      settlementPartnerApproved,
+      isRiskRestricted,
+      settlementDaysOverride,
+      riskNote,
+    } = body;
 
     if (!shopId) {
       return NextResponse.json({ success: false, error: "shopId wajib diisi." }, { status: 400 });
@@ -299,6 +308,28 @@ export async function PATCH(req: Request) {
       fields.isOfficial = { booleanValue: isOfficial };
       fields.official = { booleanValue: isOfficial };
       fields.isOfficialStore = { booleanValue: isOfficial };
+    }
+    if (typeof settlementPartnerApproved === "boolean") {
+      updateMasks.push("settlementPartnerApproved", "isOfficialPartner");
+      fields.settlementPartnerApproved = { booleanValue: settlementPartnerApproved };
+      fields.isOfficialPartner = { booleanValue: settlementPartnerApproved };
+    }
+    if (typeof isRiskRestricted === "boolean") {
+      updateMasks.push("isRiskRestricted");
+      fields.isRiskRestricted = { booleanValue: isRiskRestricted };
+    }
+    if (settlementDaysOverride !== undefined) {
+      updateMasks.push("settlementDaysOverride");
+      const parsedDays = Number(settlementDaysOverride);
+      if (settlementDaysOverride === null || !parsedDays || parsedDays < 2) {
+        fields.settlementDaysOverride = { nullValue: null };
+      } else {
+        fields.settlementDaysOverride = { integerValue: String(Math.min(60, Math.round(parsedDays))) };
+      }
+    }
+    if (typeof riskNote === "string") {
+      updateMasks.push("riskNote");
+      fields.riskNote = { stringValue: riskNote.trim() };
     }
 
     const patchUrl = new URL(

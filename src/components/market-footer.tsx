@@ -10,7 +10,7 @@ export function MarketFooter() {
     beli: [
       { label: "Top Up & Tagihan", href: "/topup" },
       { label: "Promo & Voucher", href: "/promo" },
-      { label: "MarketPoint Deals", href: "/deals" },
+      { label: "MarketPointID Deals", href: "/deals" },
       { label: "MarketPointID API", href: "/documentations" },
     ],
     jual: [

@@ -75,8 +75,21 @@ export function MobileFlashSaleSection({
       <div className="rounded-2xl overflow-hidden bg-gradient-to-b from-[#F43F5E] via-[#FB617F] to-[#FDA4AF] p-3 space-y-2.5 shadow-xs">
         {/* Header Row */}
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="text-[15px] font-extrabold text-white tracking-tight leading-tight">
-            Flash Sale Hari Ini
+          <h2 className="inline-flex items-center gap-1.5 text-white leading-none">
+            <span className="inline-flex items-center font-black italic text-[16px] tracking-wide uppercase drop-shadow-xs">
+              <span>F</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/assets/icon/bolt.gif"
+                alt="L"
+                className="w-4 h-4 -mx-0.5 object-contain shrink-0"
+              />
+              <span>ASH</span>
+              <span className="ml-1 font-extrabold not-italic text-amber-200">SALE</span>
+            </span>
+            <span className="text-[12.5px] font-semibold text-white/95 tracking-tight">
+              Hari Ini
+            </span>
           </h2>
           <Link
             href="/deals"

@@ -16,9 +16,9 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export function CheckoutLoadingSkeleton() {
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-body text-[#212121]">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0A0A0A] flex flex-col font-body text-[#212121] dark:text-slate-100">
       {/* Top Header Skeleton */}
-      <header className="sticky top-0 z-40 bg-white border-b border-border shadow-2xs">
+      <header className="sticky top-0 z-40 bg-white dark:bg-[#111111] border-b border-slate-200/80 dark:border-white/[0.07] shadow-2xs">
         <div className="max-w-screen-xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Skeleton className="h-9 w-9 rounded-xl" />
@@ -36,13 +36,13 @@ export function CheckoutLoadingSkeleton() {
       {/* Main Skeleton Grid */}
       <main className="flex-1 max-w-screen-xl mx-auto px-4 py-6 md:py-8 w-full">
         {/* Animated Top Loading Bar Indicator */}
-        <div className="mb-6 flex items-center justify-between bg-white p-3.5 sm:p-4 rounded-2xl border border-border/70 shadow-2xs">
+        <div className="mb-6 flex items-center justify-between bg-white dark:bg-[#141414] p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-white/[0.07] shadow-2xs">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-xl bg-[#00AA5B]/10 flex items-center justify-center shrink-0">
               <Loader2 className="w-4 h-4 text-[#00AA5B] animate-spin" />
             </div>
             <div>
-              <p className="text-xs sm:text-sm font-extrabold text-[#212121]">Menyiapkan Checkout</p>
+              <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">Menyiapkan Checkout</p>
               <p className="text-[10px] sm:text-xs text-muted-foreground">
                 Memverifikasi ketersediaan produk dan saluran pembayaran resmi...
               </p>
@@ -59,8 +59,8 @@ export function CheckoutLoadingSkeleton() {
           <div className="lg:col-span-8 space-y-6">
 
             {/* CARD 1: DATA PEMBELI & DETAIL PESANAN SKELETON */}
-            <Card className="border-border bg-white rounded-2xl shadow-2xs overflow-hidden">
-              <div className="p-4 sm:p-5 border-b border-border/60 bg-slate-50/50 flex items-center justify-between">
+            <Card className="border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-[#141414] rounded-2xl shadow-2xs overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02] flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <User className="w-4 h-4 text-[#00AA5B]/70" />
                   <Skeleton className="h-4 w-48 rounded" />

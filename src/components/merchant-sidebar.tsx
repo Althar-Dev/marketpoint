@@ -281,8 +281,8 @@ export function MerchantSidebar() {
                             setShowUpgradeModal(true);
                           }}
                           className={cn(
-                            "flex items-center justify-between px-3 py-1.5 transition-colors cursor-pointer group/item hover:bg-amber-50/50",
-                            isActive ? "text-[#00AA5B] bg-[#00AA5B]/5" : "text-muted-foreground hover:text-foreground"
+                            "flex items-center justify-between px-3 py-1.5 transition-colors cursor-pointer group/item hover:bg-amber-50/50 dark:hover:bg-amber-500/10",
+                            isActive ? "text-[#00AA5B] bg-[#00AA5B]/10" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -292,7 +292,7 @@ export function MerchantSidebar() {
                           {state !== "collapsed" && (
                             <span
                               title="Terkunci - Klik untuk Upgrade Plan"
-                              className="flex items-center justify-center w-4 h-4 rounded-md bg-amber-50 border border-amber-200/80 text-amber-600 shrink-0 shadow-2xs group-hover/item:border-amber-300 group-hover/item:scale-105 transition-transform"
+                              className="flex items-center justify-center w-4 h-4 rounded-md bg-amber-50 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-500/30 text-amber-600 dark:text-amber-400 shrink-0 shadow-2xs group-hover/item:border-amber-300 group-hover/item:scale-105 transition-transform"
                             >
                               <Lock className="w-2.5 h-2.5 stroke-[2.5]" />
                             </span>
@@ -348,7 +348,7 @@ export function MerchantSidebar() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <div className="mt-3 p-2 rounded-xl bg-muted/40 hover:bg-muted/70 border border-border flex items-center gap-2 cursor-pointer transition-all group">
-                  <div className="h-7 w-7 rounded-md border border-white overflow-hidden relative shrink-0">
+                  <div className="h-7 w-7 rounded-md border border-white dark:border-white/15 overflow-hidden relative shrink-0">
                     {shop.logoUrl ? (
                       <Image src={shop.logoUrl} alt={shop.name} fill className="object-cover" />
                     ) : (

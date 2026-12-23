@@ -1,12 +1,15 @@
 import {
   doc,
   setDoc,
+  deleteDoc,
+  writeBatch,
   collection,
   addDoc,
   query,
   orderBy,
   onSnapshot,
   serverTimestamp,
+  Timestamp,
   getDoc,
   getDocs,
   updateDoc,
@@ -59,7 +62,20 @@ export interface ChatThread {
   lastMessageAt?: any;
   unreadByShop?: number;
   unreadByBuyer?: number;
+  hiddenByBuyer?: boolean;
+  hiddenByShop?: boolean;
+  deletedByBuyerAt?: any;
+  deletedByShopAt?: any;
   createdAt?: any;
+}
+
+function getTimestampMs(ts: any): number {
+  if (!ts) return 0;
+  if (typeof ts.toMillis === "function") return ts.toMillis();
+  if (typeof ts.seconds === "number") return ts.seconds * 1000;
+  if (typeof ts === "number") return ts;
+  const parsed = new Date(ts).getTime();
+  return isNaN(parsed) ? 0 : parsed;
 }
 
 export const QUICK_TEMPLATES = [
@@ -115,6 +131,8 @@ export async function sendChatMessage(
       lastMessageAt: serverTimestamp(),
       unreadByShop: params.senderRole === "BUYER" ? increment(1) : 0,
       unreadByBuyer: params.senderRole === "SELLER" ? increment(1) : 0,
+      hiddenByBuyer: false,
+      hiddenByShop: false,
       updatedAt: serverTimestamp(),
     },
     { merge: true }
@@ -150,17 +168,25 @@ export function subscribeToChatMessages(
   db: Firestore,
   chatId: string,
   onUpdate: (messages: ChatMessage[]) => void,
-  onError?: (err: any) => void
+  onError?: (err: any) => void,
+  afterTimestamp?: any
 ) {
   const messagesRef = collection(db, "chats", chatId, "messages");
   const q = query(messagesRef, orderBy("createdAt", "asc"), limit(100));
+  const cutoffMs = getTimestampMs(afterTimestamp);
 
   return onSnapshot(
     q,
     (snapshot) => {
       const list: ChatMessage[] = [];
       snapshot.forEach((d) => {
-        list.push({ id: d.id, ...d.data() } as ChatMessage);
+        const msg = { id: d.id, ...d.data() } as ChatMessage;
+        if (cutoffMs > 0) {
+          const msgMs = getTimestampMs(msg.createdAt);
+          // Keep newly pending local messages (msgMs === 0) and messages strictly after cutoff
+          if (msgMs > 0 && msgMs <= cutoffMs) return;
+        }
+        list.push(msg);
       });
       onUpdate(list);
     },
@@ -184,13 +210,11 @@ export function subscribeToShopChats(
     (snapshot) => {
       const list: ChatThread[] = [];
       snapshot.forEach((d) => {
-        list.push({ id: d.id, ...d.data() } as ChatThread);
+        const thread = { id: d.id, ...d.data() } as ChatThread;
+        if (thread.hiddenByShop) return;
+        list.push(thread);
       });
-      list.sort((a, b) => {
-        const timeA = a.lastMessageAt?.toMillis ? a.lastMessageAt.toMillis() : (a.lastMessageAt?.seconds ? a.lastMessageAt.seconds * 1000 : 0);
-        const timeB = b.lastMessageAt?.toMillis ? b.lastMessageAt.toMillis() : (b.lastMessageAt?.seconds ? b.lastMessageAt.seconds * 1000 : 0);
-        return timeB - timeA;
-      });
+      list.sort((a, b) => getTimestampMs(b.lastMessageAt) - getTimestampMs(a.lastMessageAt));
       onUpdate(list);
     },
     (err) => {
@@ -202,7 +226,9 @@ export function subscribeToShopChats(
 export async function markChatReadByShop(db: Firestore, chatId: string) {
   try {
     const chatRef = doc(db, "chats", chatId);
-    await setDoc(chatRef, { unreadByShop: 0 }, { merge: true });
+    const snapDoc = await getDoc(chatRef);
+    if (!snapDoc.exists()) return;
+    await updateDoc(chatRef, { unreadByShop: 0 });
 
     // Mark unread messages sent by BUYER as read
     const messagesRef = collection(db, "chats", chatId, "messages");
@@ -212,6 +238,17 @@ export async function markChatReadByShop(db: Firestore, chatId: string) {
     await Promise.all(batchUpdates);
   } catch (err) {
     console.warn("markChatReadByShop error:", err);
+  }
+}
+
+export async function markChatUnreadByShop(db: Firestore, chatId: string) {
+  try {
+    const chatRef = doc(db, "chats", chatId);
+    const snapDoc = await getDoc(chatRef);
+    if (!snapDoc.exists()) return;
+    await updateDoc(chatRef, { unreadByShop: 1 });
+  } catch (err) {
+    console.warn("markChatUnreadByShop error:", err);
   }
 }
 
@@ -228,13 +265,11 @@ export function subscribeToBuyerChats(
     (snapshot) => {
       const list: ChatThread[] = [];
       snapshot.forEach((d) => {
-        list.push({ id: d.id, ...d.data() } as ChatThread);
+        const thread = { id: d.id, ...d.data() } as ChatThread;
+        if (thread.hiddenByBuyer) return;
+        list.push(thread);
       });
-      list.sort((a, b) => {
-        const timeA = a.lastMessageAt?.toMillis ? a.lastMessageAt.toMillis() : (a.lastMessageAt?.seconds ? a.lastMessageAt.seconds * 1000 : 0);
-        const timeB = b.lastMessageAt?.toMillis ? b.lastMessageAt.toMillis() : (b.lastMessageAt?.seconds ? b.lastMessageAt.seconds * 1000 : 0);
-        return timeB - timeA;
-      });
+      list.sort((a, b) => getTimestampMs(b.lastMessageAt) - getTimestampMs(a.lastMessageAt));
       onUpdate(list);
     },
     (err) => {
@@ -246,7 +281,9 @@ export function subscribeToBuyerChats(
 export async function markChatReadByBuyer(db: Firestore, chatId: string) {
   try {
     const chatRef = doc(db, "chats", chatId);
-    await setDoc(chatRef, { unreadByBuyer: 0 }, { merge: true });
+    const snapDoc = await getDoc(chatRef);
+    if (!snapDoc.exists()) return;
+    await updateDoc(chatRef, { unreadByBuyer: 0 });
 
     // Mark unread messages sent by SELLER as read
     const messagesRef = collection(db, "chats", chatId, "messages");
@@ -257,6 +294,84 @@ export async function markChatReadByBuyer(db: Firestore, chatId: string) {
   } catch (err) {
     console.warn("markChatReadByBuyer error:", err);
   }
+}
+
+export async function deleteChatMessage(
+  db: Firestore,
+  chatId: string,
+  messageId: string
+) {
+  const msgRef = doc(db, "chats", chatId, "messages", messageId);
+  await deleteDoc(msgRef);
+
+  // Sync parent thread's lastMessage with the newest remaining message
+  try {
+    const chatRef = doc(db, "chats", chatId);
+    const messagesRef = collection(db, "chats", chatId, "messages");
+    const latestSnap = await getDocs(
+      query(messagesRef, orderBy("createdAt", "desc"), limit(1))
+    );
+
+    if (!latestSnap.empty) {
+      const latest = latestSnap.docs[0].data();
+      await updateDoc(chatRef, {
+        lastMessage: latest.text || "",
+        lastMessageAt: latest.createdAt || serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(chatRef, {
+        lastMessage: "",
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    console.warn("deleteChatMessage sync error:", err);
+  }
+}
+
+export async function deleteChatThread(
+  db: Firestore,
+  chatId: string,
+  role?: "BUYER" | "SELLER"
+) {
+  const chatRef = doc(db, "chats", chatId);
+
+  // Per-side soft delete (like WhatsApp/Tokopedia): only hides & clears history for the deleting party
+  if (role === "BUYER") {
+    const snap = await getDoc(chatRef);
+    if (!snap.exists()) return;
+    await updateDoc(chatRef, {
+      hiddenByBuyer: true,
+      deletedByBuyerAt: Timestamp.now(),
+      unreadByBuyer: 0,
+    });
+    return;
+  }
+
+  if (role === "SELLER") {
+    const snap = await getDoc(chatRef);
+    if (!snap.exists()) return;
+    await updateDoc(chatRef, {
+      hiddenByShop: true,
+      deletedByShopAt: Timestamp.now(),
+      unreadByShop: 0,
+    });
+    return;
+  }
+
+  // Fallback hard delete if no role specified
+  const messagesRef = collection(db, "chats", chatId, "messages");
+  const snap = await getDocs(messagesRef);
+
+  const docs = snap.docs;
+  for (let i = 0; i < docs.length; i += 450) {
+    const batch = writeBatch(db);
+    docs.slice(i, i + 450).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+
+  await deleteDoc(chatRef);
 }
 
 

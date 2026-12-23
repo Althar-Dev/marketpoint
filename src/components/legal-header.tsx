@@ -30,13 +30,14 @@ export function LegalHeader({ title, badge = "Legal & Policies" }: LegalHeaderPr
   const navLinks = [
     { label: "Blog", href: "/blog", active: pathname === "/blog" },
     { label: "Tentang Kami", href: "/about", active: pathname === "/about" },
+    { label: "Sistem Rekber", href: "/rekber", active: pathname === "/rekber" },
     { label: "Syarat & Ketentuan", href: "/terms", active: pathname === "/terms" },
     { label: "Kebijakan Privasi", href: "/privacy", active: pathname === "/privacy" },
     { label: "Pusat Bantuan", href: "/support", active: pathname === "/support" },
   ];
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-border/70 shadow-2xs">
+    <header className="sticky top-0 z-50 w-full bg-white/95 dark:bg-[#111111]/95 backdrop-blur-md border-b border-border/70 dark:border-white/[0.07] shadow-2xs">
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         
         {/* Brand Logo & Context Badge */}

@@ -30,6 +30,7 @@ const VALID_ADMIN_PATHS = new Set([
   "/admin/settings",
   "/admin/shops",
   "/admin/topup",
+  "/admin/withdrawals",
   "/admin/transactions",
   "/admin/users",
   "/admin/wa-bot",
@@ -76,31 +77,31 @@ export default function AdminLayout({
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center relative overflow-hidden font-body">
+      <div className="min-h-screen bg-white dark:bg-[#0A0A0A] flex flex-col items-center justify-center relative overflow-hidden font-body">
         {/* Subtil Background Grid - Green theme */}
-        <div className="absolute inset-0 z-0 opacity-[0.02]" 
-             style={{ backgroundImage: `radial-gradient(#00AA5B 0.5px, transparent 0.5px)`, backgroundSize: '24px 24px' }}>
-        </div>
-        
+        <div
+          className="absolute inset-0 z-0 opacity-[0.03]"
+          style={{ backgroundImage: `radial-gradient(#00AA5B 0.5px, transparent 0.5px)`, backgroundSize: "24px 24px" }}
+        />
+
         {/* Central Content */}
         <div className="relative z-10 flex flex-col items-center">
-          {/* Logo Section */}
           <div className="mb-4 animate-in fade-in zoom-in-95 duration-700">
-             <img 
-               src="/assets/img/logo.png" 
-               alt="MarketPointID" 
-               className="h-9 md:h-11 w-auto object-contain"
-             />
+            <img
+              src="/assets/img/logo.png"
+              alt="MarketPointID"
+              className="h-9 md:h-11 w-auto object-contain"
+            />
           </div>
-          
-          {/* Custom Bouncing Underline - Green theme */}
+
           <div className="w-14 md:w-20 h-[2px] bg-[#00AA5B]/15 rounded-full overflow-hidden relative">
-             <div className="absolute top-0 h-full bg-[#00AA5B] w-6 rounded-full animate-loading-bounce"></div>
+            <div className="absolute top-0 h-full bg-[#00AA5B] w-6 rounded-full animate-loading-bounce" />
           </div>
-          
-          {/* Micro Typography */}
-          <div className="mt-5 flex flex-col items-center gap-1 opacity-40">
-             <span className="text-[8px] md:text-[9px] tracking-[0.2em] text-[#2E3137] font-semibold uppercase">Verifikasi Admin</span>
+
+          <div className="mt-5 flex flex-col items-center gap-1 opacity-50">
+            <span className="text-[8px] md:text-[9px] tracking-[0.2em] text-foreground font-semibold uppercase">
+              Verifikasi Admin
+            </span>
           </div>
         </div>
 
@@ -127,11 +128,14 @@ export default function AdminLayout({
 
   return (
     <SidebarProvider defaultOpen={true}>
-      <div className="flex min-h-screen w-full bg-[#F9FAFB]">
+      <div
+        data-admin-shell="true"
+        className="flex min-h-screen w-full bg-white dark:bg-[#0A0A0A] text-foreground"
+      >
         <AdminSidebar />
-        <SidebarInset className="flex flex-col min-w-0 flex-1">
+        <SidebarInset className="flex flex-col min-w-0 flex-1 bg-white dark:bg-[#0A0A0A]">
           <AdminHeader />
-          <div className="flex-1 overflow-y-auto no-scrollbar">
+          <div className="flex-1 overflow-y-auto no-scrollbar bg-white dark:bg-[#0A0A0A]">
             {children}
           </div>
         </SidebarInset>

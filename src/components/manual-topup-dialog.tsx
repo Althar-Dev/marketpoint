@@ -258,7 +258,7 @@ export function ManualTopUpDialog({
                     Top Up Saldo Manual
                   </DialogTitle>
                   <DialogDescription className="text-xs text-slate-500">
-                    Transfer langsung ke rekening resmi MarketPoint & konfirmasi via WhatsApp.
+                    Transfer langsung ke rekening resmi MarketPointID & konfirmasi via WhatsApp.
                   </DialogDescription>
                 </div>
               </div>

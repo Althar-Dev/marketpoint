@@ -605,7 +605,7 @@ export default function DigiFlazzMarkupPage() {
 
   if (loading) {
     return (
-      <div className="p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
+      <div className="p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 max-w-7xl mx-auto min-h-screen bg-white dark:bg-[#0A0A0A]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <Skeleton className="h-6 w-48 sm:w-60 rounded-md" />
@@ -642,7 +642,7 @@ export default function DigiFlazzMarkupPage() {
   }
 
   return (
-    <div className="p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 max-w-7xl mx-auto">
+    <div className="p-3.5 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 max-w-7xl mx-auto min-h-screen bg-white dark:bg-[#0A0A0A]">
       {/* Top Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
@@ -1082,7 +1082,7 @@ export default function DigiFlazzMarkupPage() {
                         type="button"
                         onClick={() => setBrandSelectFilter("all")}
                         className={cn(
-                          "px-1.5 py-0.2 rounded text-[9px] font-bold transition-all",
+                          "px-1.5 py-0.5 rounded text-[9px] font-bold transition-all",
                           brandSelectFilter === "all"
                             ? "bg-slate-800 text-white"
                             : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -1094,7 +1094,7 @@ export default function DigiFlazzMarkupPage() {
                         type="button"
                         onClick={() => setBrandSelectFilter("unmarked")}
                         className={cn(
-                          "px-1.5 py-0.2 rounded text-[9px] font-bold transition-all",
+                          "px-1.5 py-0.5 rounded text-[9px] font-bold transition-all",
                           brandSelectFilter === "unmarked"
                             ? "bg-amber-600 text-white"
                             : "bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
@@ -1106,7 +1106,7 @@ export default function DigiFlazzMarkupPage() {
                         type="button"
                         onClick={() => setBrandSelectFilter("marked")}
                         className={cn(
-                          "px-1.5 py-0.2 rounded text-[9px] font-bold transition-all",
+                          "px-1.5 py-0.5 rounded text-[9px] font-bold transition-all",
                           brandSelectFilter === "marked"
                             ? "bg-emerald-600 text-white"
                             : "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
@@ -1275,13 +1275,13 @@ export default function DigiFlazzMarkupPage() {
                         const status = getCategoryMarkupStatus(productFilterCat);
                         if (status?.isMarked) {
                           return (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300">
                               {status.label}
                             </span>
                           );
                         }
                         return (
-                          <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-800 font-bold border border-amber-300">
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold border border-amber-300">
                             {status?.shortLabel || "Belum Dimarkup"}
                           </span>
                         );
@@ -1344,13 +1344,13 @@ export default function DigiFlazzMarkupPage() {
                         const status = getBrandMarkupStatus(productFilterBrand, productFilterCat);
                         if (status?.isMarked) {
                           return (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300 shrink-0">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300 shrink-0">
                               {status.label}
                             </span>
                           );
                         }
                         return (
-                          <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-800 font-bold border border-amber-300 shrink-0">
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold border border-amber-300 shrink-0">
                             {status?.shortLabel || "Belum Dimarkup"}
                           </span>
                         );
@@ -1881,7 +1881,7 @@ export default function DigiFlazzMarkupPage() {
                                   )}
                                 </div>
                                 <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                  <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">
                                     Belum Dimarkup Khusus
                                   </span>
                                   <span className="text-[10px] text-slate-500 font-medium">
@@ -2020,7 +2020,7 @@ export default function DigiFlazzMarkupPage() {
                                     )}
                                   </div>
                                   <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                    <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                    <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-200">
                                       Belum Dimarkup Khusus
                                     </span>
                                     <span className="text-[10px] text-slate-500 font-medium">

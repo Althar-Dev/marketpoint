@@ -128,16 +128,36 @@ export default function MerchantFlashSalePage() {
   const [shopProducts, setShopProducts] = useState<any[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
 
+  const [shopTransactions, setShopTransactions] = useState<any[]>([]);
+
   useEffect(() => {
-    if (user?.uid) {
-      fetchShopProducts(user.uid);
-    }
-  }, [user]);
+    const activeShopId = shop?.id || user?.uid;
+    if (!activeShopId) return;
+    fetchShopProducts(activeShopId);
+
+    // Fetch real-time paid shop transactions to compute accurate Flash Sale sold counts
+    fetch(`/api/transactions?shopId=${encodeURIComponent(activeShopId)}&limit=500`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && Array.isArray(data.transactions)) {
+          const paid = data.transactions.filter((t: any) => {
+            const st = String(t.status || "").toUpperCase();
+            const cat = String(t.paymentCategory || t.payment_category || "").toUpperCase();
+            return (
+              ["PAID", "SETTLED", "COMPLETED", "SUCCESS", "DELIVERED"].includes(st) &&
+              cat !== "MANUAL_TRANSFER"
+            );
+          });
+          setShopTransactions(paid);
+        }
+      })
+      .catch(() => {});
+  }, [shop?.id, user?.uid]);
 
   const fetchShopProducts = async (sId: string) => {
     setLoadingProducts(true);
     try {
-      const res = await fetch(`/api/products?shopId=${sId}`);
+      const res = await fetch(`/api/products?shopId=${encodeURIComponent(sId)}`);
       const data = await res.json();
       if (res.ok && Array.isArray(data.products)) {
         setShopProducts(data.products);
@@ -149,17 +169,45 @@ export default function MerchantFlashSalePage() {
     }
   };
 
-  // Sessions list derived from shop doc
+  // Sessions list derived from shop doc, enriched with real-time PostgreSQL sold counts
   const sessions: FlashSaleSession[] = useMemo(() => {
     if (Array.isArray(shop?.flashSales)) {
-      return (shop.flashSales as FlashSaleSession[]).sort((a, b) => {
-        const timeA = new Date(a.startTime).getTime();
-        const timeB = new Date(b.startTime).getTime();
-        return timeB - timeA;
-      });
+      return (shop.flashSales as FlashSaleSession[])
+        .map((s) => {
+          const startMs = new Date(s.startTime).getTime();
+          const endMs = new Date(s.endTime).getTime();
+          const enrichedProducts = Array.isArray(s.products)
+            ? s.products.map((p) => {
+                const pgSold = shopTransactions.reduce((acc, t) => {
+                  const txProdId = String(t.productId || t.product_id || "");
+                  if (txProdId !== String(p.productId)) return acc;
+                  const txMs = new Date(t.createdAt || t.created_at || "").getTime();
+                  if (!isNaN(txMs) && txMs >= startMs && txMs <= endMs) {
+                    return acc + Math.max(1, Number(t.quantity || 1));
+                  }
+                  return acc;
+                }, 0);
+                const quota = Number(p.quota || 0);
+                const mergedSold = Math.max(Number(p.sold || 0), pgSold);
+                return {
+                  ...p,
+                  sold: quota > 0 ? Math.min(quota, mergedSold) : mergedSold,
+                };
+              })
+            : [];
+          return {
+            ...s,
+            products: enrichedProducts,
+          };
+        })
+        .sort((a, b) => {
+          const timeA = new Date(a.startTime).getTime();
+          const timeB = new Date(b.startTime).getTime();
+          return timeB - timeA;
+        });
     }
     return [];
-  }, [shop?.flashSales]);
+  }, [shop?.flashSales, shopTransactions]);
 
   // Filter & Search states
   const [searchQuery, setSearchQuery] = useState("");
@@ -599,148 +647,130 @@ export default function MerchantFlashSalePage() {
   }
 
   return (
-    <main className="flex-1 p-4 md:p-6 lg:p-8 bg-[#F9FAFB] min-h-screen">
-      <div className="max-w-screen-xl mx-auto space-y-6">
+    <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A] min-h-screen">
+      <div className="max-w-screen-xl mx-auto space-y-5 sm:space-y-6">
 
         {/* Header Section */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="hidden sm:flex flex-col">
-            <h1 className="text-xl font-extrabold tracking-tight text-[#212121] flex items-center gap-2">
-              <Zap className="w-5 h-5 text-amber-500 fill-amber-500" /> Flash Sale Toko
+            <h1 className="font-headline text-xl font-extrabold tracking-tight text-[#212121] dark:text-white">
+              Flash Sale Toko
             </h1>
-            <p className="text-xs text-muted-foreground mt-0.5 font-medium">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Dongkrak transaksi dan trafik toko dengan promo harga coret waktu terbatas.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-border/60 text-xs font-semibold text-slate-700 shadow-2xs">
-              <Flame className="w-3.5 h-3.5 text-red-500" />
-              <span>Batas Produk:</span>
-              <span className="font-extrabold text-[#00AA5B]">
+          <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#141414] border border-border/70 dark:border-white/10 text-[11px] sm:text-xs font-semibold text-foreground">
+              <Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+              <span className="text-muted-foreground">Batas:</span>
+              <span className="font-extrabold text-[#00AA5B] tabular-nums">
                 {subInfo.maxFlashSaleProducts === -1
                   ? "Unlimited"
-                  : subInfo.maxFlashSaleProducts === 0
-                    ? "Nonaktif (Paket Free)"
-                    : `${subInfo.maxFlashSaleProducts} Produk / Sesi`}
+                  : `${subInfo.maxFlashSaleProducts} Produk / Sesi`}
               </span>
             </div>
 
             <Button
               onClick={handleOpenCreate}
-              className="h-10 px-5 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-extrabold text-white text-xs gap-2 shadow-md shadow-[#00AA5B]/20 transition-transform active:scale-95"
+              className="h-9 px-4 sm:px-5 rounded-xl bg-[#00AA5B] hover:bg-[#009950] font-bold text-white text-xs gap-1.5 shadow-sm shadow-[#00AA5B]/20 cursor-pointer shrink-0"
             >
-              <Plus className="w-4 h-4 stroke-[3]" /> Buat Flash Sale Baru
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Buat Flash Sale</span>
             </Button>
           </div>
         </div>
 
-        {/* Upgrade Alert Banner if flash sale feature not allowed or 0 limit */}
-        {(!subInfo.flashSaleAllowed || subInfo.maxFlashSaleProducts === 0) && (
-          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-between gap-3 text-xs text-amber-900 shadow-2xs">
-            <div className="flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>
-                Toko Anda saat ini menggunakan paket <strong>{subInfo.planName}</strong> yang belum mendukung event Flash Sale toko.
-              </span>
-            </div>
-            <a
-              href="/my-shop/subscription"
-              className="shrink-0 font-bold text-amber-800 hover:underline flex items-center gap-1 bg-white px-3 py-1.5 rounded-lg border border-amber-200 shadow-2xs"
-            >
-              <Crown className="w-3.5 h-3.5 text-amber-600" /> Upgrade Plan
-            </a>
-          </div>
-        )}
-
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {[
             {
               label: "Total Sesi",
               value: stats.total,
               icon: Zap,
               color: "text-amber-500",
-              bg: "bg-amber-50",
+              bg: "bg-amber-500/10 border-amber-500/20",
             },
             {
               label: "Sedang Berjalan",
               value: stats.ongoing,
               icon: Flame,
-              color: "text-rose-600",
-              bg: "bg-rose-50",
+              color: "text-rose-500",
+              bg: "bg-rose-500/10 border-rose-500/20",
             },
             {
               label: "Produk Promo",
               value: `${stats.totalItems} Produk`,
               icon: Package,
               color: "text-[#00AA5B]",
-              bg: "bg-emerald-50",
+              bg: "bg-[#00AA5B]/10 border-[#00AA5B]/20",
             },
             {
               label: "Total Terjual",
               value: `${stats.totalSold} Item`,
               icon: ShoppingBag,
-              color: "text-purple-600",
-              bg: "bg-purple-50",
+              color: "text-purple-500",
+              bg: "bg-purple-500/10 border-purple-500/20",
             },
           ].map((stat, idx) => (
             <Card
               key={idx}
-              className="border-border border-[1.5px] shadow-2xs rounded-2xl bg-white overflow-hidden"
+              className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden"
             >
-              <CardContent className="p-4 flex flex-col justify-between h-full space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className={cn("p-2 rounded-xl", stat.bg)}>
-                    <stat.icon className={cn("w-4 h-4", stat.color)} />
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase whitespace-nowrap truncate">
+              <CardContent className="p-3.5 sm:p-5 flex flex-col justify-between h-full space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold text-muted-foreground tracking-wider uppercase truncate">
                     {stat.label}
                   </p>
-                  <p className="text-lg sm:text-xl font-black text-[#212121] tracking-tight mt-0.5 whitespace-nowrap truncate">
-                    {stat.value}
-                  </p>
+                  <div className={cn("w-7 h-7 sm:w-8 sm:h-8 rounded-xl border flex items-center justify-center shrink-0", stat.bg)}>
+                    <stat.icon className={cn("w-3.5 h-3.5 sm:w-4 sm:h-4", stat.color)} />
+                  </div>
                 </div>
+                <p className="text-base sm:text-xl font-black text-[#212121] dark:text-white tracking-tight tabular-nums truncate">
+                  {stat.value}
+                </p>
               </CardContent>
             </Card>
           ))}
         </div>
 
-        {/* List Section (Search, Filter, & Table integrated into single Card) */}
-        <Card className="border-border border-[1.5px] shadow-sm rounded-2xl bg-white overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-border/70 bg-[#F8FAFC]/60 space-y-3.5">
-            <div className="flex items-center justify-between">
+        {/* List Section (Search, Filter, Mobile Cards & Desktop Table) */}
+        <Card className="border border-border/70 dark:border-white/[0.08] shadow-xs rounded-2xl bg-white dark:bg-[#141414] overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-border/50 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] space-y-3">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Flame className="w-4 h-4 text-rose-500" />
-                <h2 className="text-xs sm:text-sm font-extrabold text-[#2E3137]">
-                  Daftar Sesi Flash Sale ({filteredSessions.length})
+                <h2 className="text-xs sm:text-sm font-extrabold text-[#212121] dark:text-white">
+                  Daftar Sesi Flash Sale
                 </h2>
+                <Badge variant="secondary" className="bg-rose-500/10 text-rose-500 border-none text-[10px] font-bold">
+                  {filteredSessions.length}
+                </Badge>
               </div>
               {filteredSessions.length > 0 && (
-                <span className="text-[11px] font-semibold text-muted-foreground hidden sm:inline">
+                <span className="text-[11px] text-muted-foreground hidden sm:inline">
                   Kelola jadwal promo, kuota stok, dan diskon flash sale toko
                 </span>
               )}
             </div>
 
             {/* Integrated Search & Filter Controls */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-0.5">
-              <div className="relative flex-1 max-w-sm">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div className="relative flex-1 sm:max-w-xs">
                 <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari sesi flash sale..."
-                  className="h-9 pl-9 text-xs rounded-xl bg-white border-border shadow-2xs"
+                  className="h-9 pl-9 text-xs rounded-xl bg-white dark:bg-[#141414] border-border dark:border-white/10"
                 />
               </div>
 
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 sm:pb-0">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
                 {(
                   [
                     { id: "ALL", label: "Semua" },
-                    { id: "ONGOING", label: "Sedang Berjalan" },
+                    { id: "ONGOING", label: "Berjalan" },
                     { id: "UPCOMING", label: "Akan Datang" },
                     { id: "ENDED", label: "Selesai" },
                   ] as const
@@ -752,10 +782,10 @@ export default function MerchantFlashSalePage() {
                     size="sm"
                     onClick={() => setStatusFilter(filter.id)}
                     className={cn(
-                      "h-8 px-3 rounded-lg text-xs font-bold transition-all shrink-0 whitespace-nowrap",
+                      "h-8 px-3 rounded-xl text-[11px] font-bold transition-all shrink-0 whitespace-nowrap cursor-pointer",
                       statusFilter === filter.id
-                        ? "bg-[#00AA5B] text-white hover:bg-[#00AA5B]/90 hover:text-white shadow-2xs"
-                        : "text-slate-600 hover:bg-slate-200/70"
+                        ? "bg-[#00AA5B] text-white hover:bg-[#009950] hover:text-white"
+                        : "text-muted-foreground hover:text-foreground hover:bg-slate-200/70 dark:hover:bg-white/[0.06]"
                     )}
                   >
                     {filter.label}
@@ -766,12 +796,12 @@ export default function MerchantFlashSalePage() {
           </div>
 
           {filteredSessions.length === 0 ? (
-            <div className="p-12 text-center flex flex-col items-center justify-center space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-500">
-                <Zap className="w-7 h-7 fill-amber-500" />
+            <div className="p-10 sm:p-12 text-center flex flex-col items-center justify-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
+                <Zap className="w-6 h-6 fill-amber-500" />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-bold text-[#212121]">Belum Ada Sesi Flash Sale</p>
+                <p className="text-sm font-bold text-[#212121] dark:text-white">Belum Ada Sesi Flash Sale</p>
                 <p className="text-xs text-muted-foreground max-w-sm">
                   {searchQuery || statusFilter !== "ALL"
                     ? "Tidak ada sesi yang cocok dengan pencarian atau filter saat ini."
@@ -782,17 +812,113 @@ export default function MerchantFlashSalePage() {
                 <Button
                   onClick={handleOpenCreate}
                   size="sm"
-                  className="mt-2 h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-xs text-white gap-1.5"
+                  className="mt-1 h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#009950] font-bold text-xs text-white gap-1.5 cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 stroke-[3]" /> Buat Flash Sale Pertama
+                  <Plus className="w-4 h-4 stroke-[2.5]" /> Buat Flash Sale Pertama
                 </Button>
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto w-full scrollbar-thin">
-              <Table className="min-w-[760px] w-full whitespace-nowrap">
-                <TableHeader className="bg-slate-50/50">
-                  <TableRow className="border-b border-border hover:bg-transparent">
+            <>
+              {/* Mobile Session Card List */}
+              <div className="md:hidden divide-y divide-border/50 dark:divide-white/[0.06]">
+                {filteredSessions.map((s) => {
+                  const state = getSessionState(s);
+                  const prodCount = s.products?.length || 0;
+                  const totalSold = s.products?.reduce((acc, p) => acc + (p.sold || 0), 0) || 0;
+                  const totalQuota = s.products?.reduce((acc, p) => acc + (p.quota || 0), 0) || 0;
+                  const pct = Math.min(100, Math.round((totalSold / Math.max(1, totalQuota)) * 100));
+
+                  return (
+                    <div key={s.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
+                            <Zap className="w-4 h-4 fill-amber-500" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-[#212121] dark:text-white truncate">
+                              {s.name}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              <Badge className={cn("text-[9px] font-bold px-2 py-0.5 rounded-md border", state.badgeClass)}>
+                                {state.label}
+                              </Badge>
+                              {(state.status === "ONGOING" || state.status === "UPCOMING") && (
+                                <span className={cn(
+                                  "inline-flex items-center gap-1 text-[10.5px] font-mono font-bold",
+                                  state.status === "ONGOING" ? "text-rose-500" : "text-blue-500"
+                                )}>
+                                  <Clock className="w-3 h-3" />
+                                  {state.countdownText}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <Switch
+                          checked={s.status === "ACTIVE"}
+                          onCheckedChange={() => handleToggleStatus(s)}
+                          className="data-[state=checked]:bg-[#00AA5B] shrink-0"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 text-[10.5px] text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <Calendar className="w-3 h-3 shrink-0" />
+                          {s.startTime.replace("T", " ")} – {s.endTime.replace("T", " ")}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => setViewingSession(s)}
+                            className="inline-flex items-center gap-1 font-bold text-[#00AA5B]"
+                          >
+                            <Package className="w-3.5 h-3.5" />
+                            <span>{prodCount} Produk</span>
+                            <Eye className="w-3 h-3 opacity-80" />
+                          </button>
+                          <span className="font-bold text-foreground tabular-nums">
+                            {totalSold} <span className="text-muted-foreground font-medium">/ {totalQuota} terjual</span>
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
+                          <div className="h-full rounded-full bg-rose-500 transition-all" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenEdit(s)}
+                          className="h-8 px-3 rounded-lg text-[11px] font-bold border-border dark:border-white/10 gap-1.5"
+                        >
+                          <Edit className="w-3 h-3" /> Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setDeletingSession(s)}
+                          className="h-8 px-3 rounded-lg text-[11px] font-bold border-rose-500/25 text-rose-500 hover:bg-rose-500/10 gap-1.5"
+                        >
+                          <Trash2 className="w-3 h-3" /> Hapus
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto w-full scrollbar-thin">
+                <Table className="min-w-[760px] w-full whitespace-nowrap">
+                  <TableHeader className="bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                    <TableRow className="border-b border-border/60 dark:border-white/[0.06] hover:bg-transparent">
                     <TableHead className="text-[11px] font-extrabold text-muted-foreground uppercase h-11 px-5 whitespace-nowrap">
                       Kampanye & Jadwal
                     </TableHead>
@@ -935,18 +1061,19 @@ export default function MerchantFlashSalePage() {
                       </TableRow>
                     );
                   })}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </Card>
       </div>
 
       {/* MODAL BUAT & EDIT FLASH SALE */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] flex flex-col p-0 gap-0 rounded-2xl overflow-hidden border border-border/80 shadow-2xl bg-white">
-          <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border/60 shrink-0 text-left pr-12 bg-white">
-            <DialogTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-[#212121]">
+        <DialogContent className="w-[calc(100%-24px)] sm:max-w-lg max-h-[90dvh] flex flex-col p-0 gap-0 rounded-2xl overflow-hidden border border-border dark:border-white/10 shadow-2xl bg-white dark:bg-[#141414]">
+          <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border/60 dark:border-white/10 shrink-0 text-left pr-12 bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+            <DialogTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-[#212121] dark:text-white">
               <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center text-amber-500 shrink-0 border border-amber-200/50">
                 <Zap className="w-4 h-4 fill-amber-500" />
               </div>
@@ -1021,7 +1148,7 @@ export default function MerchantFlashSalePage() {
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
                     placeholder="Cari produk toko Anda..."
-                    className="h-8.5 pl-8.5 text-xs rounded-xl bg-slate-50 border-border"
+                    className="h-9 pl-9 text-xs rounded-xl bg-slate-50 dark:bg-[#0F0F0F] border-border dark:border-white/10"
                   />
                 </div>
 
@@ -1192,7 +1319,7 @@ export default function MerchantFlashSalePage() {
               </div>
             </div>
 
-            <DialogFooter className="p-3.5 sm:p-4 border-t border-border/60 shrink-0 bg-slate-50/90 flex flex-row items-center justify-end gap-2">
+            <DialogFooter className="p-3.5 sm:p-4 border-t border-border/60 dark:border-white/10 shrink-0 bg-[#FAFAFA] dark:bg-[#0F0F0F] flex flex-row items-center justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -1225,9 +1352,9 @@ export default function MerchantFlashSalePage() {
 
       {/* DETAIL MODAL: LIHAT PRODUK SESI */}
       <Dialog open={!!viewingSession} onOpenChange={() => setViewingSession(null)}>
-        <DialogContent className="w-[95vw] sm:max-w-md max-h-[85vh] flex flex-col p-0 gap-0 rounded-2xl overflow-hidden border border-border/80 shadow-2xl bg-white">
-          <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border/60 shrink-0 text-left pr-12 bg-white">
-            <DialogTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-[#212121]">
+        <DialogContent className="w-[calc(100%-24px)] sm:max-w-md max-h-[85dvh] flex flex-col p-0 gap-0 rounded-2xl overflow-hidden border border-border dark:border-white/10 shadow-2xl bg-white dark:bg-[#141414]">
+          <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border/60 dark:border-white/10 shrink-0 text-left pr-12 bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+            <DialogTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-[#212121] dark:text-white">
               <Package className="w-4 h-4 text-[#00AA5B]" />
               Produk Flash Sale ({viewingSession?.products?.length || 0})
             </DialogTitle>
@@ -1270,12 +1397,12 @@ export default function MerchantFlashSalePage() {
             ))}
           </div>
 
-          <DialogFooter className="p-3 border-t border-border/60 bg-slate-50 flex justify-end">
+          <DialogFooter className="p-3.5 border-t border-border/60 dark:border-white/10 bg-[#FAFAFA] dark:bg-[#0F0F0F] flex justify-end">
             <Button
               type="button"
               size="sm"
               onClick={() => setViewingSession(null)}
-              className="h-8 px-4 text-xs font-bold rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700"
+              className="h-9 px-5 text-xs font-bold rounded-xl bg-[#00AA5B] hover:bg-[#009950] text-white"
             >
               Tutup
             </Button>
@@ -1285,7 +1412,7 @@ export default function MerchantFlashSalePage() {
 
       {/* MODAL KONFIRMASI HAPUS */}
       <Dialog open={!!deletingSession} onOpenChange={() => setDeletingSession(null)}>
-        <DialogContent className="w-[95vw] sm:max-w-sm p-5 rounded-2xl bg-white border border-border">
+        <DialogContent className="w-[calc(100%-24px)] sm:max-w-sm p-5 rounded-2xl bg-white dark:bg-[#141414] border border-border dark:border-white/10">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200/50">
               <Trash2 className="w-5 h-5" />
@@ -1323,7 +1450,7 @@ export default function MerchantFlashSalePage() {
 
       {/* Dialog Peringatan Batas Produk Flash Sale / Upgrade */}
       <Dialog open={showUpgradeModal} onOpenChange={setShowUpgradeModal}>
-        <DialogContent className="max-w-md rounded-2xl p-6 bg-white">
+        <DialogContent className="w-[calc(100%-24px)] max-w-md rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#141414] border border-border dark:border-white/10">
           <DialogHeader className="space-y-2">
             <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
               <Crown className="w-6 h-6 text-amber-600" />

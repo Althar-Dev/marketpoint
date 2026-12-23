@@ -2,10 +2,8 @@
 
 import { useState, useEffect, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Search,
   ChevronRight,
@@ -18,25 +16,21 @@ import {
   Droplets,
   Ticket,
   Sparkles,
-  ArrowRight,
-  Store,
-  RefreshCw,
-  X
+  Clock,
+  Headphones,
+  X,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { useFirestore, useDoc, useMemoFirebase } from "@/firebase";
-import { doc } from "firebase/firestore";
 
 const TOPUP_CATEGORIES = [
-  { id: "all", label: "Semua", icon: Layers, color: "bg-slate-100 text-slate-700", match: [] },
-  { id: "game", label: "Game", icon: Gamepad2, color: "bg-purple-50 text-purple-600", match: ["GAMES", "GAME"] },
-  { id: "pulsa", label: "Pulsa & Data", icon: Smartphone, color: "bg-blue-50 text-blue-600", match: ["PULSA", "DATA"] },
-  { id: "ewallet", label: "E-Wallet", icon: WalletIcon, color: "bg-emerald-50 text-emerald-600", match: ["E-MONEY", "E-WALLET", "SALDO"] },
-  { id: "pln", label: "Listrik PLN", icon: Zap, color: "bg-amber-50 text-amber-600", match: ["PLN"] },
-  { id: "pdam", label: "Air PDAM", icon: Droplets, color: "bg-cyan-50 text-cyan-600", match: ["PDAM"] },
-  { id: "voucher", label: "Voucher", icon: Ticket, color: "bg-orange-50 text-orange-600", match: ["VOUCHER"] },
+  { id: "all", label: "Semua", icon: Layers, match: [] as string[] },
+  { id: "game", label: "Game", icon: Gamepad2, match: ["GAMES", "GAME"] },
+  { id: "pulsa", label: "Pulsa & Data", icon: Smartphone, match: ["PULSA", "DATA"] },
+  { id: "ewallet", label: "E-Wallet", icon: WalletIcon, match: ["E-MONEY", "E-WALLET", "SALDO"] },
+  { id: "pln", label: "Listrik PLN", icon: Zap, match: ["PLN"] },
+  { id: "pdam", label: "Air PDAM", icon: Droplets, match: ["PDAM"] },
+  { id: "voucher", label: "Voucher", icon: Ticket, match: ["VOUCHER"] },
 ];
 
 interface DigiFlazzBrand {
@@ -49,15 +43,12 @@ interface DigiFlazzBrand {
 
 function TopUpCardSkeleton() {
   return (
-    <Card className="rounded-2xl overflow-hidden border border-border/70 bg-white flex flex-col shadow-xs animate-pulse">
-      <div className="aspect-square w-full bg-slate-100 flex items-center justify-center p-4 border-b border-border/40">
-        <div className="w-16 h-16 rounded-2xl bg-slate-200/80" />
+    <div className="aspect-[4/5] w-full rounded-2xl overflow-hidden bg-slate-100 animate-pulse relative">
+      <div className="absolute inset-x-0 bottom-0 p-3 space-y-1.5">
+        <div className="h-3.5 w-3/4 bg-slate-200 rounded" />
+        <div className="h-2.5 w-1/2 bg-slate-200/80 rounded" />
       </div>
-      <div className="p-3 bg-white space-y-1.5">
-        <div className="h-2.5 w-12 bg-slate-200/70 rounded-full" />
-        <div className="h-4 w-3/4 bg-slate-300/80 rounded-md" />
-      </div>
-    </Card>
+    </div>
   );
 }
 
@@ -81,6 +72,15 @@ function TopUpHubContent() {
     fetchDigiFlazzCatalog();
     fetchVisuals();
   }, [searchParams]);
+
+  useEffect(() => {
+    const onHeaderSearch = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      setSearch(typeof customEvent.detail === "string" ? customEvent.detail : "");
+    };
+    window.addEventListener("topup-search-change", onHeaderSearch);
+    return () => window.removeEventListener("topup-search-change", onHeaderSearch);
+  }, []);
 
   const fetchVisuals = async () => {
     try {
@@ -114,7 +114,9 @@ function TopUpHubContent() {
 
   const brandCards = useMemo(() => {
     const groups: Record<string, DigiFlazzBrand> = {};
-    const activeItems = digiflazzItems.filter(item => item.buyer_product_status && item.seller_product_status);
+    const activeItems = digiflazzItems.filter(
+      (item) => item.buyer_product_status && item.seller_product_status
+    );
 
     activeItems.forEach((item) => {
       const brandName = item.brand ? item.brand.toUpperCase() : "UNKNOWN";
@@ -126,7 +128,7 @@ function TopUpHubContent() {
           category: item.category || "",
           minPrice: price,
           skusCount: 1,
-          cmdType: item.cmd_type || "prepaid"
+          cmdType: item.cmd_type || "prepaid",
         };
       } else {
         groups[brandName].skusCount += 1;
@@ -145,21 +147,23 @@ function TopUpHubContent() {
       if (!matchesSearch) return false;
 
       if (selectedCat === "all") return true;
-      const catConfig = TOPUP_CATEGORIES.find(c => c.id === selectedCat);
+      const catConfig = TOPUP_CATEGORIES.find((c) => c.id === selectedCat);
       if (catConfig?.match && catConfig.match.length > 0) {
-        return catConfig.match.some(m => b.category.toUpperCase().includes(m));
+        return catConfig.match.some((m) => b.category.toUpperCase().includes(m));
       }
       return true;
     });
   }, [brandCards, search, selectedCat]);
 
-  const getSlugify = (text: string) => {
-    return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  };
+  const getSlugify = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
 
   const formatBrandTitle = (raw: string) => {
     if (!raw) return "";
-    const acronyms = ["PLN", "PDAM", "HP", "ID", "VA", "BCA", "BRI", "BNI", "OVO", "QRIS"];
+    const acronyms = ["PLN", "PDAM", "HP", "ID", "VA", "BCA", "BRI", "BNI", "OVO", "QRIS", "MLBB", "PUBG", "CODM", "XL", "BYU"];
     return raw
       .toLowerCase()
       .split(" ")
@@ -206,7 +210,6 @@ function TopUpHubContent() {
         id: "other",
         label: "Layanan Lainnya",
         icon: Sparkles,
-        color: "bg-slate-50 text-slate-700",
         match: [],
         brands: otherBrands,
       });
@@ -221,37 +224,43 @@ function TopUpHubContent() {
     const brandSlug = getSlugify(b.brand);
 
     return (
-      <Link key={b.brand} href={`/topup/${catSlug}/${brandSlug}`} scroll={true}>
-        <Card className="group relative h-full rounded-2xl overflow-hidden border border-border/70 bg-white hover:shadow-lg transition-all duration-300 cursor-pointer flex flex-col shadow-xs hover:-translate-y-0.5">
-          <div className="relative aspect-square w-full overflow-hidden border-b border-border/40">
-            {/* MarketPointID Logo */}
-            <img
-              src="/assets/img/logo.png"
-              alt="MarketPointID"
-              className="absolute top-2 right-2 z-10 h-5 sm:h-6 w-auto object-contain pointer-events-none drop-shadow-sm transition-transform group-hover:scale-105"
-              loading="lazy"
-            />
-
-            {visual?.iconUrl ? (
-              <img
-                src={visual.iconUrl}
-                alt={b.brand}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                loading="lazy"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center bg-slate-50">
-                <Gamepad2 className="w-10 h-10 text-muted-foreground/20" />
-              </div>
-            )}
+      <Link
+        key={b.brand}
+        href={`/topup/${catSlug}/${brandSlug}`}
+        scroll={true}
+        className="group relative aspect-[4/5] w-full rounded-2xl overflow-hidden bg-slate-900 ring-1 ring-inset ring-black/10 hover:ring-2 hover:ring-[#00AA5B] transition-all duration-200 active:scale-[0.98] block"
+      >
+        {visual?.iconUrl ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={visual.iconUrl}
+            alt={b.brand}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            loading="lazy"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950">
+            <Gamepad2 className="w-10 h-10 text-emerald-400/35" />
           </div>
+        )}
 
-          <div className="p-2.5 sm:p-3 bg-white flex items-center justify-center">
-            <h4 className="text-[#212121] text-xs sm:text-sm font-black leading-snug tracking-tight truncate w-full text-center group-hover:text-[#00AA5B] transition-colors">
-              {formatBrandTitle(b.brand)}
-            </h4>
-          </div>
-        </Card>
+        {/* Smooth Bottom Scrim Overlay */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/40 to-transparent"
+        />
+
+        {/* Brand Title & Starting Price Overlay */}
+        <div className="absolute inset-x-0 bottom-0 p-2.5 sm:p-3 flex flex-col gap-0.5 min-w-0 z-10">
+          <h4 className="text-white text-[12px] sm:text-[13.5px] font-bold leading-snug tracking-tight line-clamp-2 drop-shadow-xs group-hover:text-emerald-300 transition-colors">
+            {formatBrandTitle(b.brand)}
+          </h4>
+          <p className="text-[10px] sm:text-[11px] text-emerald-300/95 font-semibold truncate tabular-nums">
+            {b.minPrice > 0
+              ? `Mulai Rp${b.minPrice.toLocaleString("id-ID")}`
+              : `${b.skusCount} layanan`}
+          </p>
+        </div>
       </Link>
     );
   };
@@ -259,178 +268,204 @@ function TopUpHubContent() {
   if (!mounted) return null;
 
   return (
-    <main className="flex-1 w-full py-4 sm:py-6 pb-20 md:pb-12 bg-[#F8FAFC] font-body">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
+    <main className="flex-1 w-full pb-12 lg:pb-14 bg-white">
+      {/* 1. Primary Green Gradient Hero Card (Matching /deals & /official) */}
+      <section className="max-w-screen-xl mx-auto px-4 md:px-8 pt-4 sm:pt-5">
+        <div className="relative overflow-hidden rounded-t-2xl sm:rounded-t-3xl rounded-b-none bg-gradient-to-br from-[#00AA5B] via-[#00B862] to-[#047857] text-white shadow-sm">
+          {/* Subtle dot pattern + soft ambient glow */}
+          <div
+            className="absolute inset-0 opacity-20 pointer-events-none"
+            style={{
+              backgroundImage: "radial-gradient(rgba(255,255,255,0.45) 1px, transparent 1px)",
+              backgroundSize: "18px 18px",
+            }}
+          />
+          <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-white/15 blur-3xl pointer-events-none" />
+          <div className="absolute -left-10 -bottom-16 w-48 h-48 rounded-full bg-emerald-300/20 blur-3xl pointer-events-none" />
 
-        <section className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-6 border border-border/60 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-green-50 text-[#00AA5B]">
-                  <Zap className="w-4 h-4 fill-[#00AA5B]" />
+          <div className="px-5 sm:px-7 py-5 sm:py-7 relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white backdrop-blur-xs border border-white/15">
+                  <Zap className="w-3 h-3 fill-amber-300 text-amber-300" />
+                  Otomatis 24 Jam
                 </span>
-                <h1 className="text-lg sm:text-xl md:text-2xl font-black tracking-tight text-[#212121]">
-                  Top Up & PPOB Store
-                </h1>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-black/15 text-emerald-50 border border-white/10">
+                  <ShieldCheck className="w-3 h-3 text-white" />
+                  {brandCards.length > 0 ? `${brandCards.length} Brand Aktif` : "Harga Transparan"}
+                </span>
               </div>
-              <p className="text-xs text-muted-foreground font-medium">
-                Pengisian pulsa, paket data, token PLN, e-wallet, & game instan 24 jam nonstop.
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                Top Up &amp; Tagihan Instan
+              </h1>
+              <p className="text-xs sm:text-sm text-emerald-50/90 max-w-lg">
+                Isi ulang game, pulsa, paket data, token PLN, dan saldo e-wallet lebih cepat dan aman di MarketPointID.
               </p>
             </div>
-
-            <div className="relative w-full sm:w-72 md:w-80">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Cari brand, game, provider..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-10 pl-9 pr-8 rounded-xl bg-slate-50 border-border/70 text-xs font-bold focus:bg-white focus:border-[#00AA5B] transition-all"
-              />
-              {search && (
-                <button
-                  onClick={() => setSearch("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-xs"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
           </div>
+        </div>
+      </section>
 
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-0.5">
-            {TOPUP_CATEGORIES.map((cat) => {
-              const IconComp = cat.icon;
-              const isActive = selectedCat === cat.id;
+      {/* 2. Clean Centered Category Filter Bar */}
+      <section className="max-w-screen-xl mx-auto px-4 md:px-8 pt-3 sm:pt-4">
+        <div className="flex items-center sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-1">
+          {TOPUP_CATEGORIES.map((cat) => {
+            const IconComp = cat.icon;
+            const isActive = selectedCat === cat.id;
 
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCat(cat.id)}
+                className={cn(
+                  "flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all shrink-0 whitespace-nowrap cursor-pointer",
+                  isActive
+                    ? "bg-[#00AA5B] text-white shadow-xs"
+                    : "bg-slate-100/80 hover:bg-slate-200/70 text-slate-700"
+                )}
+              >
+                <IconComp className={cn("w-3.5 h-3.5", isActive ? "text-white" : "text-slate-500")} />
+                <span>{cat.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 3. Catalog Grid */}
+      <section className="max-w-screen-xl mx-auto px-4 md:px-8 pt-5 sm:pt-6 space-y-6 sm:space-y-8">
+        {loading ? (
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5 md:gap-4">
+            {Array.from({ length: 12 }).map((_, idx) => (
+              <TopUpCardSkeleton key={idx} />
+            ))}
+          </div>
+        ) : filteredBrands.length === 0 ? (
+          <div className="py-16 px-4 flex flex-col items-center justify-center text-center space-y-3 bg-slate-50/70 rounded-2xl border border-dashed border-slate-200">
+            <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center border border-slate-200/80">
+              <Search className="w-5 h-5 text-slate-400" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-slate-800">Layanan Tidak Ditemukan</h3>
+              <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
+                Tidak ada provider atau game yang cocok dengan pencarian &quot;{search}&quot;.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSearch("");
+                setSelectedCat("all");
+              }}
+              className="h-8.5 px-4 text-xs font-semibold rounded-xl cursor-pointer"
+            >
+              Reset Filter
+            </Button>
+          </div>
+        ) : selectedCat === "all" ? (
+          <div className="space-y-7 sm:space-y-9">
+            {groupedCategories.map((group) => {
+              const GroupIcon = group.icon;
               return (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCat(cat.id)}
-                  className={cn(
-                    "flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 border whitespace-nowrap",
-                    isActive
-                      ? "bg-[#00AA5B] text-white border-[#00AA5B] shadow-xs scale-[1.02]"
-                      : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-border/50"
-                  )}
-                >
-                  <IconComp className={cn("w-3.5 h-3.5", isActive ? "text-white" : "text-slate-500")} />
-                  <span>{cat.label}</span>
-                </button>
+                <div key={group.id} className="space-y-3 sm:space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="p-1.5 rounded-lg bg-emerald-50 text-[#00AA5B] shrink-0">
+                        <GroupIcon className="w-4 h-4" />
+                      </span>
+                      <h2 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">
+                        {group.label}
+                      </h2>
+                      <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                        ({group.brands.length})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCat(group.id)}
+                      className="text-xs font-semibold text-[#00AA5B] hover:underline inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
+                    >
+                      <span>Lihat Semua</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5 md:gap-4">
+                    {group.brands.map(renderBrandCard)}
+                  </div>
+                </div>
               );
             })}
           </div>
-        </section>
-
-        <section className="space-y-3 sm:space-y-4">
-          {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3.5 md:gap-4">
-              {Array.from({ length: 12 }).map((_, idx) => (
-                <TopUpCardSkeleton key={idx} />
-              ))}
-            </div>
-          ) : filteredBrands.length === 0 ? (
-            <div className="py-16 px-4 flex flex-col items-center justify-center text-center space-y-3 bg-white rounded-2xl border border-dashed border-border/60">
-              <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center border border-amber-200">
-                <Search className="w-6 h-6 text-amber-500" />
+        ) : (
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="p-1.5 rounded-lg bg-emerald-50 text-[#00AA5B] shrink-0">
+                  {(() => {
+                    const IconComp = TOPUP_CATEGORIES.find((c) => c.id === selectedCat)?.icon || Layers;
+                    return <IconComp className="w-4 h-4" />;
+                  })()}
+                </span>
+                <h2 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">
+                  {TOPUP_CATEGORIES.find((c) => c.id === selectedCat)?.label || "Semua Layanan"}
+                </h2>
+                <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                  ({filteredBrands.length})
+                </span>
               </div>
-              <div className="space-y-1">
-                <h3 className="text-xs sm:text-sm font-bold text-slate-800">Layanan Tidak Ditemukan</h3>
-                <p className="text-[11px] text-muted-foreground max-w-xs mx-auto leading-relaxed">
-                  Tidak ada provider atau game yang sesuai dengan filter pencarian &quot;{search}&quot;.
-                </p>
-              </div>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setSearch("");
-                  setSelectedCat("all");
-                }}
-                className="h-8 px-4 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl"
+              <button
+                type="button"
+                onClick={() => setSelectedCat("all")}
+                className="text-xs font-semibold text-slate-500 hover:text-[#00AA5B] cursor-pointer shrink-0"
               >
-                Reset Filter Pencarian
-              </Button>
+                Semua Kategori
+              </button>
             </div>
-          ) : selectedCat === "all" ? (
-            <div className="space-y-6 sm:space-y-8">
-              {groupedCategories.map((group) => {
-                const GroupIcon = group.icon;
-                return (
-                  <div key={group.id} className="space-y-3 sm:space-y-4">
-                    <div className="flex items-center justify-between px-1 border-b border-border/40 pb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="p-1.5 rounded-lg bg-green-50 text-[#00AA5B]">
-                          <GroupIcon className="w-4 h-4" />
-                        </span>
-                        <h2 className="text-sm sm:text-base font-black tracking-tight text-[#212121]">
-                          {group.label}
-                        </h2>
-                        <span className="text-[10px] font-bold text-muted-foreground bg-white border border-border/50 px-2.5 py-0.5 rounded-full shadow-2xs">
-                          {group.brands.length} Brand
-                        </span>
-                      </div>
-                      <button
-                        onClick={() => setSelectedCat(group.id)}
-                        className="text-xs font-bold text-[#00AA5B] hover:underline flex items-center gap-0.5"
-                      >
-                        Lihat Semua <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3.5 md:gap-4">
-                      {group.brands.map(renderBrandCard)}
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5 md:gap-4">
+              {filteredBrands.map(renderBrandCard)}
             </div>
-          ) : (
-            <div className="space-y-3 sm:space-y-4">
-              <div className="flex items-center justify-between px-1 border-b border-border/40 pb-2">
-                <div className="flex items-center gap-2">
-                  <span className="p-1.5 rounded-lg bg-green-50 text-[#00AA5B]">
-                    {(() => {
-                      const IconComp = TOPUP_CATEGORIES.find((c) => c.id === selectedCat)?.icon || Layers;
-                      return <IconComp className="w-4 h-4" />;
-                    })()}
-                  </span>
-                  <h2 className="text-sm sm:text-base font-black tracking-tight text-[#212121]">
-                    {TOPUP_CATEGORIES.find((c) => c.id === selectedCat)?.label || "Semua Layanan"}
-                  </h2>
-                  <span className="text-[10px] font-bold text-muted-foreground bg-white border border-border/50 px-2.5 py-0.5 rounded-full shadow-2xs">
-                    {filteredBrands.length} Brand Siap
-                  </span>
-                </div>
-                <button
-                  onClick={() => setSelectedCat("all")}
-                  className="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1"
-                >
-                  Tampilkan Semua Kategori
-                </button>
+          </div>
+        )}
+
+        {/* 4. Compact Trust Highlights Strip */}
+        <div className="pt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-2xl bg-slate-50/80 border border-slate-200/60 p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 rounded-xl bg-emerald-50 text-[#00AA5B] flex items-center justify-center shrink-0">
+                <Clock className="w-4 h-4" />
               </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3.5 md:gap-4">
-                {filteredBrands.map(renderBrandCard)}
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900">Proses Instan 24 Jam</p>
+                <p className="text-[11px] text-slate-500 leading-snug">Otomatis masuk dalam hitungan detik</p>
               </div>
             </div>
-          )}
-        </section>
 
-        {/* Bottom Guarantee Banner */}
-        <section className="pt-4 pb-8">
-          <Card className="bg-white border border-border/60 rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left shadow-2xs">
-            <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-green-50 text-[#00AA5B] border border-green-100 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-6 h-6 sm:w-7 sm:h-7" />
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 rounded-xl bg-emerald-50 text-[#00AA5B] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900">Transaksi Terverifikasi</p>
+                <p className="text-[11px] text-slate-500 leading-snug">Pembayaran aman dengan proteksi saldo</p>
+              </div>
             </div>
-            <div className="space-y-1 flex-1">
-              <h3 className="text-xs sm:text-sm font-black text-slate-800">Sistem Top Up Otomatis Realtime 24 Jam</h3>
-              <p className="text-[10px] sm:text-xs text-muted-foreground font-medium leading-relaxed">
-                Pengisian pulsa, kuota, token PLN, & game diproses otomatis via koneksi DigiFlazz API. Transaksi aman & saldo terverifikasi.
-              </p>
-            </div>
-          </Card>
-        </section>
 
-      </div>
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-9 rounded-xl bg-emerald-50 text-[#00AA5B] flex items-center justify-center shrink-0">
+                <Headphones className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900">Dukungan Responsif</p>
+                <p className="text-[11px] text-slate-500 leading-snug">Bantuan siap sedia jika terjadi kendala</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }
@@ -439,9 +474,9 @@ export default function TopUpHubPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex-1 w-full py-4 sm:py-6 pb-20 md:pb-12 bg-[#F8FAFC] font-body">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-4">
-            <div className="h-32 bg-slate-200/60 rounded-3xl animate-pulse" />
+        <main className="flex-1 w-full bg-white py-5">
+          <div className="max-w-screen-xl mx-auto px-4 md:px-8 space-y-4">
+            <div className="h-36 bg-slate-100 rounded-t-3xl animate-pulse" />
           </div>
         </main>
       }

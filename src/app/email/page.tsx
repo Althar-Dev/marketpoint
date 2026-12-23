@@ -1769,12 +1769,12 @@ export default function EmailManagementPage() {
   const trashCount = emails.filter((e) => e.folder === "trash").length;
 
   return (
-    <div className="flex flex-col h-full w-full bg-[#F6F8FC] dark:bg-[#0A0A0A] font-body overflow-hidden">
+    <div className="flex flex-col h-full w-full bg-white dark:bg-[#0A0A0A] font-body overflow-hidden">
       {/* ======================================================== */}
       {/* 1. GMAIL-STYLE TOP HEADER (Desktop Bar + Mobile Pill)    */}
       {/* ======================================================== */}
       {/* Mobile Floating Search Pill Header (< lg) */}
-      <header className="lg:hidden px-3 pt-2.5 pb-1.5 bg-[#F6F8FC] dark:bg-[#0A0A0A] shrink-0 z-40">
+      <header className="lg:hidden px-3 pt-2.5 pb-1.5 bg-white dark:bg-[#0A0A0A] shrink-0 z-40">
         <div className="h-12 px-2 rounded-full bg-white dark:bg-[#141414] border border-slate-200/80 dark:border-[#2A2A2A] shadow-[0_1px_4px_rgba(15,23,42,0.08)] flex items-center gap-1.5">
           <button
             type="button"
@@ -1828,7 +1828,7 @@ export default function EmailManagementPage() {
       </header>
 
       {/* Desktop Gmail Header (>= lg) */}
-      <header className="hidden lg:flex h-16 px-4 items-center justify-between gap-4 bg-[#F6F8FC] dark:bg-[#0A0A0A] shrink-0 z-40">
+      <header className="hidden lg:flex h-16 px-4 items-center justify-between gap-4 bg-white dark:bg-[#0A0A0A] shrink-0 z-40">
         {/* Left: Hamburger Collapse + Brand */}
         <div className="flex items-center gap-3 w-60 shrink-0">
           <button
@@ -1926,7 +1926,7 @@ export default function EmailManagementPage() {
         <aside
           className={cn(
             "flex flex-col shrink-0 h-full transition-all duration-200 ease-out z-50",
-            "fixed inset-y-0 left-0 w-[280px] bg-white lg:bg-[#F6F8FC] dark:bg-[#141414] lg:dark:bg-[#0A0A0A] lg:static shadow-2xl lg:shadow-none",
+            "fixed inset-y-0 left-0 w-[280px] bg-white dark:bg-[#0A0A0A] lg:static shadow-2xl lg:shadow-none",
             isSidebarCollapsed ? "lg:w-[72px]" : "lg:w-64",
             isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
           )}
@@ -2196,22 +2196,22 @@ export default function EmailManagementPage() {
         {/* ======================================================== */}
         {/* 3. MAIN PANE CONTENT (Elevated Gmail White Canvas)       */}
         {/* ======================================================== */}
-        <main className="flex-1 flex flex-col min-w-0 bg-white lg:rounded-2xl lg:mr-3 lg:mb-3 lg:border lg:border-slate-200/70 lg:shadow-[0_1px_2px_rgba(15,23,42,0.05)] h-full overflow-hidden">
+        <main className="flex-1 flex flex-col min-w-0 bg-[#FAFAFA] dark:bg-[#141414] lg:rounded-2xl lg:mr-3 lg:mb-3 lg:border lg:border-border dark:lg:border-white/[0.08] lg:shadow-xs h-full overflow-hidden">
 
           {/* VIEW MODE 1: LOG AUTO-DELIVERY PRODUK (RESPONSIF & COMPACT DENGAN AKSI) */}
           {viewMode === "delivery" ? (
-            <div className="flex flex-col h-full animate-in fade-in duration-200 bg-white">
+            <div className="flex flex-col h-full animate-in fade-in duration-200 bg-transparent">
               {/* Header Bar Ringkas */}
-              <div className="px-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-border flex items-center justify-between gap-2 bg-white shrink-0">
+              <div className="px-3.5 sm:px-6 py-3 border-b border-border/70 dark:border-white/[0.08] flex items-center justify-between gap-2 bg-white dark:bg-[#0F0F0F] shrink-0">
                 <div className="space-y-0.5 min-w-0">
-                  <div className="flex items-center gap-1.5 sm:gap-2">
-                    <Zap className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-amber-500 fill-amber-500 shrink-0" />
-                    <h3 className="text-xs sm:text-base font-black text-slate-900 tracking-tight truncate">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
+                    <h3 className="text-sm sm:text-base font-headline font-bold text-foreground tracking-tight truncate">
                       Log Auto-Delivery Pengiriman
                     </h3>
                   </div>
-                  <p className="text-[10px] sm:text-[11px] text-muted-foreground font-medium hidden sm:block">
-                    Monitoring riwayat pengiriman lisensi & serial key otomatis ke email pembeli
+                  <p className="text-[11px] text-muted-foreground font-medium hidden sm:block">
+                    Monitoring riwayat pengiriman lisensi &amp; serial key otomatis ke email pembeli
                   </p>
                 </div>
 
@@ -2221,57 +2221,60 @@ export default function EmailManagementPage() {
                     size="sm"
                     disabled={deliveryLogs.length === 0 || isClearingLogs}
                     onClick={() => setIsClearLogsDialogOpen(true)}
-                    className="h-8 px-2.5 sm:px-3 rounded-xl text-rose-600 border-rose-200 hover:bg-rose-50 hover:border-rose-300 font-bold text-[10px] sm:text-xs gap-1.5 cursor-pointer shadow-2xs disabled:opacity-40"
+                    className="h-8 px-2.5 sm:px-3 rounded-xl text-rose-600 dark:text-rose-400 border-rose-500/30 bg-rose-500/5 hover:bg-rose-500/15 font-semibold text-xs gap-1.5 cursor-pointer disabled:opacity-40"
                     title="Bersihkan Semua Riwayat Log Delivery"
                   >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                    <Trash2 className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Bersihkan Log</span>
                   </Button>
 
-                  <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 font-bold text-[9px] sm:text-[10px] gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 shrink-0">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="hidden sm:inline">SMTP Delivery</span> Engine Aktif
+                  <Badge
+                    variant="outline"
+                    className="bg-[#00AA5B]/10 text-[#00AA5B] border-[#00AA5B]/25 font-bold text-[10px] gap-1.5 px-2.5 py-1 rounded-lg shrink-0"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#00AA5B] animate-pulse" />
+                    <span className="hidden sm:inline">SMTP Delivery</span> Aktif
                   </Badge>
                 </div>
               </div>
 
               {/* Scrollable Container dengan padding proporsional */}
-              <div className="flex-1 overflow-y-auto p-2.5 sm:p-5 space-y-2.5 sm:space-y-4 bg-slate-50/50">
+              <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 sm:space-y-4 bg-transparent">
 
-                {/* 3 Metric Cards Ringkas (3 Kolom Compact di Layar HP) */}
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
-                  <div className="bg-white p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-border/80 shadow-2xs space-y-0.5 sm:space-y-1">
-                    <p className="text-[9px] sm:text-[10px] font-bold text-muted-foreground uppercase tracking-wider truncate">Terkirim</p>
-                    <p className="text-xs sm:text-xl font-black text-slate-900">{deliveryLogs.length} Order</p>
-                    <p className="text-[9px] sm:text-[10px] text-emerald-600 font-bold flex items-center gap-0.5 sm:gap-1 truncate">
-                      <Check className="w-2.5 sm:w-3 h-2.5 sm:h-3 shrink-0" /> 100% Sukses
+                {/* 3 Metric Cards Ringkas */}
+                <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
+                  <div className="bg-white dark:bg-[#141414] p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-border/80 dark:border-white/[0.08] space-y-1">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider truncate">Terkirim</p>
+                    <p className="text-sm sm:text-xl font-headline font-black text-foreground tabular-nums">{deliveryLogs.length} Order</p>
+                    <p className="text-[10px] text-[#00AA5B] font-semibold flex items-center gap-1 truncate">
+                      <Check className="w-3 h-3 shrink-0" /> 100% Sukses
                     </p>
                   </div>
 
-                  <div className="bg-white p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-border/80 shadow-2xs space-y-0.5 sm:space-y-1">
-                    <p className="text-[9px] sm:text-[10px] font-bold text-muted-foreground uppercase tracking-wider truncate">Kecepatan</p>
-                    <p className="text-xs sm:text-xl font-black text-slate-900">&lt; 2 Detik</p>
-                    <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium truncate">Instan</p>
+                  <div className="bg-white dark:bg-[#141414] p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-border/80 dark:border-white/[0.08] space-y-1">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider truncate">Kecepatan</p>
+                    <p className="text-sm sm:text-xl font-headline font-black text-foreground tabular-nums">&lt; 2 Detik</p>
+                    <p className="text-[10px] text-muted-foreground font-medium truncate">Instan</p>
                   </div>
 
-                  <div className="bg-white p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-border/80 shadow-2xs space-y-0.5 sm:space-y-1">
-                    <p className="text-[9px] sm:text-[10px] font-bold text-muted-foreground uppercase tracking-wider truncate">Pengirim</p>
-                    <p className="text-xs sm:text-sm font-black text-slate-900 truncate">
+                  <div className="bg-white dark:bg-[#141414] p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-border/80 dark:border-white/[0.08] space-y-1">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider truncate">Pengirim</p>
+                    <p className="text-xs sm:text-sm font-bold text-foreground truncate font-mono">
                       <span className="sm:hidden">delivery@</span>
                       <span className="hidden sm:inline">delivery@marketpoint.id</span>
                     </p>
-                    <p className="text-[9px] sm:text-[10px] text-muted-foreground font-medium truncate">TLS 1.3</p>
+                    <p className="text-[10px] text-muted-foreground font-medium truncate">TLS 1.3</p>
                   </div>
                 </div>
 
                 {/* Structured Data Container */}
-                <div className="bg-white border border-border/80 rounded-xl sm:rounded-2xl shadow-2xs overflow-hidden">
+                <div className="bg-white dark:bg-[#141414] border border-border/80 dark:border-white/[0.08] rounded-xl sm:rounded-2xl overflow-hidden">
 
                   {/* Desktop Table View (Layar Desktop / Tablet) */}
                   <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
-                        <tr className="bg-slate-50/90 border-b border-border text-[10px] font-black text-muted-foreground uppercase tracking-wider">
+                        <tr className="bg-[#FAFAFA] dark:bg-[#0F0F0F] border-b border-border/70 dark:border-white/[0.06] text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                           <th className="py-2.5 px-3.5">Invoice & Waktu</th>
                           <th className="py-2.5 px-3.5">Produk Digital</th>
                           <th className="py-2.5 px-3.5">Email Penerima</th>
@@ -2487,29 +2490,33 @@ export default function EmailManagementPage() {
 
             /* VIEW MODE 2: MANAJEMEN AKUN EMAIL BISNIS */
           ) : viewMode === "accounts" ? (
-            <div className="flex flex-col h-full animate-in fade-in duration-200">
-              <div className="h-14 px-4 sm:px-6 border-b border-border flex items-center justify-between bg-white shrink-0">
-                <div>
-                  <h3 className="text-sm font-black text-slate-900">Manajemen Akun @marketpoint.id</h3>
-                  <p className="text-[10px] text-muted-foreground hidden sm:block">Kelola identitas dan kuota penyimpanan email domain resmi</p>
+            <div className="flex flex-col h-full animate-in fade-in duration-200 bg-transparent">
+              <div className="h-14 px-4 sm:px-6 border-b border-border/70 dark:border-white/[0.08] flex items-center justify-between gap-3 bg-white dark:bg-[#0F0F0F] shrink-0">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-headline font-bold text-foreground truncate">
+                    Manajemen Akun @marketpoint.id
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground hidden sm:block">
+                    Kelola identitas dan kuota penyimpanan email domain resmi
+                  </p>
                 </div>
                 <Button
                   size="sm"
                   onClick={() => setIsNewAccountOpen(true)}
-                  className="h-8 text-[11px] font-black gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-sm"
+                  className="h-8 px-3.5 text-xs font-semibold gap-1.5 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Akun Baru
                 </Button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-slate-50/40">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-transparent">
                 {accounts.length === 0 ? (
                   <div className="py-24 text-center space-y-3 px-4">
-                    <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto text-slate-300 border border-border/60 shadow-xs">
+                    <div className="w-16 h-16 bg-[#FAFAFA] dark:bg-[#141414] rounded-2xl flex items-center justify-center mx-auto text-muted-foreground border border-border/70 dark:border-white/[0.08]">
                       <Users className="w-8 h-8" />
                     </div>
                     <div className="space-y-1 max-w-sm mx-auto">
-                      <p className="text-sm font-black text-slate-900">Belum Ada Akun Terdaftar</p>
+                      <p className="text-sm font-headline font-bold text-foreground">Belum Ada Akun Terdaftar</p>
                       <p className="text-xs text-muted-foreground leading-relaxed">
                         Buat akun email resmi domain @marketpoint.id pertama untuk staf, departemen, atau sistem otomatis.
                       </p>
@@ -2517,7 +2524,7 @@ export default function EmailManagementPage() {
                     <Button
                       size="sm"
                       onClick={() => setIsNewAccountOpen(true)}
-                      className="h-9 px-4 text-xs font-black gap-1.5 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white shadow-xs cursor-pointer"
+                      className="h-9 px-4 text-xs font-semibold gap-1.5 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white cursor-pointer"
                     >
                       <Plus className="w-4 h-4" /> Tambah Akun Baru
                     </Button>
@@ -2527,24 +2534,24 @@ export default function EmailManagementPage() {
                     {accounts.map((acc) => (
                       <div
                         key={acc.email}
-                        className="p-4 rounded-2xl border border-border bg-white flex flex-col justify-between group hover:border-[#00AA5B]/40 hover:shadow-xs transition-all space-y-3"
+                        className="p-4 rounded-2xl border border-border/80 dark:border-white/[0.08] bg-white dark:bg-[#141414] flex flex-col justify-between group hover:border-[#00AA5B]/40 transition-all space-y-3"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-3 min-w-0">
                             <EmailAvatar email={acc.email} name={acc.name} size="md" />
                             <div className="min-w-0">
-                              <p className="text-xs font-black text-slate-900 truncate">{acc.email}</p>
-                              <p className="text-[10px] text-muted-foreground font-bold truncate">{acc.name} • {acc.role}</p>
+                              <p className="text-xs font-bold text-foreground truncate">{acc.email}</p>
+                              <p className="text-[11px] text-muted-foreground truncate">{acc.name} · {acc.role}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             <Badge
                               variant="outline"
                               className={cn(
-                                "text-[9px] font-bold px-1.5 py-0.5",
+                                "text-[9px] font-bold px-2 py-0.5 rounded-md",
                                 acc.status === "ACTIVE"
-                                  ? "text-emerald-700 bg-emerald-50/70 border-emerald-200"
-                                  : "text-amber-700 bg-amber-50/70 border-amber-200"
+                                  ? "text-[#00AA5B] bg-[#00AA5B]/10 border-[#00AA5B]/25"
+                                  : "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/25"
                               )}
                             >
                               {acc.status || "ACTIVE"}
@@ -2553,7 +2560,7 @@ export default function EmailManagementPage() {
                               size="icon"
                               variant="ghost"
                               onClick={() => handleOpenEditAccount(acc)}
-                              className="h-7 w-7 text-muted-foreground hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg cursor-pointer"
                               title="Edit Akun"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -2562,7 +2569,7 @@ export default function EmailManagementPage() {
                               size="icon"
                               variant="ghost"
                               onClick={() => handleOpenDeleteAccount(acc)}
-                              className="h-7 w-7 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                              className="h-7 w-7 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-lg cursor-pointer"
                               title="Hapus Akun"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -2570,9 +2577,9 @@ export default function EmailManagementPage() {
                           </div>
                         </div>
 
-                        <div className="pt-2 border-t border-border/50 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+                        <div className="pt-2.5 border-t border-border/60 dark:border-white/[0.06] flex items-center justify-between text-[11px] font-medium text-muted-foreground tabular-nums">
                           <span>Kuota: {acc.quota}</span>
-                          <span className="font-bold text-slate-700">{acc.usage} terpakai</span>
+                          <span className="font-semibold text-foreground">{acc.usage} terpakai</span>
                         </div>
                       </div>
                     ))}
@@ -2583,73 +2590,75 @@ export default function EmailManagementPage() {
 
             /* VIEW MODE 2b: PENGATURAN SMTP & DIAGNOSTIK KONEKSI */
           ) : viewMode === "settings" ? (
-            <div className="flex flex-col h-full animate-in fade-in duration-200 bg-white">
+            <div className="flex flex-col h-full animate-in fade-in duration-200 bg-transparent">
               {/* Header Bar */}
-              <div className="h-14 px-4 sm:px-6 border-b border-border flex items-center justify-between bg-white shrink-0">
-                <div className="space-y-0.5">
+              <div className="h-14 px-4 sm:px-6 border-b border-border/70 dark:border-white/[0.08] flex items-center justify-between gap-3 bg-white dark:bg-[#0F0F0F] shrink-0">
+                <div className="space-y-0.5 min-w-0">
                   <div className="flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-[#00AA5B]" />
-                    <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">
-                      Pengaturan SMTP & Diagnostik Koneksi
+                    <Sliders className="w-4 h-4 text-[#00AA5B] shrink-0" />
+                    <h3 className="text-sm sm:text-base font-headline font-bold text-foreground tracking-tight truncate">
+                      Pengaturan SMTP &amp; Diagnostik
                     </h3>
                   </div>
-                  <p className="text-[11px] text-muted-foreground font-medium hidden sm:block">
+                  <p className="text-[11px] text-muted-foreground font-medium hidden sm:block truncate">
                     Konfigurasi mesin pengiriman email otomatis (Direct MX Port 25 vs Custom SMTP Relay Port 587/465)
                   </p>
                 </div>
 
-                <Badge className={cn(
-                  "font-bold text-[10px] gap-1 px-2.5 py-1",
-                  smtpForm.mode === "custom_smtp"
-                    ? "bg-blue-50 text-blue-700 border-blue-200"
-                    : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                )}>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "font-bold text-[10px] gap-1.5 px-2.5 py-1 rounded-lg shrink-0",
+                    smtpForm.mode === "custom_smtp"
+                      ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/25"
+                      : "bg-[#00AA5B]/10 text-[#00AA5B] border-[#00AA5B]/25"
+                  )}
+                >
                   <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
-                  Mode: {smtpForm.mode === "custom_smtp" ? "Custom SMTP Relay" : "Direct MX (Port 25)"}
+                  {smtpForm.mode === "custom_smtp" ? "Custom SMTP Relay" : "Direct MX (Port 25)"}
                 </Badge>
               </div>
 
               {/* Scrollable Form Content */}
-              <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50/50 space-y-6">
-                <div className="max-w-4xl mx-auto space-y-6">
-
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-transparent space-y-5">
+                <div className="max-w-4xl mx-auto space-y-5 pb-10">
                   {/* Mode Selector Card */}
-                  <div className="bg-white p-5 rounded-2xl border border-border shadow-2xs space-y-4">
-                    <div>
-                      <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                        Pilih Metode Pengiriman Email
+                  <div className="bg-white dark:bg-[#141414] rounded-2xl border border-border/80 dark:border-white/[0.08] overflow-hidden">
+                    <div className="px-5 py-3.5 border-b border-border/60 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F]">
+                      <h4 className="text-xs font-headline font-bold text-foreground uppercase tracking-wider">
+                        Metode Pengiriman Email
                       </h4>
                       <p className="text-[11px] text-muted-foreground mt-0.5">
                         Tentukan arsitektur koneksi email yang sesuai dengan infrastruktur server hosting Anda.
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
                       {/* Option 1: Direct MX */}
                       <button
                         type="button"
                         onClick={() => setSmtpForm(prev => ({ ...prev, mode: "direct_mx" }))}
                         className={cn(
-                          "text-left p-4 rounded-xl border transition-all cursor-pointer relative",
+                          "text-left p-4 rounded-xl border transition-all cursor-pointer",
                           smtpForm.mode === "direct_mx"
-                            ? "border-[#00AA5B] bg-emerald-50/30 shadow-xs ring-1 ring-[#00AA5B]"
-                            : "border-border hover:border-slate-300 bg-white"
+                            ? "border-[#00AA5B] bg-[#00AA5B]/10"
+                            : "border-border/70 dark:border-white/[0.08] hover:border-foreground/30 bg-[#FAFAFA] dark:bg-[#0F0F0F]"
                         )}
                       >
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center justify-between gap-2 mb-2">
                           <div className="flex items-center gap-2">
-                            <Zap className="w-4 h-4 text-emerald-600" />
-                            <span className="text-xs font-black text-slate-900">Direct MX (Port 25)</span>
+                            <Zap className="w-4 h-4 text-[#00AA5B]" />
+                            <span className="text-xs font-headline font-bold text-foreground">Direct MX (Port 25)</span>
                           </div>
-                          <Badge className="bg-emerald-100 text-emerald-800 border-none text-[9px] font-bold">
+                          <Badge className="bg-[#00AA5B]/15 text-[#00AA5B] border border-[#00AA5B]/25 text-[9px] font-bold">
                             100% Gratis
                           </Badge>
                         </div>
-                        <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
                           Mengirim email langsung ke MX Server domain penerima (Gmail, Yahoo, dll) tanpa pihak ketiga.
                         </p>
-                        <p className="text-[10px] text-muted-foreground mt-2 font-mono">
-                          Persyaratan: Port 25 keluar dibuka oleh ISP / Hosting provider Anda.
+                        <p className="text-[10px] text-muted-foreground/80 mt-2 font-mono">
+                          Syarat: Port 25 keluar terbuka di VPS / ISP.
                         </p>
                       </button>
 
@@ -2658,39 +2667,42 @@ export default function EmailManagementPage() {
                         type="button"
                         onClick={() => setSmtpForm(prev => ({ ...prev, mode: "custom_smtp" }))}
                         className={cn(
-                          "text-left p-4 rounded-xl border transition-all cursor-pointer relative",
+                          "text-left p-4 rounded-xl border transition-all cursor-pointer",
                           smtpForm.mode === "custom_smtp"
-                            ? "border-blue-600 bg-blue-50/30 shadow-xs ring-1 ring-blue-600"
-                            : "border-border hover:border-slate-300 bg-white"
+                            ? "border-blue-500 bg-blue-500/10"
+                            : "border-border/70 dark:border-white/[0.08] hover:border-foreground/30 bg-[#FAFAFA] dark:bg-[#0F0F0F]"
                         )}
                       >
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center justify-between gap-2 mb-2">
                           <div className="flex items-center gap-2">
-                            <Server className="w-4 h-4 text-blue-600" />
-                            <span className="text-xs font-black text-slate-900">Custom SMTP Relay</span>
+                            <Server className="w-4 h-4 text-blue-500" />
+                            <span className="text-xs font-headline font-bold text-foreground">Custom SMTP Relay</span>
                           </div>
-                          <Badge className="bg-blue-100 text-blue-800 border-none text-[9px] font-bold">
+                          <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25 text-[9px] font-bold">
                             Rekomendasi
                           </Badge>
                         </div>
-                        <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
                           Relay via Gmail, Google Workspace, SendGrid, Amazon SES, Brevo, atau Mailgun.
                         </p>
-                        <p className="text-[10px] text-muted-foreground mt-2 font-mono">
-                          Menggunakan Port 587 (STARTTLS) atau 465 (SSL). Bebas blokir port 25.
+                        <p className="text-[10px] text-muted-foreground/80 mt-2 font-mono">
+                          Port 587 (STARTTLS) / 465 (SSL). Bebas blokir port 25.
                         </p>
                       </button>
                     </div>
                   </div>
 
                   {/* Settings Form Grid */}
-                  <form onSubmit={handleSaveSmtpSettings} className="bg-white p-5 rounded-2xl border border-border shadow-2xs space-y-5">
-                    <div className="flex items-center justify-between border-b border-border pb-3">
+                  <form
+                    onSubmit={handleSaveSmtpSettings}
+                    className="bg-white dark:bg-[#141414] rounded-2xl border border-border/80 dark:border-white/[0.08] overflow-hidden"
+                  >
+                    <div className="px-5 py-3.5 border-b border-border/60 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
-                        <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                        <h4 className="text-xs font-headline font-bold text-foreground uppercase tracking-wider">
                           Konfigurasi Kredensial Mail
                         </h4>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
                           {smtpForm.mode === "custom_smtp"
                             ? "Isi kredensial server SMTP penyedia layanan Anda"
                             : "Konfigurasi identitas domain HELO dan pengirim resmi"}
@@ -2699,7 +2711,7 @@ export default function EmailManagementPage() {
                       <Button
                         type="submit"
                         disabled={isSavingSmtp}
-                        className="bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-xs cursor-pointer"
+                        className="w-full sm:w-auto bg-[#00AA5B] hover:bg-[#00944F] text-white font-semibold text-xs h-9 px-4 rounded-xl cursor-pointer"
                       >
                         {isSavingSmtp ? (
                           <>
@@ -2715,39 +2727,39 @@ export default function EmailManagementPage() {
                       </Button>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
                       {/* Sender Name */}
                       <div className="space-y-1.5">
-                        <label className="text-[11px] font-bold text-slate-700">Nama Pengirim Resmi</label>
+                        <label className="text-xs font-semibold text-foreground">Nama Pengirim Resmi</label>
                         <Input
                           value={smtpForm.fromName}
                           onChange={(e) => setSmtpForm(prev => ({ ...prev, fromName: e.target.value }))}
                           placeholder="MarketPointID Delivery"
-                          className="h-9 text-xs rounded-xl"
+                          className="h-9 text-xs rounded-xl bg-white dark:bg-[#0F0F0F] border-border dark:border-white/10"
                         />
                         <p className="text-[10px] text-muted-foreground">Ditampilkan di inbox penerima (misal: MarketPointID Delivery)</p>
                       </div>
 
                       {/* Sender Email */}
                       <div className="space-y-1.5">
-                        <label className="text-[11px] font-bold text-slate-700">Alamat Email Pengirim (From)</label>
+                        <label className="text-xs font-semibold text-foreground">Alamat Email Pengirim (From)</label>
                         <Input
                           value={smtpForm.fromEmail}
                           onChange={(e) => setSmtpForm(prev => ({ ...prev, fromEmail: e.target.value }))}
                           placeholder="delivery@marketpoint.id"
-                          className="h-9 text-xs rounded-xl"
+                          className="h-9 text-xs rounded-xl bg-white dark:bg-[#0F0F0F] border-border dark:border-white/10"
                         />
-                        <p className="text-[10px] text-muted-foreground">Alamat email resmi untuk header & Return-Path</p>
+                        <p className="text-[10px] text-muted-foreground">Alamat email resmi untuk header &amp; Return-Path</p>
                       </div>
 
                       {/* HELO Domain */}
                       <div className="space-y-1.5">
-                        <label className="text-[11px] font-bold text-slate-700">HELO / EHLO Domain</label>
+                        <label className="text-xs font-semibold text-foreground">HELO / EHLO Domain</label>
                         <Input
                           value={smtpForm.heloDomain}
                           onChange={(e) => setSmtpForm(prev => ({ ...prev, heloDomain: e.target.value }))}
                           placeholder="marketpoint.id"
-                          className="h-9 text-xs rounded-xl font-mono"
+                          className="h-9 text-xs rounded-xl font-mono bg-white dark:bg-[#0F0F0F] border-border dark:border-white/10"
                         />
                         <p className="text-[10px] text-muted-foreground">Domain identitas server saat memulai handshake SMTP</p>
                       </div>
@@ -2756,38 +2768,38 @@ export default function EmailManagementPage() {
                       {smtpForm.mode === "custom_smtp" ? (
                         <>
                           <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-700">SMTP Host / Server</label>
+                            <label className="text-xs font-semibold text-foreground">SMTP Host / Server</label>
                             <Input
                               value={smtpForm.host}
                               onChange={(e) => setSmtpForm(prev => ({ ...prev, host: e.target.value }))}
                               placeholder="smtp.gmail.com atau mail.domain.com"
-                              className="h-9 text-xs rounded-xl font-mono"
+                              className="h-9 text-xs rounded-xl font-mono bg-white dark:bg-[#0F0F0F] border-border dark:border-white/10"
                               required={smtpForm.mode === "custom_smtp"}
                             />
                             <p className="text-[10px] text-muted-foreground">Alamat host server relay SMTP Anda</p>
                           </div>
 
                           <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-700">Port SMTP</label>
-                            <div className="flex items-center gap-2">
+                            <label className="text-xs font-semibold text-foreground">Port SMTP</label>
+                            <div className="flex items-center gap-2 flex-wrap">
                               <Input
                                 type="number"
                                 value={smtpForm.port}
                                 onChange={(e) => setSmtpForm(prev => ({ ...prev, port: Number(e.target.value) || 587 }))}
                                 placeholder="587"
-                                className="h-9 text-xs rounded-xl font-mono w-28"
+                                className="h-9 text-xs rounded-xl font-mono w-24 bg-white dark:bg-[#0F0F0F] border-border dark:border-white/10 tabular-nums"
                               />
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 {[587, 465, 25].map((p) => (
                                   <button
                                     key={p}
                                     type="button"
                                     onClick={() => setSmtpForm(prev => ({ ...prev, port: p, secure: p === 465 }))}
                                     className={cn(
-                                      "px-2 py-1 rounded-md text-[10px] font-bold font-mono transition-colors cursor-pointer",
+                                      "px-2.5 py-1.5 rounded-lg text-[10px] font-bold font-mono transition-colors cursor-pointer border",
                                       smtpForm.port === p
-                                        ? "bg-slate-900 text-white"
-                                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                        ? "bg-[#00AA5B] text-white border-[#00AA5B]"
+                                        : "bg-[#FAFAFA] dark:bg-[#0F0F0F] text-muted-foreground hover:text-foreground border-border dark:border-white/10"
                                     )}
                                   >
                                     {p} {p === 587 ? "(STARTTLS)" : p === 465 ? "(SSL)" : ""}
@@ -2798,45 +2810,45 @@ export default function EmailManagementPage() {
                           </div>
 
                           <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-700">Enkripsi Aman (SSL/TLS)</label>
-                            <div className="flex items-center gap-2 pt-1">
+                            <label className="text-xs font-semibold text-foreground">Enkripsi Aman (SSL/TLS)</label>
+                            <div className="flex items-center gap-2.5 pt-1.5">
                               <input
                                 type="checkbox"
                                 id="smtp-secure-toggle"
                                 checked={smtpForm.secure}
                                 onChange={(e) => setSmtpForm(prev => ({ ...prev, secure: e.target.checked }))}
-                                className="h-4 w-4 rounded border-gray-300 text-[#00AA5B] focus:ring-[#00AA5B] cursor-pointer"
+                                className="h-4 w-4 rounded border-border accent-[#00AA5B] cursor-pointer"
                               />
-                              <label htmlFor="smtp-secure-toggle" className="text-xs text-slate-700 font-medium cursor-pointer">
+                              <label htmlFor="smtp-secure-toggle" className="text-xs text-foreground/90 font-medium cursor-pointer">
                                 Gunakan SSL (Direct TLS - untuk Port 465)
                               </label>
                             </div>
                           </div>
 
                           <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-700">Username / User SMTP</label>
+                            <label className="text-xs font-semibold text-foreground">Username / User SMTP</label>
                             <Input
                               value={smtpForm.user}
                               onChange={(e) => setSmtpForm(prev => ({ ...prev, user: e.target.value }))}
                               placeholder="akun@gmail.com atau apikey"
-                              className="h-9 text-xs rounded-xl"
+                              className="h-9 text-xs rounded-xl bg-white dark:bg-[#0F0F0F] border-border dark:border-white/10"
                             />
                           </div>
 
                           <div className="space-y-1.5">
-                            <label className="text-[11px] font-bold text-slate-700">Password / App Password</label>
+                            <label className="text-xs font-semibold text-foreground">Password / App Password</label>
                             <div className="relative">
                               <Input
                                 type={showSmtpPass ? "text" : "password"}
                                 value={smtpForm.pass}
                                 onChange={(e) => setSmtpForm(prev => ({ ...prev, pass: e.target.value }))}
                                 placeholder="••••••••••••••••"
-                                className="h-9 text-xs rounded-xl pr-9 font-mono"
+                                className="h-9 text-xs rounded-xl pr-9 font-mono bg-white dark:bg-[#0F0F0F] border-border dark:border-white/10"
                               />
                               <button
                                 type="button"
                                 onClick={() => setShowSmtpPass(!showSmtpPass)}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-slate-900 cursor-pointer"
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                               >
                                 {showSmtpPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                               </button>
@@ -2845,10 +2857,10 @@ export default function EmailManagementPage() {
                           </div>
                         </>
                       ) : (
-                        <div className="md:col-span-2 p-3 bg-emerald-50/50 rounded-xl border border-emerald-100 flex items-start gap-2.5">
-                          <ShieldCheck className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
-                          <div className="text-[11px] text-emerald-900 leading-relaxed">
-                            <strong>Direct MX Sending Aktif:</strong> MarketPointID Mail Engine akan melakukan pencarian DNS MX otomatis (RFC 5321) ke domain tujuan dan mengantarkan email langsung secara gratis dengan enkripsi STARTTLS opportunistik.
+                        <div className="md:col-span-2 p-3.5 bg-[#00AA5B]/10 rounded-xl border border-[#00AA5B]/25 flex items-start gap-2.5">
+                          <ShieldCheck className="w-4 h-4 text-[#00AA5B] mt-0.5 shrink-0" />
+                          <div className="text-xs text-foreground/90 leading-relaxed">
+                            <strong className="text-[#00AA5B]">Direct MX Sending Aktif:</strong> MarketPointID Mail Engine akan melakukan pencarian DNS MX otomatis (RFC 5321) ke domain tujuan dan mengantarkan email langsung secara gratis dengan enkripsi STARTTLS opportunistik.
                           </div>
                         </div>
                       )}
@@ -2856,92 +2868,102 @@ export default function EmailManagementPage() {
                   </form>
 
                   {/* Live Diagnostic & Test Connection Card */}
-                  <div className="bg-white p-5 rounded-2xl border border-border shadow-2xs space-y-4">
-                    <div className="flex items-center gap-2">
-                      <Activity className="w-4 h-4 text-emerald-600" />
+                  <div className="bg-white dark:bg-[#141414] rounded-2xl border border-border/80 dark:border-white/[0.08] overflow-hidden">
+                    <div className="px-5 py-3.5 border-b border-border/60 dark:border-white/[0.06] bg-[#FAFAFA] dark:bg-[#0F0F0F] flex items-center gap-2.5">
+                      <Activity className="w-4 h-4 text-[#00AA5B] shrink-0" />
                       <div>
-                        <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                          Alat Diagnostik & Uji Koneksi Live
+                        <h4 className="text-xs font-headline font-bold text-foreground uppercase tracking-wider">
+                          Alat Diagnostik &amp; Uji Koneksi Live
                         </h4>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
                           Kirim 1 email tes langsung untuk memastikan port, handshake SMTP, dan izin pengiriman berfungsi 100%.
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
-                      <div className="relative flex-1">
-                        <Mail className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                          type="email"
-                          value={testRecipient}
-                          onChange={(e) => setTestRecipient(e.target.value)}
-                          placeholder="Masukkan email tujuan tes (misal: althar.dev@gmail.com)"
-                          className="h-9.5 text-xs pl-8.5 rounded-xl bg-slate-50 border-border"
-                        />
+                    <div className="p-4 sm:p-5 space-y-4">
+                      <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+                        <div className="relative flex-1">
+                          <Mail className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                          <Input
+                            type="email"
+                            value={testRecipient}
+                            onChange={(e) => setTestRecipient(e.target.value)}
+                            placeholder="Masukkan email tujuan tes (misal: althar.dev@gmail.com)"
+                            className="h-10 text-xs pl-9 rounded-xl bg-white dark:bg-[#0F0F0F] border-border dark:border-white/10"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          onClick={handleTestConnection}
+                          disabled={isTestingSmtp}
+                          className="bg-[#00AA5B] hover:bg-[#00944F] text-white font-semibold text-xs h-10 px-5 rounded-xl shrink-0 gap-1.5 cursor-pointer"
+                        >
+                          {isTestingSmtp ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              Menguji Koneksi...
+                            </>
+                          ) : (
+                            <>
+                              <Wifi className="w-3.5 h-3.5" />
+                              Uji Koneksi &amp; Kirim Tes
+                            </>
+                          )}
+                        </Button>
                       </div>
-                      <Button
-                        type="button"
-                        onClick={handleTestConnection}
-                        disabled={isTestingSmtp}
-                        className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs h-9.5 px-5 rounded-xl shrink-0 gap-1.5 shadow-xs cursor-pointer"
-                      >
-                        {isTestingSmtp ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            Menguji Koneksi...
-                          </>
-                        ) : (
-                          <>
-                            <Wifi className="w-3.5 h-3.5" />
-                            Uji Koneksi & Kirim Tes
-                          </>
-                        )}
-                      </Button>
-                    </div>
 
-                    {/* Diagnostic Result Box */}
-                    {testResult && (
-                      <div className={cn(
-                        "p-4 rounded-xl border space-y-2 animate-in fade-in duration-200",
-                        testResult.success
-                          ? "bg-emerald-50/70 border-emerald-200 text-emerald-950"
-                          : "bg-rose-50/70 border-rose-200 text-rose-950"
-                      )}>
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            {testResult.success ? (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                            ) : (
-                              <AlertTriangle className="w-4 h-4 text-rose-600" />
-                            )}
-                            <span className="text-xs font-black">
-                              {testResult.success ? "Hasil: Koneksi Sukses!" : "Hasil: Koneksi Gagal"}
+                      {/* Diagnostic Result Box */}
+                      {testResult && (
+                        <div
+                          className={cn(
+                            "p-4 rounded-xl border space-y-2 animate-in fade-in duration-200",
+                            testResult.success
+                              ? "bg-[#00AA5B]/10 border-[#00AA5B]/25 text-foreground"
+                              : "bg-rose-500/10 border-rose-500/25 text-foreground"
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2">
+                              {testResult.success ? (
+                                <CheckCircle2 className="w-4 h-4 text-[#00AA5B]" />
+                              ) : (
+                                <AlertTriangle className="w-4 h-4 text-rose-500" />
+                              )}
+                              <span className="text-xs font-bold">
+                                {testResult.success ? "Hasil: Koneksi Sukses!" : "Hasil: Koneksi Gagal"}
+                              </span>
+                            </div>
+                            <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#0A0A0A] border border-border dark:border-white/10 tabular-nums">
+                              Latensi: {testResult.latencyMs} ms
                             </span>
                           </div>
-                          <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/70 border border-current">
-                            Latensi: {testResult.latencyMs} ms
-                          </span>
-                        </div>
 
-                        <div className="text-[11px] space-y-1 font-medium">
-                          <div><strong>Tahapan:</strong> {testResult.step}</div>
-                          {testResult.hostUsed && <div><strong>Host / Server:</strong> <span className="font-mono">{testResult.hostUsed}</span></div>}
-                          {testResult.response && (
-                            <div className="mt-1 p-2 rounded-lg bg-white/80 border border-current font-mono text-[10px] overflow-x-auto">
-                              {testResult.response}
+                          <div className="text-[11px] space-y-1 text-muted-foreground">
+                            <div>
+                              <strong className="text-foreground">Tahapan:</strong> {testResult.step}
                             </div>
-                          )}
-                          {testResult.error && (
-                            <div className="mt-1 p-2 rounded-lg bg-white/90 border border-rose-300 font-mono text-[10px] text-rose-700 leading-relaxed">
-                              {testResult.error}
-                            </div>
-                          )}
+                            {testResult.hostUsed && (
+                              <div>
+                                <strong className="text-foreground">Host / Server:</strong>{" "}
+                                <span className="font-mono text-foreground">{testResult.hostUsed}</span>
+                              </div>
+                            )}
+                            {testResult.response && (
+                              <div className="mt-1.5 p-2.5 rounded-lg bg-white dark:bg-[#0A0A0A] border border-border dark:border-white/10 font-mono text-[10px] text-foreground overflow-x-auto">
+                                {testResult.response}
+                              </div>
+                            )}
+                            {testResult.error && (
+                              <div className="mt-1.5 p-2.5 rounded-lg bg-white dark:bg-[#0A0A0A] border border-rose-500/30 font-mono text-[10px] text-rose-600 dark:text-rose-400 leading-relaxed">
+                                {testResult.error}
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
-
                 </div>
               </div>
             </div>

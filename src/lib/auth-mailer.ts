@@ -1,7 +1,7 @@
 /**
  * MarketPointID Security & Authentication Email Templates
- * Full-width, flush-left, responsive HTML emails with Plus Jakarta Sans typography.
- * Clean typographic hierarchy & isolated 6-digit OTP element for Gmail Smart Cards.
+ * Modern, centered card transactional HTML emails with Plus Jakarta Sans typography,
+ * generous whitespace, crisp detail boxes, and isolated 6-digit OTP element.
  */
 
 export interface VerificationEmailParams {
@@ -28,13 +28,15 @@ const EMAIL_HEAD_STYLES = `
     table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
     img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
     @media only screen and (max-width: 600px) {
-      .email-root { padding: 8px 4px 20px 4px !important; }
-      .otp-code { font-size: 26px !important; letter-spacing: 4px !important; }
+      .email-outer { padding: 16px 10px 24px 10px !important; }
+      .email-card-body { padding: 22px 20px 24px 20px !important; }
+      .email-card-header { padding: 18px 20px !important; }
+      .otp-code { font-size: 28px !important; letter-spacing: 6px !important; }
       .action-btn {
         display: block !important;
         width: 100% !important;
         margin-right: 0 !important;
-        margin-bottom: 8px !important;
+        margin-bottom: 10px !important;
         text-align: center !important;
         box-sizing: border-box !important;
       }
@@ -43,61 +45,113 @@ const EMAIL_HEAD_STYLES = `
         width: 100% !important;
         text-align: left !important;
       }
-      .detail-val { padding-top: 2px !important; padding-bottom: 10px !important; }
+      .detail-label { padding-bottom: 2px !important; }
+      .detail-val { padding-top: 0 !important; padding-bottom: 12px !important; }
     }
   </style>`;
 
-function renderEmailHeader(badgeText?: string): string {
-  return `
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-bottom: 1px solid #e2e8f0; margin-bottom: 24px;">
+function renderEmailShell({
+  title,
+  badgeText,
+  badgeTone = "green",
+  bodyHtml,
+  year,
+}: {
+  title: string;
+  badgeText: string;
+  badgeTone?: "green" | "amber" | "red";
+  bodyHtml: string;
+  year: number;
+}): string {
+  const badgeStyle =
+    badgeTone === "red"
+      ? "background-color: #fef2f2; border: 1px solid #fecaca; color: #dc2626;"
+      : badgeTone === "amber"
+        ? "background-color: #fffbeb; border: 1px solid #fde68a; color: #d97706;"
+        : "background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #059669;";
+
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+  ${EMAIL_HEAD_STYLES}
+</head>
+<body style="margin: 0; padding: 0; width: 100% !important; background-color: #f4f5f7; font-family: ${FONT_STACK}; color: #111827; line-height: 1.6;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #f4f5f7;">
     <tr>
-      <td style="padding: 0 0 14px 0; vertical-align: middle;">
-        <table cellpadding="0" cellspacing="0" border="0">
+      <td class="email-outer" align="center" style="padding: 28px 16px 36px 16px;">
+        <!-- Centered Card Container -->
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; width: 100%; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);">
+          <!-- Top Brand Accent Bar -->
           <tr>
-            <td style="vertical-align: middle; padding-right: 9px;">
-              <img
-                src="https://marketpoint.id/assets/img/logo.png"
-                alt="MarketPointID"
-                width="26"
-                height="26"
-                style="display: block; width: 26px; height: 26px; object-fit: contain;"
-              />
+            <td style="height: 4px; background-color: #00AA5B; font-size: 0; line-height: 0;">&nbsp;</td>
+          </tr>
+
+          <!-- Brand Header -->
+          <tr>
+            <td class="email-card-header" style="padding: 20px 30px; border-bottom: 1px solid #f1f5f9;">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="vertical-align: middle;">
+                    <table cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td style="vertical-align: middle; padding-right: 10px;">
+                          <img
+                            src="https://marketpoint.id/assets/img/logo.png"
+                            alt="MarketPointID"
+                            width="28"
+                            height="28"
+                            style="display: block; width: 28px; height: 28px; object-fit: contain;"
+                          />
+                        </td>
+                        <td style="vertical-align: middle;">
+                          <span style="font-family: ${FONT_STACK}; font-size: 16px; font-weight: 800; color: #111827; letter-spacing: -0.02em;">
+                            MarketPoint<span style="color: #00AA5B;">ID</span>
+                          </span>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right" style="vertical-align: middle;">
+                    <span style="display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.01em; ${badgeStyle}">
+                      ${badgeText}
+                    </span>
+                  </td>
+                </tr>
+              </table>
             </td>
-            <td style="vertical-align: middle;">
-              <span style="font-family: ${FONT_STACK}; font-size: 16px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em;">
-                MarketPoint<span style="color: #00AA5B;">ID</span>
-              </span>
+          </tr>
+
+          <!-- Main Body -->
+          <tr>
+            <td class="email-card-body" style="padding: 28px 30px 30px 30px; text-align: left;">
+              ${bodyHtml}
+            </td>
+          </tr>
+        </table>
+
+        <!-- Outer Muted Footer -->
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; width: 100%; margin-top: 18px;">
+          <tr>
+            <td align="center" style="padding: 0 12px; font-size: 11.5px; color: #6b7280; line-height: 1.65; text-align: center;">
+              <div style="margin-bottom: 4px;">
+                Email ini dikirim secara otomatis oleh sistem keamanan <strong style="color: #374151;">MarketPointID</strong>. Mohon tidak membalas email ini.
+              </div>
+              <div style="color: #9ca3af;">
+                © ${year} MarketPointID ·
+                <a href="https://marketpoint.id" style="color: #00AA5B; text-decoration: none; font-weight: 600;">marketpoint.id</a> ·
+                <a href="https://marketpoint.id/support" style="color: #6b7280; text-decoration: none;">Pusat Bantuan</a>
+              </div>
             </td>
           </tr>
         </table>
       </td>
-      ${
-        badgeText
-          ? `<td align="right" style="padding: 0 0 14px 0; vertical-align: middle;">
-              <span style="display: inline-block; padding: 4px 10px; background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 999px; font-size: 11px; font-weight: 700; color: #059669; letter-spacing: 0.01em;">
-                ${badgeText}
-              </span>
-            </td>`
-          : ""
-      }
     </tr>
-  </table>`;
-}
-
-function renderEmailFooter(year: number): string {
-  return `
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 32px; border-top: 1px solid #e2e8f0;">
-    <tr>
-      <td style="padding-top: 16px; font-size: 12px; color: #64748b; line-height: 1.65;">
-        <div style="margin-bottom: 4px;">
-          Email ini dikirim secara otomatis oleh sistem keamanan <strong style="color: #0f172a;">MarketPointID</strong>. Mohon tidak membalas email ini.
-        </div>
-        <div style="font-size: 11.5px; color: #94a3b8;">
-          © ${year} MarketPointID • <a href="https://marketpoint.id" style="color: #00AA5B; text-decoration: none; font-weight: 600;">marketpoint.id</a> • <a href="https://marketpoint.id/support" style="color: #64748b; text-decoration: none;">Pusat Bantuan</a>
-        </div>
-      </td>
-    </tr>
-  </table>`;
+  </table>
+</body>
+</html>`;
 }
 
 export function renderVerificationCodeEmailHtml({
@@ -108,7 +162,7 @@ export function renderVerificationCodeEmailHtml({
 }: VerificationEmailParams): string {
   const isAddEmail = type === "add_email" || type === "verify_email";
   const heading = isAddEmail
-    ? "Verifikasi Alamat Email"
+    ? "Verifikasi Alamat Email Anda"
     : "Verifikasi Ubah Kata Sandi";
   const actionText = isAddEmail
     ? "menghubungkan alamat email ke akun Anda"
@@ -116,51 +170,49 @@ export function renderVerificationCodeEmailHtml({
   const cleanCode = String(code).trim();
   const now = new Date();
 
-  return `<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kode keamanan MarketPointID Anda: ${cleanCode}</title>
-  ${EMAIL_HEAD_STYLES}
-</head>
-<body style="margin: 0; padding: 0; width: 100% !important; background-color: #ffffff; font-family: ${FONT_STACK}; color: #0f172a; line-height: 1.6;">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #ffffff;">
-    <tr>
-      <td class="email-root" align="left" style="padding: 4px 0 24px 0; text-align: left;">
-        ${renderEmailHeader("Kode Keamanan")}
+  const bodyHtml = `
+    <h1 style="margin: 0 0 10px 0; font-size: 20px; font-weight: 800; color: #111827; letter-spacing: -0.02em; line-height: 1.35;">
+      ${heading}
+    </h1>
 
-        <h1 style="margin: 0 0 10px 0; font-size: 19px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; line-height: 1.35;">
-          ${heading}
-        </h1>
+    <p style="margin: 0 0 22px 0; font-size: 14px; color: #4b5563; line-height: 1.65;">
+      Kami menerima permintaan pada akun <strong style="color: #111827;">MarketPointID</strong> (<span style="color: #111827; font-weight: 600;">${email}</span>) untuk <strong style="color: #111827;">${actionText}</strong>. Masukkan kode verifikasi berikut untuk melanjutkan:
+    </p>
 
-        <p style="margin: 0 0 20px 0; font-size: 14px; color: #334155; line-height: 1.65;">
-          Kami menerima permintaan pada akun <strong>MarketPointID</strong> Anda (<span style="color: #0f172a; font-weight: 600;">${email}</span>) untuk <strong>${actionText}</strong>. Gunakan kode verifikasi berikut:
-        </p>
+    <!-- Prominent OTP Box -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 22px 0;">
+      <tr>
+        <td align="center" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 22px 20px;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 8px;">
+            Kode Verifikasi 6 Digit
+          </div>
+          <strong class="otp-code" style="display: inline-block; font-family: ${MONO_STACK}; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #111827; line-height: 1.2; user-select: all; -webkit-user-select: all; padding-left: 8px;">${cleanCode}</strong>
+          <div style="margin-top: 10px;">
+            <span style="display: inline-block; font-size: 11px; font-weight: 600; color: #059669; background-color: #ecfdf5; border: 1px solid #a7f3d0; padding: 3px 10px; border-radius: 999px;">
+              Berlaku ${expiresMinutes} menit
+            </span>
+          </div>
+        </td>
+      </tr>
+    </table>
 
-        <!-- Clean Left-Accented OTP Block (1-click select, contiguous 6 digits) -->
-        <table cellpadding="0" cellspacing="0" border="0" style="margin: 20px 0 22px 0;">
-          <tr>
-            <td style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #00AA5B; border-radius: 8px; padding: 14px 24px;">
-              <strong class="otp-code" style="display: block; font-family: ${MONO_STACK}; font-size: 30px; font-weight: 800; letter-spacing: 5px; color: #0f172a; line-height: 1.15; user-select: all; -webkit-user-select: all;">${cleanCode}</strong>
-            </td>
-          </tr>
-        </table>
+    <!-- Security Tip Callout -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="background-color: #f9fafb; border-left: 3px solid #00AA5B; border-radius: 0 8px 8px 0; padding: 12px 14px; font-size: 12.5px; color: #4b5563; line-height: 1.6;">
+          <strong style="color: #111827;">Catatan Keamanan:</strong> Jangan pernah membagikan kode verifikasi ini kepada siapa pun, termasuk pihak yang mengatasnamakan MarketPointID. Jika Anda tidak merasa melakukan permintaan ini, abaikan email ini.
+        </td>
+      </tr>
+    </table>
+  `;
 
-        <p style="margin: 0 0 10px 0; font-size: 13.5px; color: #334155; line-height: 1.65;">
-          Kode ini berlaku selama <strong style="color: #0f172a;">${expiresMinutes} menit</strong>. Jika Anda tidak merasa melakukan permintaan ini, Anda dapat mengabaikan email ini dengan aman.
-        </p>
-
-        <p style="margin: 0; font-size: 12.5px; color: #64748b; line-height: 1.6;">
-          Demi keamanan akun Anda, jangan pernah membagikan kode verifikasi ini kepada siapa pun.
-        </p>
-
-        ${renderEmailFooter(now.getFullYear())}
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+  return renderEmailShell({
+    title: `Kode keamanan MarketPointID Anda: ${cleanCode}`,
+    badgeText: "Kode Keamanan",
+    badgeTone: "green",
+    bodyHtml,
+    year: now.getFullYear(),
+  });
 }
 
 export interface NewDeviceAlertEmailParams {
@@ -200,82 +252,83 @@ export function renderNewDeviceAlertEmailHtml({
   const activityTimeStr =
     loginTime || `${dateFormatter.format(now)}, ${timeFormatter.format(now)} WIB`;
 
-  return `<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login di Perangkat Baru Terdeteksi - MarketPointID</title>
-  ${EMAIL_HEAD_STYLES}
-</head>
-<body style="margin: 0; padding: 0; width: 100% !important; background-color: #ffffff; font-family: ${FONT_STACK}; color: #0f172a; line-height: 1.6;">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #ffffff;">
-    <tr>
-      <td class="email-root" align="left" style="padding: 4px 0 24px 0; text-align: left;">
-        ${renderEmailHeader("Notifikasi Keamanan")}
+  const bodyHtml = `
+    <h1 style="margin: 0 0 10px 0; font-size: 20px; font-weight: 800; color: #111827; letter-spacing: -0.02em; line-height: 1.35;">
+      Login di Perangkat Baru Terdeteksi
+    </h1>
 
-        <h1 style="margin: 0 0 10px 0; font-size: 19px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; line-height: 1.35;">
-          Login di Perangkat Baru Terdeteksi
-        </h1>
+    <p style="margin: 0 0 20px 0; font-size: 14px; color: #4b5563; line-height: 1.65;">
+      Halo <strong style="color: #111827;">${displayName}</strong>, kami mendeteksi aktivitas login baru pada akun MarketPointID Anda dengan rincian sebagai berikut:
+    </p>
 
-        <p style="margin: 0 0 18px 0; font-size: 14px; color: #334155; line-height: 1.65;">
-          Halo <strong style="color: #0f172a;">${displayName}</strong>, kami mendeteksi aktivitas login baru pada akun MarketPointID Anda dengan rincian berikut:
-        </p>
+    <!-- Rounded Detail Card -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; margin: 0 0 20px 0; font-size: 13px;">
+      <tr>
+        <td style="padding: 6px 18px;">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td class="detail-label" style="padding: 10px 0; color: #6b7280; width: 42%; border-bottom: 1px solid #e5e7eb;">Perangkat</td>
+              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; border-bottom: 1px solid #e5e7eb;">${deviceName}</td>
+            </tr>
+            <tr>
+              <td class="detail-label" style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Browser / Sistem</td>
+              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; border-bottom: 1px solid #e5e7eb;">${browser} · ${os}</td>
+            </tr>
+            <tr>
+              <td class="detail-label" style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Perkiraan Lokasi</td>
+              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; border-bottom: 1px solid #e5e7eb;">${location}</td>
+            </tr>
+            ${
+              ipAddress
+                ? `<tr>
+                    <td class="detail-label" style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Alamat IP</td>
+                    <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; font-family: ${MONO_STACK}; border-bottom: 1px solid #e5e7eb;">${ipAddress}</td>
+                  </tr>`
+                : ""
+            }
+            <tr>
+              <td class="detail-label" style="padding: 10px 0; color: #6b7280;">Waktu Login</td>
+              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600;">${activityTimeStr}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
 
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; margin: 16px 0 20px 0; font-size: 13.5px;">
-          <tr>
-            <td class="detail-label" style="padding: 10px 0; color: #64748b; width: 180px; border-bottom: 1px solid #f1f5f9;">Perangkat</td>
-            <td class="detail-val" style="padding: 10px 0; color: #0f172a; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${deviceName}</td>
-          </tr>
-          <tr>
-            <td class="detail-label" style="padding: 10px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Browser / Sistem</td>
-            <td class="detail-val" style="padding: 10px 0; color: #0f172a; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${browser} • ${os}</td>
-          </tr>
-          <tr>
-            <td class="detail-label" style="padding: 10px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Perkiraan Lokasi</td>
-            <td class="detail-val" style="padding: 10px 0; color: #0f172a; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${location}</td>
-          </tr>
-          ${
-            ipAddress
-              ? `<tr>
-                  <td class="detail-label" style="padding: 10px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Alamat IP</td>
-                  <td class="detail-val" style="padding: 10px 0; color: #0f172a; font-weight: 600; font-family: ${MONO_STACK}; border-bottom: 1px solid #f1f5f9;">${ipAddress}</td>
-                </tr>`
-              : ""
-          }
-          <tr>
-            <td class="detail-label" style="padding: 10px 0; color: #64748b;">Waktu Login</td>
-            <td class="detail-val" style="padding: 10px 0; color: #0f172a; font-weight: 600;">${activityTimeStr}</td>
-          </tr>
-        </table>
+    <!-- Alert Callout -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 22px 0;">
+      <tr>
+        <td style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 12px 14px; font-size: 12.5px; color: #991b1b; line-height: 1.6;">
+          Jika ini memang Anda, tidak ada tindakan yang perlu dilakukan. Namun jika Anda <strong>tidak mengenali aktivitas ini</strong>, segera keluarkan perangkat dan ubah kata sandi Anda.
+        </td>
+      </tr>
+    </table>
 
-        <p style="margin: 0 0 18px 0; font-size: 13.5px; color: #475569; line-height: 1.65;">
-          Jika ini memang Anda, tidak ada tindakan yang perlu dilakukan. Namun jika Anda <strong style="color: #0f172a;">tidak mengenali</strong> aktivitas ini, segera amankan akun Anda:
-        </p>
+    <div>
+      <a
+        href="https://marketpoint.id/settings/devices"
+        class="action-btn"
+        style="display: inline-block; background-color: #dc2626; color: #ffffff; font-size: 13px; font-weight: 700; text-decoration: none; padding: 11px 20px; border-radius: 10px; margin-right: 8px;"
+      >
+        Kelola Perangkat
+      </a>
+      <a
+        href="https://marketpoint.id/settings/security/change-password"
+        class="action-btn"
+        style="display: inline-block; background-color: #f3f4f6; color: #111827; border: 1px solid #e5e7eb; font-size: 13px; font-weight: 700; text-decoration: none; padding: 10px 20px; border-radius: 10px;"
+      >
+        Ubah Kata Sandi
+      </a>
+    </div>
+  `;
 
-        <div style="margin: 16px 0 8px 0;">
-          <a
-            href="https://marketpoint.id/settings/devices"
-            class="action-btn"
-            style="display: inline-block; background-color: #dc2626; color: #ffffff; font-size: 13px; font-weight: 700; text-decoration: none; padding: 10px 20px; border-radius: 8px; margin-right: 8px;"
-          >
-            Kelola Perangkat
-          </a>
-          <a
-            href="https://marketpoint.id/settings/security/change-password"
-            class="action-btn"
-            style="display: inline-block; background-color: #f1f5f9; color: #0f172a; font-size: 13px; font-weight: 700; text-decoration: none; padding: 10px 20px; border-radius: 8px;"
-          >
-            Ubah Kata Sandi
-          </a>
-        </div>
-
-        ${renderEmailFooter(now.getFullYear())}
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+  return renderEmailShell({
+    title: "Login di Perangkat Baru Terdeteksi - MarketPointID",
+    badgeText: "Peringatan Login",
+    badgeTone: "amber",
+    bodyHtml,
+    year: now.getFullYear(),
+  });
 }
 
 export interface SecurityAlertEmailParams {
@@ -317,79 +370,80 @@ export function renderSecurityAlertEmailHtml({
 
   if (eventType === "password_changed") {
     title = "Kata Sandi Berhasil Diperbarui";
-    mainDesc = `kata sandi untuk akun MarketPointID Anda (<strong>${email}</strong>) telah berhasil diperbarui. Jika Anda yang melakukan perubahan ini, Anda dapat mengabaikan email ini.`;
+    mainDesc = `kata sandi untuk akun MarketPointID Anda (<strong style="color: #111827;">${email}</strong>) telah berhasil diperbarui. Jika Anda yang melakukan perubahan ini, Anda dapat mengabaikan email ini.`;
     detailVal = "Pembaruan Kata Sandi Akun";
     actionLink = "https://marketpoint.id/settings/security/change-password";
     actionText = "Amankan Kata Sandi";
   } else if (eventType === "pin_changed") {
     title = "PIN Transaksi Berhasil Diperbarui";
-    mainDesc = `PIN 6 digit keamanan transaksi untuk akun MarketPointID Anda (<strong>${email}</strong>) telah diperbarui.`;
+    mainDesc = `PIN 6 digit keamanan transaksi untuk akun MarketPointID Anda (<strong style="color: #111827;">${email}</strong>) telah berhasil diperbarui.`;
     detailVal = "Pengaturan PIN Transaksi";
     actionLink = "https://marketpoint.id/settings/security";
     actionText = "Pengaturan Keamanan";
   } else if (eventType === "phone_changed") {
     title = "Nomor Handphone Berhasil Diperbarui";
-    mainDesc = `nomor handphone yang terhubung ke akun MarketPointID Anda (<strong>${email}</strong>) telah diperbarui menjadi <strong>${newValue || "nomor baru"}</strong>.`;
+    mainDesc = `nomor handphone yang terhubung ke akun MarketPointID Anda (<strong style="color: #111827;">${email}</strong>) telah diperbarui menjadi <strong style="color: #111827;">${newValue || "nomor baru"}</strong>.`;
     detailVal = "Pembaruan Nomor Handphone";
     actionLink = "https://marketpoint.id/settings/profile";
     actionText = "Lihat Profil Akun";
   }
 
-  return `<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title} - MarketPointID</title>
-  ${EMAIL_HEAD_STYLES}
-</head>
-<body style="margin: 0; padding: 0; width: 100% !important; background-color: #ffffff; font-family: ${FONT_STACK}; color: #0f172a; line-height: 1.6;">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #ffffff;">
-    <tr>
-      <td class="email-root" align="left" style="padding: 4px 0 24px 0; text-align: left;">
-        ${renderEmailHeader("Keamanan Akun")}
+  const bodyHtml = `
+    <h1 style="margin: 0 0 10px 0; font-size: 20px; font-weight: 800; color: #111827; letter-spacing: -0.02em; line-height: 1.35;">
+      ${title}
+    </h1>
 
-        <h1 style="margin: 0 0 10px 0; font-size: 19px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; line-height: 1.35;">
-          ${title}
-        </h1>
+    <p style="margin: 0 0 20px 0; font-size: 14px; color: #4b5563; line-height: 1.65;">
+      Halo <strong style="color: #111827;">${displayName}</strong>, ${mainDesc}
+    </p>
 
-        <p style="margin: 0 0 18px 0; font-size: 14px; color: #334155; line-height: 1.65;">
-          Halo <strong style="color: #0f172a;">${displayName}</strong>, ${mainDesc}
-        </p>
+    <!-- Rounded Detail Card -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; margin: 0 0 20px 0; font-size: 13px;">
+      <tr>
+        <td style="padding: 6px 18px;">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td class="detail-label" style="padding: 10px 0; color: #6b7280; width: 40%; border-bottom: 1px solid #e5e7eb;">Jenis Aktivitas</td>
+              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; border-bottom: 1px solid #e5e7eb;">${detailVal}</td>
+            </tr>
+            <tr>
+              <td class="detail-label" style="padding: 10px 0; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Akun Email</td>
+              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600; word-break: break-all; border-bottom: 1px solid #e5e7eb;">${email}</td>
+            </tr>
+            <tr>
+              <td class="detail-label" style="padding: 10px 0; color: #6b7280;">Waktu Perubahan</td>
+              <td class="detail-val" align="right" style="padding: 10px 0; color: #111827; font-weight: 600;">${activityTimeStr}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
 
-        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; margin: 16px 0 20px 0; font-size: 13.5px;">
-          <tr>
-            <td class="detail-label" style="padding: 10px 0; color: #64748b; width: 180px; border-bottom: 1px solid #f1f5f9;">Jenis Aktivitas</td>
-            <td class="detail-val" style="padding: 10px 0; color: #0f172a; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${detailVal}</td>
-          </tr>
-          <tr>
-            <td class="detail-label" style="padding: 10px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Akun Email</td>
-            <td class="detail-val" style="padding: 10px 0; color: #0f172a; font-weight: 600; word-break: break-all; border-bottom: 1px solid #f1f5f9;">${email}</td>
-          </tr>
-          <tr>
-            <td class="detail-label" style="padding: 10px 0; color: #64748b;">Waktu Perubahan</td>
-            <td class="detail-val" style="padding: 10px 0; color: #0f172a; font-weight: 600;">${activityTimeStr}</td>
-          </tr>
-        </table>
-
-        <p style="margin: 0 0 18px 0; font-size: 13px; color: #b91c1c; line-height: 1.6;">
+    <!-- Warning Callout -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 22px 0;">
+      <tr>
+        <td style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 12px 14px; font-size: 12.5px; color: #991b1b; line-height: 1.6;">
           <strong>Bukan Anda yang melakukan perubahan ini?</strong> Segera ubah kata sandi dan amankan sesi perangkat akun Anda.
-        </p>
+        </td>
+      </tr>
+    </table>
 
-        <div style="margin: 14px 0 8px 0;">
-          <a
-            href="${actionLink}"
-            class="action-btn"
-            style="display: inline-block; background-color: #00AA5B; color: #ffffff; font-size: 13px; font-weight: 700; text-decoration: none; padding: 10px 20px; border-radius: 8px;"
-          >
-            ${actionText}
-          </a>
-        </div>
+    <div>
+      <a
+        href="${actionLink}"
+        class="action-btn"
+        style="display: inline-block; background-color: #00AA5B; color: #ffffff; font-size: 13px; font-weight: 700; text-decoration: none; padding: 11px 22px; border-radius: 10px;"
+      >
+        ${actionText}
+      </a>
+    </div>
+  `;
 
-        ${renderEmailFooter(now.getFullYear())}
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+  return renderEmailShell({
+    title: `${title} - MarketPointID`,
+    badgeText: "Keamanan Akun",
+    badgeTone: "green",
+    bodyHtml,
+    year: now.getFullYear(),
+  });
 }

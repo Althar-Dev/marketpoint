@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { doc, updateDoc } from "firebase/firestore";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -683,9 +684,11 @@ export default function MerchantSubscriptionPage() {
                             <cat.icon className="w-4 h-4 text-[#8B5CF6]" />
                             <span className="text-[10px] font-black tracking-wider text-[#2E3137]">{cat.label}</span>
                           </div>
-                          <div className="flex items-center gap-2.5 mr-2 ml-auto overflow-hidden">
+                          <div className="flex items-center gap-2 mr-2 ml-auto overflow-hidden">
                             {cat.logos.slice(0, cat.previewCount).map((logo) => (
-                              <img key={logo} src={`/assets/payments/${logo}.png`} alt={logo} className="h-4 w-auto object-contain opacity-80" />
+                              <div key={logo} className="bg-white dark:bg-white rounded px-1.5 py-0.5 border border-border/40">
+                                <img src={`/assets/payments/${logo}.png`} alt={logo} className="h-3.5 w-auto object-contain" />
+                              </div>
                             ))}
                             {cat.logos.length > cat.previewCount && (
                               <span className="text-[9px] font-bold text-muted-foreground">+{cat.logos.length - cat.previewCount}</span>
@@ -693,20 +696,20 @@ export default function MerchantSubscriptionPage() {
                           </div>
                         </AccordionTrigger>
                         <AccordionContent className="pb-5">
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                             {cat.logos.map((logo) => (
                               <button
                                 key={logo}
                                 onClick={() => setSelectedMethod(logo)}
                                 className={cn(
-                                  "p-3 border rounded-xl flex items-center justify-center transition-all hover:bg-slate-50 group relative",
-                                  selectedMethod === logo ? "border-[#00AA5B] bg-[#00AA5B]/5 ring-2 ring-[#00AA5B]/10" : "border-border/60"
+                                  "p-3 border rounded-xl flex items-center justify-center transition-all group relative bg-white dark:bg-white cursor-pointer",
+                                  selectedMethod === logo ? "border-[#00AA5B] ring-2 ring-[#00AA5B]/25" : "border-border/60 hover:border-[#00AA5B]/50"
                                 )}
                               >
                                 <img src={`/assets/payments/${logo}.png`} alt={logo} className="h-7 sm:h-8 w-auto object-contain" />
                                 {selectedMethod === logo && (
-                                  <div className="absolute -top-1 -right-1 bg-[#00AA5B] text-white rounded-full p-0.5">
-                                    <Check className="w-2 h-2 stroke-[4]" />
+                                  <div className="absolute -top-1.5 -right-1.5 bg-[#00AA5B] text-white rounded-full p-0.5 shadow-xs">
+                                    <Check className="w-2.5 h-2.5 stroke-[3.5]" />
                                   </div>
                                 )}
                               </button>
@@ -780,72 +783,32 @@ export default function MerchantSubscriptionPage() {
   }
 
   return (
-    <main className="p-3 md:p-6 lg:p-8 space-y-5 md:space-y-6 bg-[#F9FAFB] min-h-screen">
-      <div className="max-w-5xl mx-auto space-y-6">
-
-        {/* Administrator Access Banner */}
-        {isAdmin && (
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 flex items-start sm:items-center justify-between gap-4 shadow-2xs">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-amber-950 flex items-center gap-2">
-                  Hak Akses Administrator Toko
-                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-amber-500 text-white font-black uppercase shadow-2xs">
-                    {activePlanId === "admin" ? "Admin Full Unlock" : `Paket: ${activePlanId.toUpperCase()}`}
-                  </span>
-                </p>
-                <p className="text-[11px] text-amber-900/80 font-medium mt-0.5">
-                  {activePlanId === "admin"
-                    ? "Akun Anda memiliki hak Administrator (Full Unlock) ke seluruh fitur dan kuota toko langsung di database. Anda juga dapat memilih salah satu paket di bawah untuk langsung mengubah data paket toko secara nyata."
-                    : `Paket aktif saat ini adalah ${activePlanId.toUpperCase()}. Kuota dan akses fitur toko berjalan sesuai paket ini.`}
-                </p>
-              </div>
-            </div>
-            {activePlanId !== "admin" && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={async () => {
-                  await switchShopPlan("admin");
-                  toast({
-                    title: "Paket Diperbarui",
-                    description: "Paket toko berhasil dikembalikan ke Admin Full Unlock di database.",
-                  });
-                }}
-                className="shrink-0 h-8 text-xs font-bold border-amber-400/60 bg-amber-500/10 hover:bg-amber-500/20 text-amber-950 rounded-xl cursor-pointer"
-              >
-                Reset ke Admin Full Unlock
-              </Button>
-            )}
-          </div>
-        )}
+    <main className="px-3.5 py-5 sm:p-6 lg:p-8 bg-white dark:bg-[#0A0A0A] min-h-screen">
+      <div className="max-w-5xl mx-auto space-y-6 sm:space-y-7">
 
         {/* Hero Header & Period Toggle */}
-        <div className="text-center space-y-2.5 max-w-xl mx-auto">
-          <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200/80 text-[#00AA5B] font-semibold text-[10px] md:text-[11px] px-3 py-0.5 rounded-full shadow-2xs">
-            <Crown className="w-3 h-3 text-[#00AA5B]" />
-            Paket Berlangganan & Fitur Toko
+        <div className="text-center space-y-3 max-w-xl mx-auto">
+          <div className="inline-flex items-center gap-1.5 bg-[#00AA5B]/10 border border-[#00AA5B]/25 text-[#00AA5B] font-bold text-[10px] sm:text-[11px] px-3 py-1 rounded-full">
+            <Crown className="w-3 h-3" />
+            <span>Paket Berlangganan & Fitur Toko</span>
           </div>
-          <h2 className="text-xl md:text-2xl font-bold tracking-tight text-[#212121]">
-            Pilih Paket Fitur Toko Anda
+          <h2 className="font-headline text-xl sm:text-3xl font-extrabold tracking-tight text-[#212121] dark:text-white leading-tight">
+            Pilih Paket Terbaik untuk Toko Anda
           </h2>
-          <p className="text-xs text-muted-foreground font-medium leading-relaxed">
-            Tingkatkan kuota produk, voucher diskon toko, flash sale, otomatisasi bot Telegram, hingga kelola staf toko.
+          <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
+            Tingkatkan kuota produk, komisi lebih rendah, fitur promo voucher & Flash Sale, bot Telegram, hingga manajemen staf toko.
           </p>
 
-          <div className="flex items-center justify-center pt-1.5">
-            <div className="bg-white p-1 rounded-xl border border-slate-200/80 shadow-2xs inline-flex items-center gap-1">
+          <div className="flex items-center justify-center pt-1">
+            <div className="bg-slate-100 dark:bg-[#141414] p-1 rounded-2xl border border-border/70 dark:border-white/10 inline-flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setBillingCycle("monthly")}
                 className={cn(
-                  "px-4 py-1.5 rounded-lg text-xs font-bold transition-all",
+                  "px-4 sm:px-5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer",
                   billingCycle === "monthly"
-                    ? "bg-[#00AA5B] text-white shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-[#00AA5B] text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 Bulanan
@@ -854,18 +817,20 @@ export default function MerchantSubscriptionPage() {
                 type="button"
                 onClick={() => setBillingCycle("yearly")}
                 className={cn(
-                  "px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5",
+                  "px-4 sm:px-5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer",
                   billingCycle === "yearly"
-                    ? "bg-[#00AA5B] text-white shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-[#00AA5B] text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <span>Tahunan</span>
                 <span className={cn(
-                  "text-[9px] font-bold px-1.5 py-0.2 rounded-md",
-                  billingCycle === "yearly" ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-800"
+                  "text-[9px] font-extrabold px-1.5 py-0.5 rounded-md",
+                  billingCycle === "yearly"
+                    ? "bg-white/20 text-white"
+                    : "bg-[#00AA5B]/15 text-[#00AA5B]"
                 )}>
-                  HEMAT 2 BULAN
+                  HEMAT 2 BLN
                 </span>
               </button>
             </div>
@@ -873,34 +838,45 @@ export default function MerchantSubscriptionPage() {
         </div>
 
         {/* Status Paket Toko Saat Ini */}
-        <div className="bg-white border border-slate-200/80 rounded-xl p-3.5 md:p-4 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 max-w-2xl mx-auto">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 text-[#00AA5B] flex items-center justify-center shrink-0 border border-emerald-100">
-              <Crown className="w-4 h-4" />
+        <div className="bg-white dark:bg-[#141414] border border-border/70 dark:border-white/[0.08] rounded-2xl p-4 sm:px-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 max-w-3xl mx-auto">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] flex items-center justify-center shrink-0 border border-[#00AA5B]/20">
+              <Crown className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-800">
-                  Paket Aktif: {activePlanId === "admin" ? "Admin Full Unlock" : `Paket ${(activeSubscription.planName || activePlanId).toUpperCase()}`}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs sm:text-[13px] font-extrabold text-[#212121] dark:text-white">
+                  {activePlanId === "admin"
+                    ? "Admin Full Unlock"
+                    : `Paket ${(activeSubscription.planName || activePlanId).toUpperCase()}`}
                 </span>
-                <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold px-2 py-0.2 rounded-full">
-                  <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" /> Aktif di Database
+                <span className="inline-flex items-center gap-1 bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/25 text-[9.5px] font-bold px-2 py-0.5 rounded-full">
+                  <CheckCircle2 className="w-2.5 h-2.5" /> Aktif
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground font-medium mt-0.5">
-                Tarif komisi platform: <span className="font-bold text-[#00AA5B]">{activePlanId === "admin" ? "0%" : `${activeSubscription.commissionRate ?? (commissions[activePlanId] ?? 7)}%`}</span> • Batas produk: <span className="font-semibold text-slate-800">{activePlanId === "admin" || activeSubscription.maxProducts === -1 ? "Unlimited" : `${activeSubscription.maxProducts} produk`}</span>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Komisi platform:{" "}
+                <strong className="text-[#00AA5B]">
+                  {activePlanId === "admin" ? "0%" : `${activeSubscription.commissionRate ?? (commissions[activePlanId] ?? 7)}%`}
+                </strong>{" "}
+                • Kuota produk:{" "}
+                <strong className="text-foreground">
+                  {activePlanId === "admin" || activeSubscription.maxProducts === -1
+                    ? "Unlimited"
+                    : `${activeSubscription.maxProducts} produk`}
+                </strong>
               </p>
             </div>
           </div>
           {activePlanId === "free" && (
-            <div className="text-[11px] text-muted-foreground bg-slate-50 border border-slate-200/60 px-2.5 py-1 rounded-md font-medium shrink-0">
-              Tingkatkan paket untuk fitur promo & otomatisasi
-            </div>
+            <span className="text-[10.5px] text-muted-foreground bg-slate-50 dark:bg-white/[0.04] border border-border/60 dark:border-white/10 px-3 py-1.5 rounded-xl font-medium shrink-0">
+              Upgrade untuk fitur promo & komisi lebih hemat
+            </span>
           )}
         </div>
 
         {/* 3 Pricing Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5 items-stretch pt-2">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch pt-3">
           {plans.map((plan) => {
             const isActive = activePlanId === plan.id;
             const priceDisplay = billingCycle === "yearly" ? plan.yearlyPrice : plan.monthlyPrice;
@@ -916,18 +892,18 @@ export default function MerchantSubscriptionPage() {
               <div
                 key={plan.id}
                 className={cn(
-                  "relative flex flex-col justify-between rounded-2xl transition-all duration-200 bg-white group",
+                  "relative flex flex-col justify-between rounded-2xl transition-all duration-200 bg-white dark:bg-[#141414] group",
                   isPro
-                    ? "border-2 border-[#00AA5B] shadow-sm md:-translate-y-1.5 ring-2 ring-[#00AA5B]/10 z-10"
+                    ? "border-2 border-[#00AA5B] shadow-md shadow-[#00AA5B]/10 md:-translate-y-1.5 z-10"
                     : isPrime
-                      ? "border border-amber-200/80 hover:border-amber-300 shadow-2xs hover:shadow-sm"
-                      : "border border-slate-200 hover:border-blue-300 shadow-2xs hover:shadow-sm"
+                      ? "border border-amber-300/70 dark:border-amber-500/30 hover:border-amber-400 shadow-xs"
+                      : "border border-border/80 dark:border-white/[0.08] hover:border-blue-400/60 shadow-xs"
                 )}
               >
                 {/* Floating Top Badge */}
                 {isPro && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-20">
-                    <div className="inline-flex items-center gap-1 bg-[#00AA5B] text-white text-[9px] font-bold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-xs ring-2 ring-white">
+                    <div className="inline-flex items-center gap-1 bg-[#00AA5B] text-white text-[9.5px] font-extrabold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-sm ring-2 ring-white dark:ring-[#0A0A0A] whitespace-nowrap">
                       <Rocket className="w-2.5 h-2.5 text-emerald-200" />
                       Paling Populer
                     </div>
@@ -935,15 +911,15 @@ export default function MerchantSubscriptionPage() {
                 )}
                 {isPrime && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-20">
-                    <div className="inline-flex items-center gap-1 bg-amber-500 text-white text-[9px] font-bold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-xs ring-2 ring-white">
-                      <Crown className="w-2.5 h-2.5 text-amber-200" />
+                    <div className="inline-flex items-center gap-1 bg-amber-500 text-white text-[9.5px] font-extrabold uppercase tracking-wider px-3 py-0.5 rounded-full shadow-sm ring-2 ring-white dark:ring-[#0A0A0A] whitespace-nowrap">
+                      <Crown className="w-2.5 h-2.5 text-amber-100" />
                       Ultimate Power
                     </div>
                   </div>
                 )}
                 {isPlus && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-20">
-                    <div className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-[9px] font-bold uppercase tracking-wider px-3 py-0.5 rounded-full border border-slate-200 shadow-2xs">
+                    <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-[#1F1F1F] text-slate-700 dark:text-slate-200 text-[9.5px] font-bold uppercase tracking-wider px-3 py-0.5 rounded-full border border-border dark:border-white/15 shadow-xs whitespace-nowrap">
                       <Zap className="w-2.5 h-2.5 text-blue-500" />
                       Starter Pro
                     </div>
@@ -951,31 +927,31 @@ export default function MerchantSubscriptionPage() {
                 )}
 
                 {/* Card Main Body */}
-                <div className="p-5 md:p-6 flex-1 flex flex-col">
+                <div className="p-5 sm:p-6 flex-1 flex flex-col">
                   {/* Header Title + Icon */}
-                  <div className="flex items-start justify-between gap-2.5 pt-0.5">
-                    <div>
+                  <div className="flex items-start justify-between gap-2.5 pt-1">
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h3 className="text-lg font-bold text-slate-800 tracking-tight">
+                        <h3 className="font-headline text-lg font-extrabold text-[#212121] dark:text-white tracking-tight">
                           {plan.name}
                         </h3>
                         {isActive && (
-                          <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[9px] font-bold px-1.5 py-0 h-4">
+                          <Badge className="bg-[#00AA5B]/15 text-[#00AA5B] border border-[#00AA5B]/30 text-[9px] font-bold px-1.5 py-0 h-4">
                             Aktif
                           </Badge>
                         )}
                       </div>
-                      <p className="text-[11px] text-muted-foreground font-medium leading-relaxed mt-1 min-h-[32px]">
+                      <p className="text-[11px] text-muted-foreground leading-relaxed mt-1 min-h-[34px]">
                         {plan.description}
                       </p>
                     </div>
 
                     <div
                       className={cn(
-                        "w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs",
-                        isPro && "bg-emerald-50 text-[#00AA5B] border border-emerald-200/60",
-                        isPrime && "bg-amber-50 text-amber-600 border border-amber-200/60",
-                        isPlus && "bg-blue-50 text-blue-600 border border-blue-200/60"
+                        "w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border",
+                        isPro && "bg-[#00AA5B]/10 text-[#00AA5B] border-[#00AA5B]/25",
+                        isPrime && "bg-amber-500/10 text-amber-500 border-amber-500/25",
+                        isPlus && "bg-blue-500/10 text-blue-500 border-blue-500/25"
                       )}
                     >
                       <PlanIcon className="w-4 h-4" />
@@ -983,10 +959,10 @@ export default function MerchantSubscriptionPage() {
                   </div>
 
                   {/* Pricing Display */}
-                  <div className="py-3.5 my-3.5 border-y border-slate-100 space-y-1">
+                  <div className="py-4 my-4 border-y border-border/60 dark:border-white/[0.07] space-y-1.5">
                     <div className="flex items-baseline gap-1">
                       <span className="text-xs font-semibold text-muted-foreground">Rp</span>
-                      <span className="text-2xl font-bold text-slate-900 tracking-tight">
+                      <span className="text-2xl sm:text-[28px] font-black text-[#212121] dark:text-white tracking-tight tabular-nums leading-none">
                         {priceDisplay.toLocaleString("id-ID")}
                       </span>
                       <span className="text-xs text-muted-foreground font-medium">
@@ -996,44 +972,44 @@ export default function MerchantSubscriptionPage() {
 
                     {billingCycle === "yearly" ? (
                       <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-1.5 py-0.2 rounded">
-                          Setara Rp {perMonthEquivalent.toLocaleString("id-ID")}/bln
+                        <span className="text-[9.5px] font-bold text-[#00AA5B] bg-[#00AA5B]/10 border border-[#00AA5B]/20 px-2 py-0.5 rounded-md tabular-nums">
+                          Rp {perMonthEquivalent.toLocaleString("id-ID")}/bln
                         </span>
                         {savingsAmount > 0 && (
-                          <span className="text-[10px] text-muted-foreground font-medium">
+                          <span className="text-[10px] text-muted-foreground font-medium tabular-nums">
                             • Hemat Rp {savingsAmount.toLocaleString("id-ID")}
                           </span>
                         )}
                       </div>
                     ) : (
-                      <p className="text-[10px] text-muted-foreground font-medium">
-                        Ditagih bulanan, dapat dibatalkan kapan saja.
+                      <p className="text-[10.5px] text-muted-foreground">
+                        Ditagih bulanan, bebas perpanjang kapan saja.
                       </p>
                     )}
                   </div>
 
                   {/* Features List with Check and Cross Icons */}
-                  <div className="space-y-3 flex-1 pt-1">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                      Daftar Fitur Paket {plan.name}:
+                  <div className="space-y-3 flex-1">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                      Fitur Paket {plan.name}
                     </p>
                     <ul className="space-y-2.5">
                       {plan.featureItems.map((item, idx) => (
                         <li
                           key={idx}
                           className={cn(
-                            "flex items-center gap-2.5 text-xs transition-colors",
+                            "flex items-center gap-2.5 text-xs",
                             item.included
-                              ? "text-slate-700 font-medium"
-                              : "text-slate-400 font-normal"
+                              ? "text-[#2E3137] dark:text-slate-200 font-medium"
+                              : "text-muted-foreground/60 font-normal"
                           )}
                         >
                           <div
                             className={cn(
-                              "w-4 h-4 rounded-full flex items-center justify-center shrink-0",
+                              "w-4 h-4 rounded-full flex items-center justify-center shrink-0 border",
                               item.included
-                                ? "bg-emerald-50 text-[#00AA5B] border border-emerald-200/60"
-                                : "bg-slate-100 text-slate-400 border border-slate-200/60"
+                                ? "bg-[#00AA5B]/10 text-[#00AA5B] border-[#00AA5B]/25"
+                                : "bg-slate-100 dark:bg-white/[0.04] text-muted-foreground/50 border-border/60 dark:border-white/10"
                             )}
                           >
                             {item.included ? (
@@ -1042,9 +1018,7 @@ export default function MerchantSubscriptionPage() {
                               <X className="w-2.5 h-2.5 stroke-[2.5]" />
                             )}
                           </div>
-                          <span className={cn(!item.included && "text-slate-400/90")}>
-                            {item.label}
-                          </span>
+                          <span className="leading-snug">{item.label}</span>
                         </li>
                       ))}
                     </ul>
@@ -1052,7 +1026,7 @@ export default function MerchantSubscriptionPage() {
                 </div>
 
                 {/* Footer Action */}
-                <div className="p-5 md:p-6 pt-0 mt-auto">
+                <div className="p-5 sm:p-6 pt-0 mt-auto">
                   {isAdmin ? (
                     <Button
                       onClick={async () => {
@@ -1064,19 +1038,19 @@ export default function MerchantSubscriptionPage() {
                       }}
                       disabled={isActive}
                       className={cn(
-                        "w-full h-9 rounded-lg font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer",
+                        "w-full h-10 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer",
                         isActive
-                          ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed hover:bg-slate-100 shadow-none"
+                          ? "bg-slate-100 dark:bg-white/[0.06] text-muted-foreground border border-border dark:border-white/10 cursor-not-allowed shadow-none"
                           : isPro
-                            ? "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white shadow-xs"
+                            ? "bg-[#00AA5B] hover:bg-[#009950] text-white shadow-sm shadow-[#00AA5B]/20"
                             : isPrime
-                              ? "bg-amber-600 hover:bg-amber-700 text-white shadow-xs"
-                              : "bg-slate-900 hover:bg-slate-800 text-white shadow-xs"
+                              ? "bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-500/20"
+                              : "bg-[#212121] hover:bg-[#333333] dark:bg-white dark:text-[#0A0A0A] dark:hover:bg-slate-200 text-white"
                       )}
                     >
                       {isActive ? (
                         <>
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#00AA5B]" />
                           <span>Paket Aktif</span>
                         </>
                       ) : (
@@ -1091,19 +1065,19 @@ export default function MerchantSubscriptionPage() {
                       onClick={() => handleSelectPlan(plan)}
                       disabled={isActive}
                       className={cn(
-                        "w-full h-9 rounded-lg font-bold text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer",
+                        "w-full h-10 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer",
                         isActive
-                          ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed hover:bg-slate-100 shadow-none"
+                          ? "bg-slate-100 dark:bg-white/[0.06] text-muted-foreground border border-border dark:border-white/10 cursor-not-allowed shadow-none"
                           : isPro
-                            ? "bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white shadow-xs"
+                            ? "bg-[#00AA5B] hover:bg-[#009950] text-white shadow-sm shadow-[#00AA5B]/20"
                             : isPrime
-                              ? "bg-amber-600 hover:bg-amber-700 text-white shadow-xs"
-                              : "bg-slate-900 hover:bg-slate-800 text-white shadow-xs"
+                              ? "bg-amber-500 hover:bg-amber-600 text-white shadow-sm shadow-amber-500/20"
+                              : "bg-[#212121] hover:bg-[#333333] dark:bg-white dark:text-[#0A0A0A] dark:hover:bg-slate-200 text-white"
                       )}
                     >
                       {isActive ? (
                         <>
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#00AA5B]" />
                           <span>Paket Aktif</span>
                         </>
                       ) : (
@@ -1120,28 +1094,32 @@ export default function MerchantSubscriptionPage() {
           })}
         </div>
 
-        <div className="pt-2">
-          <Card className="border border-border/50 bg-white rounded-xl md:rounded-2xl p-4 md:p-5 shadow-sm">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-green-50 text-[#00AA5B] flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-[11px] md:text-[12px] font-medium text-[#212121]">Aman dan transparan</h3>
-                  <p className="text-[9px] md:text-[10px] text-muted-foreground font-medium mt-0.5">
-                    Tidak ada biaya tambahan tersembunyi. Akses fitur langsung aktif begitu proses konfirmasi selesai.
-                  </p>
-                </div>
+        {/* Bottom Trust & Support Strip */}
+        <Card className="border border-border/70 dark:border-white/[0.08] bg-white dark:bg-[#141414] rounded-2xl p-4 sm:p-5 shadow-xs">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#00AA5B]/10 text-[#00AA5B] border border-[#00AA5B]/20 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Button variant="outline" className="rounded-lg text-[10px] font-medium h-8 px-3 border-border/50 bg-white">
-                  Butuh bantuan?
-                </Button>
+              <div>
+                <h3 className="text-xs font-bold text-[#212121] dark:text-white">
+                  Aman, Transparan & Aktivasi Otomatis
+                </h3>
+                <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                  Tidak ada biaya tersembunyi. Paket langsung aktif begitu pembayaran terverifikasi.
+                </p>
               </div>
             </div>
-          </Card>
-        </div>
+            <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+              <Button asChild variant="outline" className="flex-1 sm:flex-initial rounded-xl text-[11px] font-bold h-9 px-3.5 border-border dark:border-white/10">
+                <Link href="/terms?tab=settlement">Aturan Settlement</Link>
+              </Button>
+              <Button asChild variant="outline" className="flex-1 sm:flex-initial rounded-xl text-[11px] font-bold h-9 px-3.5 border-border dark:border-white/10">
+                <Link href="/support">Butuh Bantuan?</Link>
+              </Button>
+            </div>
+          </div>
+        </Card>
       </div>
     </main>
   );
