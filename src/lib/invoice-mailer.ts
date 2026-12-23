@@ -1,6 +1,6 @@
 /**
  * MarketPointID Official Transaction Invoice Mailer
- * Distinct from license delivery emails - focuses on official payment receipt, transaction breakdown, and legal records.
+ * Full-width, flush-left responsive HTML email (no narrow centered card wrapper).
  */
 
 import { sendOutgoingEmail, SendEmailResult } from "./mailer";
@@ -18,8 +18,8 @@ export interface TransactionInvoiceParams {
   recipientEmail: string;
   invoiceNumber: string;
   orderId: string;
-  transactionDate: string; // e.g. "04 Nov 2026, 07:45 WIB"
-  paymentMethod: string;   // e.g. "QRIS Realtime", "BCA Virtual Account", "Saldo Dompet"
+  transactionDate: string;
+  paymentMethod: string;
   shopName: string;
   items: TransactionInvoiceItem[];
   subtotalAmount: number;
@@ -40,13 +40,9 @@ function formatRupiah(amount: number): string {
   }).format(amount);
 }
 
-/**
- * Renders responsive, bulletproof HTML email for Official Transaction Invoice
- */
 export function renderTransactionInvoiceEmailHtml(params: TransactionInvoiceParams): string {
   const {
     recipientName,
-    recipientEmail,
     invoiceNumber,
     orderId,
     transactionDate,
@@ -58,28 +54,27 @@ export function renderTransactionInvoiceEmailHtml(params: TransactionInvoicePara
     voucherCode,
     serviceFee = 0,
     totalAmount,
-    orderDetailUrl = `https://marketpoint.id/orders/${orderId}`,
-    downloadInvoiceUrl = `https://marketpoint.id/api/invoice/download?orderId=${orderId}`,
+    orderDetailUrl = `https://marketpoint.id/transactions/${orderId}`,
   } = params;
 
   const itemsRows = items
     .map(
       (item) => `
       <tr>
-        <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; vertical-align: top;">
-          <div style="font-size: 13px; font-weight: 700; color: #0f172a; line-height: 1.4;">
+        <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; vertical-align: top;">
+          <div style="font-size: 13.5px; font-weight: 600; color: #0f172a; line-height: 1.4;">
             ${item.title}
           </div>
           ${
             item.variant
-              ? `<div style="font-size: 11px; color: #64748b; margin-top: 2px;">Varian: ${item.variant}</div>`
+              ? `<div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">Varian: ${item.variant}</div>`
               : ""
           }
-          <div style="font-size: 11px; color: #94a3b8; margin-top: 3px;">
-            ${item.quantity} x ${formatRupiah(item.unitPrice)}
+          <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">
+            ${item.quantity} × ${formatRupiah(item.unitPrice)}
           </div>
         </td>
-        <td style="padding: 12px 0; border-bottom: 1px solid #f1f5f9; vertical-align: top; text-align: right; font-size: 13px; font-weight: 700; color: #0f172a; white-space: nowrap;">
+        <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; vertical-align: top; text-align: right; font-size: 13.5px; font-weight: 700; color: #0f172a; white-space: nowrap;">
           ${formatRupiah(item.subtotal)}
         </td>
       </tr>
@@ -98,243 +93,136 @@ export function renderTransactionInvoiceEmailHtml(params: TransactionInvoicePara
     table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
     img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
     @media only screen and (max-width: 600px) {
-      .email-container {
-        width: 100% !important;
-        padding: 18px 14px !important;
-      }
-      .stack-col {
-        display: block !important;
-        width: 100% !important;
-        text-align: left !important;
-      }
-      .stack-col-right {
-        display: block !important;
-        width: 100% !important;
-        text-align: left !important;
-        margin-top: 6px !important;
-      }
+      .email-root { padding: 12px 12px 24px 12px !important; }
+      .cta-btn { display: block !important; width: 100% !important; text-align: center !important; box-sizing: border-box !important; }
+      .meta-label, .meta-val { display: block !important; width: 100% !important; text-align: left !important; }
+      .meta-val { padding-top: 2px !important; padding-bottom: 8px !important; }
     }
   </style>
 </head>
-<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.5;">
-
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; padding: 24px 0 40px;">
+<body style="margin: 0; padding: 0; width: 100% !important; background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; line-height: 1.6;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #ffffff;">
     <tr>
-      <td align="center">
-        
-        <!-- Main Card Container -->
-        <table class="email-container" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 540px; margin: 0 auto; background-color: #ffffff; border-radius: 18px; border: 1px solid #e2e8f0; padding: 28px 24px; text-align: left; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04);">
-          
-          <!-- Header -->
+      <td class="email-root" align="left" style="padding: 12px 16px 28px 16px; text-align: left;">
+        <!-- Header Full-Width -->
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-bottom: 1px solid #eef2f6; margin-bottom: 20px;">
           <tr>
-            <td style="padding-bottom: 20px; border-bottom: 1px solid #f1f5f9;">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0">
+            <td style="padding: 0 0 14px 0; vertical-align: middle;">
+              <table cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td style="vertical-align: middle;">
-                    <table cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td style="vertical-align: middle; padding-right: 9px;">
-                          <img 
-                            src="https://marketpoint.id/assets/img/logo.png" 
-                            alt="MarketPointID" 
-                            width="28" 
-                            height="28" 
-                            style="display: block; width: 28px; height: 28px; object-fit: contain;"
-                          />
-                        </td>
-                        <td style="vertical-align: middle;">
-                          <div style="font-size: 16px; font-weight: 800; color: #0f172a; letter-spacing: -0.2px;">
-                            MarketPoint<span style="color: #00AA5B;">ID</span>
-                          </div>
-                        </td>
-                      </tr>
-                    </table>
+                  <td style="vertical-align: middle; padding-right: 8px;">
+                    <img
+                      src="https://marketpoint.id/assets/img/logo.png"
+                      alt="MarketPointID"
+                      width="24"
+                      height="24"
+                      style="display: block; width: 24px; height: 24px; object-fit: contain;"
+                    />
                   </td>
-                  <td style="vertical-align: middle; text-align: right;">
-                    <span style="display: inline-block; padding: 4px 10px; background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 20px; font-size: 10px; font-weight: 800; color: #047857; text-transform: uppercase; letter-spacing: 0.05em;">
-                      ✓ Pembayaran Berhasil
+                  <td style="vertical-align: middle;">
+                    <span style="font-size: 15px; font-weight: 800; color: #0f172a; letter-spacing: -0.2px;">
+                      MarketPoint<span style="color: #00AA5B;">ID</span>
                     </span>
                   </td>
                 </tr>
               </table>
             </td>
-          </tr>
-
-          <!-- Hero Greeting -->
-          <tr>
-            <td style="padding: 22px 0 16px;">
-              <h1 style="margin: 0 0 6px; font-size: 18px; font-weight: 800; color: #0f172a;">
-                Bukti Pembayaran Resmi
-              </h1>
-              <p style="margin: 0; font-size: 13px; color: #64748b; line-height: 1.5;">
-                Halo <strong>${recipientName}</strong>, pembayaran untuk pesanan Anda telah berhasil diverifikasi oleh sistem escrow MarketPointID.
-              </p>
+            <td align="right" style="padding: 0 0 14px 0; vertical-align: middle;">
+              <span style="display: inline-block; padding: 3px 10px; background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; font-size: 10px; font-weight: 700; color: #059669;">
+                Pembayaran Berhasil
+              </span>
             </td>
           </tr>
-
-          <!-- Invoice Summary Box -->
-          <tr>
-            <td style="padding-bottom: 20px;">
-              <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px;">
-                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 12px;">
-                  <tr>
-                    <td class="stack-col" style="padding: 4px 0; color: #64748b;">No. Invoice</td>
-                    <td class="stack-col-right" style="padding: 4px 0; text-align: right; font-weight: 700; color: #0f172a; font-family: ui-monospace, Menlo, Consolas, monospace;">
-                      ${invoiceNumber}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="stack-col" style="padding: 4px 0; color: #64748b;">Waktu Transaksi</td>
-                    <td class="stack-col-right" style="padding: 4px 0; text-align: right; font-weight: 600; color: #0f172a;">
-                      ${transactionDate}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="stack-col" style="padding: 4px 0; color: #64748b;">Metode Pembayaran</td>
-                    <td class="stack-col-right" style="padding: 4px 0; text-align: right; font-weight: 600; color: #0f172a;">
-                      ${paymentMethod}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="stack-col" style="padding: 4px 0; color: #64748b;">Toko Penjual</td>
-                    <td class="stack-col-right" style="padding: 4px 0; text-align: right; font-weight: 700; color: #00AA5B;">
-                      ${shopName}
-                    </td>
-                  </tr>
-                </table>
-              </div>
-            </td>
-          </tr>
-
-          <!-- Items Table -->
-          <tr>
-            <td>
-              <div style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">
-                Rincian Produk Digital
-              </div>
-              <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                ${itemsRows}
-              </table>
-            </td>
-          </tr>
-
-          <!-- Cost Calculation Breakdown -->
-          <tr>
-            <td style="padding-top: 14px;">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 12px; color: #64748b;">
-                <tr>
-                  <td style="padding: 4px 0;">Subtotal Produk</td>
-                  <td style="padding: 4px 0; text-align: right; color: #0f172a; font-weight: 600;">
-                    ${formatRupiah(subtotalAmount)}
-                  </td>
-                </tr>
-
-                ${
-                  discountAmount > 0
-                    ? `
-                <tr>
-                  <td style="padding: 4px 0; color: #059669;">
-                    Diskon Voucher ${voucherCode ? `(${voucherCode})` : ""}
-                  </td>
-                  <td style="padding: 4px 0; text-align: right; color: #059669; font-weight: 700;">
-                    - ${formatRupiah(discountAmount)}
-                  </td>
-                </tr>
-                `
-                    : ""
-                }
-
-                ${
-                  serviceFee > 0
-                    ? `
-                <tr>
-                  <td style="padding: 4px 0;">Biaya Layanan / Admin</td>
-                  <td style="padding: 4px 0; text-align: right; color: #0f172a; font-weight: 600;">
-                    ${formatRupiah(serviceFee)}
-                  </td>
-                </tr>
-                `
-                    : ""
-                }
-
-                <tr>
-                  <td style="padding: 12px 0 6px; border-top: 1px dashed #cbd5e1; font-size: 14px; font-weight: 800; color: #0f172a;">
-                    Total Pembayaran
-                  </td>
-                  <td style="padding: 12px 0 6px; border-top: 1px dashed #cbd5e1; text-align: right; font-size: 16px; font-weight: 800; color: #00AA5B;">
-                    ${formatRupiah(totalAmount)}
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- License Delivery Distinction Notice -->
-          <tr>
-            <td style="padding-top: 20px;">
-              <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 14px; display: table; width: 100%; box-sizing: border-box;">
-                <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                  <tr>
-                    <td style="vertical-align: top; width: 20px; padding-right: 10px;">
-                      <span style="font-size: 16px;">🔑</span>
-                    </td>
-                    <td style="vertical-align: top; font-size: 12px; color: #166534; line-height: 1.5;">
-                      <strong>Di mana lisensi & file produk saya?</strong><br>
-                      Untuk menjaga keamanan data kredensial, lisensi serial key & petunjuk aktivasi dikirimkan secara terpisah oleh <strong>delivery@marketpoint.id</strong> atau dapat langsung Anda akses pada menu pesanan.
-                    </td>
-                  </tr>
-                </table>
-              </div>
-            </td>
-          </tr>
-
-          <!-- Call To Action Buttons -->
-          <tr>
-            <td style="padding-top: 24px; text-align: center;">
-              <table cellpadding="0" cellspacing="0" border="0" width="100%">
-                <tr>
-                  <td align="center">
-                    <a 
-                      href="${orderDetailUrl}" 
-                      target="_blank" 
-                      style="display: inline-block; width: 100%; max-width: 320px; box-sizing: border-box; background-color: #00AA5B; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 800; padding: 12px 24px; border-radius: 12px; text-align: center; box-shadow: 0 2px 4px rgba(0, 170, 91, 0.25);"
-                    >
-                      Buka Rincian Pesanan & Lisensi ↗
-                    </a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- Footer Information -->
-          <tr>
-            <td style="padding-top: 28px; border-top: 1px solid #f1f5f9; margin-top: 24px; font-size: 11px; color: #94a3b8; line-height: 1.6; text-align: center;">
-              <p style="margin: 0 0 6px;">
-                Email ini merupakan bukti pembayaran resmi yang sah dari <strong>MarketPointID</strong>.
-              </p>
-              <p style="margin: 0 0 10px;">
-                Jika Anda memiliki pertanyaan mengenai pesanan ini, hubungi Layanan Pelanggan atau ajukan komplain melalui Pusat Resolusi.
-              </p>
-              <p style="margin: 0; font-size: 10px; color: #cbd5e1;">
-                © ${new Date().getFullYear()} MarketPointID • Automated Billing Service • Mohon tidak membalas email ini secara langsung.
-              </p>
-            </td>
-          </tr>
-
         </table>
 
+        <h1 style="margin: 0 0 8px 0; font-size: 17px; font-weight: 700; color: #0f172a;">
+          Bukti Pembayaran Resmi
+        </h1>
+        <p style="margin: 0 0 18px 0; font-size: 14px; color: #334155; line-height: 1.65;">
+          Halo <strong>${recipientName}</strong>, pembayaran pesanan Anda telah berhasil diverifikasi oleh sistem escrow <strong>MarketPointID</strong>.
+        </p>
+
+        <!-- Ringkasan Invoice -->
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top: 1px solid #eef2f6; border-bottom: 1px solid #eef2f6; margin: 14px 0 20px 0; font-size: 13px;">
+          <tr>
+            <td class="meta-label" style="padding: 8px 0; color: #64748b; width: 170px; border-bottom: 1px solid #f8fafc;">No. Invoice</td>
+            <td class="meta-val" style="padding: 8px 0; font-weight: 700; color: #0f172a; font-family: ui-monospace, Menlo, Consolas, monospace; border-bottom: 1px solid #f8fafc;">${invoiceNumber}</td>
+          </tr>
+          <tr>
+            <td class="meta-label" style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f8fafc;">Waktu Transaksi</td>
+            <td class="meta-val" style="padding: 8px 0; font-weight: 600; color: #0f172a; border-bottom: 1px solid #f8fafc;">${transactionDate}</td>
+          </tr>
+          <tr>
+            <td class="meta-label" style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f8fafc;">Metode Pembayaran</td>
+            <td class="meta-val" style="padding: 8px 0; font-weight: 600; color: #0f172a; border-bottom: 1px solid #f8fafc;">${paymentMethod}</td>
+          </tr>
+          <tr>
+            <td class="meta-label" style="padding: 8px 0; color: #64748b;">Toko Penjual</td>
+            <td class="meta-val" style="padding: 8px 0; font-weight: 700; color: #00AA5B;">${shopName}</td>
+          </tr>
+        </table>
+
+        <!-- Rincian Produk -->
+        <div style="font-size: 11.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">
+          Rincian Produk
+        </div>
+        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+          ${itemsRows}
+        </table>
+
+        <!-- Total Pembayaran -->
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 12px; font-size: 13px; color: #64748b;">
+          <tr>
+            <td style="padding: 4px 0;">Subtotal Produk</td>
+            <td style="padding: 4px 0; text-align: right; color: #0f172a; font-weight: 600;">${formatRupiah(subtotalAmount)}</td>
+          </tr>
+          ${
+            discountAmount > 0
+              ? `<tr>
+                  <td style="padding: 4px 0; color: #059669;">Diskon Voucher ${voucherCode ? `(${voucherCode})` : ""}</td>
+                  <td style="padding: 4px 0; text-align: right; color: #059669; font-weight: 700;">- ${formatRupiah(discountAmount)}</td>
+                </tr>`
+              : ""
+          }
+          ${
+            serviceFee > 0
+              ? `<tr>
+                  <td style="padding: 4px 0;">Biaya Layanan</td>
+                  <td style="padding: 4px 0; text-align: right; color: #0f172a; font-weight: 600;">${formatRupiah(serviceFee)}</td>
+                </tr>`
+              : ""
+          }
+          <tr>
+            <td style="padding: 12px 0 4px; border-top: 1px dashed #cbd5e1; font-size: 14px; font-weight: 700; color: #0f172a;">Total Pembayaran</td>
+            <td style="padding: 12px 0 4px; border-top: 1px dashed #cbd5e1; text-align: right; font-size: 16px; font-weight: 800; color: #00AA5B;">${formatRupiah(totalAmount)}</td>
+          </tr>
+        </table>
+
+        <div style="margin: 22px 0 8px 0;">
+          <a
+            href="${orderDetailUrl}"
+            target="_blank"
+            class="cta-btn"
+            style="display: inline-block; background-color: #00AA5B; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 700; padding: 10px 20px; border-radius: 8px;"
+          >
+            Buka Rincian Pesanan &amp; Lisensi
+          </a>
+        </div>
+
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 28px; border-top: 1px solid #eef2f6;">
+          <tr>
+            <td style="padding-top: 14px; font-size: 11.5px; color: #94a3b8; line-height: 1.6;">
+              Bukti pembayaran resmi otomatis dari <strong>MarketPointID</strong> (<a href="https://marketpoint.id" style="color: #00AA5B; text-decoration: none;">marketpoint.id</a>) • Mohon tidak membalas email ini secara langsung.
+            </td>
+          </tr>
+        </table>
       </td>
     </tr>
   </table>
-
 </body>
 </html>`;
 }
 
-/**
- * Dispatches an official transaction invoice email to the recipient
- */
 export async function sendTransactionInvoiceEmail(
   params: TransactionInvoiceParams
 ): Promise<SendEmailResult> {

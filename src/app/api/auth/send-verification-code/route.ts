@@ -62,16 +62,16 @@ export async function POST(req: Request) {
     });
 
     const isAddEmail = type === "add_email";
-    const subject = isAddEmail
-      ? `Kode Verifikasi Penambahan Email`
-      : `Kode Verifikasi Ubah Kata Sandi`;
+    const actionLabel = isAddEmail ? "menambahkan alamat email" : "mengubah kata sandi";
+    // Format subjek dengan kode 6 digit di akhir agar Gmail otomatis memunculkan kartu "Code Requested / Copy code"
+    const subject = `Kode keamanan MarketPointID Anda: ${code}`;
 
     // Send email using MarketPoint's mailer
     const sendResult = await sendOutgoingEmail({
       from: `"MarketPointID" <no-reply@marketpoint.id>`,
       to: email,
       subject,
-      text: `Kode verifikasi akun MarketPointID Anda adalah: ${code}. Kode ini berlaku selama 10 menit. Jangan berikan kode ini kepada siapa pun.`,
+      text: `Kami menerima permintaan pada akun MarketPointID Anda (${email}) untuk ${actionLabel}. Gunakan kode verifikasi ini:\n\n${code}\n\nKode ini berlaku selama 10 menit. Jika Anda tidak merasa melakukan permintaan ini, abaikan email ini.`,
       html,
     });
 
