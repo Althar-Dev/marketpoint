@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Autoplay from "embla-carousel-autoplay";
 import { HomeTopUpWidget } from "@/components/home-topup-widget";
+import { rankProductsSmart } from "@/lib/product-ranking";
 import {
   Star,
   LayoutGrid,
@@ -161,6 +162,7 @@ export default function MarketPage() {
   const [dbCategories, setDbCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
   const [nowTime, setNowTime] = useState<number>(() => Date.now());
+  const [rankingSeed] = useState<number>(() => Math.floor(Math.random() * 1_000_000_000));
 
   // Refresh flash-sale eligibility every 30s instead of every 1s to avoid full-page re-renders
   useEffect(() => {
@@ -298,11 +300,23 @@ export default function MarketPage() {
       });
     }
 
-    // Prioritize active Sponsored products at the top of the grid
-    const sponsored = list.filter((p: any) => Boolean(p.isSponsored));
-    const organic = list.filter((p: any) => !p.isSponsored);
-    return [...sponsored, ...organic];
-  }, [products, activeTab, activeFlashSales, dbCategories]);
+    // Smart Tokopedia-style ranking (quality + user interest + controlled jitter + shop diversity + fair Sponsored rotation)
+    return rankProductsSmart(list, {
+      seed: rankingSeed,
+      nowMs: nowTime,
+      sponsoredStep: 4,
+    });
+  }, [products, activeTab, activeFlashSales, dbCategories, rankingSeed, nowTime]);
+
+  const bannerRankedProducts = useMemo(
+    () =>
+      rankProductsSmart(products, {
+        seed: rankingSeed + 7,
+        nowMs: nowTime,
+        sponsoredStep: 3,
+      }),
+    [products, rankingSeed, nowTime]
+  );
 
   // Track impressions once per sponsored campaign per page visit
   const trackedImpressionsRef = useRef<Set<string>>(new Set());
@@ -649,7 +663,7 @@ export default function MarketPage() {
         {/* Interactive Hero Banner (Unified for Mobile & Desktop) */}
         <section className="py-0 md:py-4 md:px-12 lg:px-20 max-w-screen-2xl mx-auto w-full bg-white dark:bg-[#0A0A0A]">
           <DesktopHeroBanner
-            products={products}
+            products={bannerRankedProducts}
             flashSaleProducts={activeFlashSales.map((fs) => ({
               ...fs.product,
               flashSalePrice: fs.flashSale?.discountPrice,

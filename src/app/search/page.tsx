@@ -24,6 +24,7 @@ import { useFirestore } from "@/firebase";
 import { collection, getDocs } from "firebase/firestore";
 import { MarketHeader } from "@/components/market-header";
 import { MarketFooter } from "@/components/market-footer";
+import { rankProductsSmart, recordProductInterest } from "@/lib/product-ranking";
 
 function SearchContent() {
   const router = useRouter();
@@ -41,6 +42,13 @@ function SearchContent() {
   const [firestoreShops, setFirestoreShops] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isOverlayOpen, setIsOverlayOpen] = useState(false);
+  const [rankingSeed] = useState<number>(() => Math.floor(Math.random() * 1_000_000_000));
+
+  useEffect(() => {
+    if (searchQuery.trim().length >= 2) {
+      recordProductInterest({ keyword: searchQuery.trim() });
+    }
+  }, [searchQuery]);
 
   useEffect(() => {
     if (isOverlayOpen) {
@@ -311,8 +319,11 @@ function SearchContent() {
   } else if (sortBy === "ulasan") {
     sortedProducts.sort((a, b) => Number(b.salesCount || 0) - Number(a.salesCount || 0));
   } else {
-    // Default ("paling-sesuai"): prioritize matching Sponsored products first
-    sortedProducts.sort((a, b) => Number(Boolean(b.isSponsored)) - Number(Boolean(a.isSponsored)));
+    // Default ("paling-sesuai"): smart ranking + fair Sponsored interleaving
+    sortedProducts = rankProductsSmart(sortedProducts, {
+      seed: rankingSeed,
+      sponsoredStep: 4,
+    });
   }
 
   return (

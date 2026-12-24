@@ -27,6 +27,7 @@ import {
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { ProductGrid } from "@/components/product-grid";
+import { rankProductsSmart } from "@/lib/product-ranking";
 
 type SortKey = "default" | "sales" | "rating" | "price_asc" | "price_desc";
 
@@ -35,6 +36,7 @@ export default function OfficialPage() {
   const [mounted, setMounted] = useState(false);
   const db = useFirestore();
   const [products, setProducts] = useState<any[]>([]);
+  const [rankingSeed] = useState<number>(() => Math.floor(Math.random() * 1_000_000_000));
   const [officialShops, setOfficialShops] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -181,9 +183,12 @@ export default function OfficialPage() {
       case "price_desc":
         list.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
         break;
+      default:
+        list = rankProductsSmart(list, { seed: rankingSeed, sponsoredStep: 4 });
+        break;
     }
     return list;
-  }, [products, selectedShop, searchQuery, sortKey]);
+  }, [products, selectedShop, searchQuery, sortKey, rankingSeed]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();

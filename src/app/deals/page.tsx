@@ -40,6 +40,7 @@ import {
   getProductUpcomingFlashSale,
 } from "@/lib/flash-sale";
 import { ProductGrid } from "@/components/product-grid";
+import { rankProductsSmart } from "@/lib/product-ranking";
 import { canShopUseFlashSale, canShopUseVouchers } from "@/lib/subscription-plans";
 
 type TabFilter = "ONGOING" | "UPCOMING";
@@ -107,6 +108,7 @@ export default function DealsPage() {
 
   // Refresh flash-sale eligibility every 30s
   const [nowTime, setNowTime] = useState<number>(() => Date.now());
+  const [rankingSeed] = useState<number>(() => Math.floor(Math.random() * 1_000_000_000));
   useEffect(() => {
     setMounted(true);
     const interval = setInterval(() => setNowTime(Date.now()), 30000);
@@ -311,9 +313,16 @@ export default function DealsPage() {
           (Number(a.flashSale?.discountPrice) || Number(a.product?.price) || 0) -
           (Number(b.flashSale?.discountPrice) || Number(b.product?.price) || 0)
       );
+    } else {
+      // Default ("Rekomendasi"): smart ranking + fair Sponsored interleaving
+      const rankedProducts = rankProductsSmart(
+        list.map((item) => ({ ...item.product, _dealWrapper: item })),
+        { seed: rankingSeed, nowMs: nowTime, sponsoredStep: 4 }
+      );
+      list = rankedProducts.map((p: any) => p._dealWrapper);
     }
     return list;
-  }, [ongoingItems, endingSoonItems, activeTab, dbCategories, searchQuery, sortBy]);
+  }, [ongoingItems, endingSoonItems, activeTab, dbCategories, searchQuery, sortBy, rankingSeed, nowTime]);
 
   const availableVouchers = useMemo(() => {
     const productById = new Map<string, any>();

@@ -58,6 +58,7 @@ import {
   isVoucherApplicableToProductVariant,
   formatCountdown,
 } from "@/lib/flash-sale";
+import { rankProductsSmart, recordProductInterest } from "@/lib/product-ranking";
 import { addCartItem } from "@/lib/cart";
 import { useCurrency } from "@/lib/locale-currency";
 import {
@@ -121,6 +122,7 @@ export default function ProductDetailPage() {
   const descContentRef = useRef<HTMLDivElement>(null);
   const [otherShopProducts, setOtherShopProducts] = useState<any[]>([]);
   const [recommendedProducts, setRecommendedProducts] = useState<any[]>([]);
+  const [rankingSeed] = useState<number>(() => Math.floor(Math.random() * 1_000_000_000));
 
   useEffect(() => {
     setIsDescExpanded(false);
@@ -235,6 +237,15 @@ export default function ProductDetailPage() {
   };
 
   useEffect(() => {
+    if (product?.categoryId || product?.categoryName) {
+      recordProductInterest({
+        categoryId: product.categoryId,
+        categoryName: product.categoryName,
+      });
+    }
+  }, [product?.categoryId, product?.categoryName]);
+
+  useEffect(() => {
     if (product?.shopId) {
       let productsSoldSum = 0;
       fetch(`/api/products?shopId=${encodeURIComponent(product.shopId)}`)
@@ -248,15 +259,20 @@ export default function ProductDetailPage() {
               0
             );
             setShopTotalSold((prev) => Math.max(prev, productsSoldSum));
-            const filtered = data.products
-              .filter((p: any) => p.id !== product.id && p.id !== id)
-              .sort((a: any, b: any) => Number(Boolean(b.isSponsored)) - Number(Boolean(a.isSponsored)));
+            const filtered = rankProductsSmart(
+              data.products.filter((p: any) => p.id !== product.id && p.id !== id),
+              {
+                seed: rankingSeed,
+                sponsoredStep: 4,
+                diversifyShops: false,
+              }
+            );
             setOtherShopProducts(filtered.slice(0, 12));
           }
         })
         .catch(() => { });
 
-      // Fetch similar / recommended products across marketplace (prioritizing Sponsored first)
+      // Fetch similar / recommended products across marketplace (smart ranking + Sponsored interleaving)
       fetch("/api/products")
         .then((res) => res.json())
         .then((data) => {
@@ -265,17 +281,12 @@ export default function ProductDetailPage() {
               (p: any) => String(p.id) !== String(product.id) && String(p.id) !== String(id)
             );
             const sameCatId = product.categoryId ? Number(product.categoryId) : null;
-            candidates.sort((a: any, b: any) => {
-              const aSponsored = Number(Boolean(a.isSponsored));
-              const bSponsored = Number(Boolean(b.isSponsored));
-              const aSameCat = sameCatId && Number(a.categoryId) === sameCatId ? 1 : 0;
-              const bSameCat = sameCatId && Number(b.categoryId) === sameCatId ? 1 : 0;
-              // 1. Same-category Sponsored -> 2. Other Sponsored -> 3. Same-category Organic -> 4. Rest
-              const scoreA = aSponsored * 2 + aSameCat;
-              const scoreB = bSponsored * 2 + bSameCat;
-              return scoreB - scoreA;
+            const ranked = rankProductsSmart(candidates, {
+              seed: rankingSeed + 13,
+              preferCategoryId: sameCatId,
+              sponsoredStep: 4,
             });
-            const topRecs = candidates.slice(0, 12);
+            const topRecs = ranked.slice(0, 12);
             setRecommendedProducts(topRecs);
 
             const sponsoredIds = topRecs
