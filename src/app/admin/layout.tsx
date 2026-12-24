@@ -29,6 +29,7 @@ const VALID_ADMIN_PATHS = new Set([
   "/admin/products",
   "/admin/settings",
   "/admin/shops",
+  "/admin/support",
   "/admin/topup",
   "/admin/withdrawals",
   "/admin/transactions",
@@ -125,6 +126,11 @@ export default function AdminLayout({
   }
 
   if (!user || userData?.admin !== true) return null;
+
+  // Standalone full-screen admin workspace (no admin sidebar/header shell)
+  if (pathname === "/admin/support") {
+    return <>{children}</>;
+  }
 
   return (
     <SidebarProvider defaultOpen={true}>

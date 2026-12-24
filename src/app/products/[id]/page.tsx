@@ -1682,9 +1682,9 @@ export default function ProductDetailPage() {
                   ) : (
                     realReviews.map((review) => (
                       <div key={review.id} className="p-4 rounded-2xl bg-white border border-border/70 space-y-3 shadow-2xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <Avatar className="h-8 w-8 rounded-full border border-border/80">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                            <Avatar className="h-8 w-8 rounded-full border border-border/80 shrink-0 mt-0.5">
                               {review.userAvatar && !review.userAvatar.includes("duck") && !review.isAnonymous ? (
                                 <img
                                   src={review.userAvatar}
@@ -1698,22 +1698,25 @@ export default function ProductDetailPage() {
                                 </AvatarFallback>
                               )}
                             </Avatar>
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-xs font-bold text-[#212121]">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center flex-wrap gap-x-1.5 gap-y-1">
+                                <span className="text-xs font-bold text-[#212121] dark:text-white leading-tight truncate max-w-full">
                                   {review.userName || "Pembeli MarketPointID"}
                                 </span>
-                                <Badge variant="outline" className="text-[8px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200 px-1.5 py-0">
+                                <Badge
+                                  variant="outline"
+                                  className="text-[9.5px] font-semibold bg-[#00AA5B]/10 text-[#00AA5B] border-[#00AA5B]/30 px-1.5 py-0.5 leading-none whitespace-nowrap shrink-0"
+                                >
                                   Pembeli Terverifikasi
                                 </Badge>
                               </div>
-                              <p className="text-[10px] text-muted-foreground font-medium">
+                              <p className="text-[10.5px] text-muted-foreground font-medium mt-0.5">
                                 {formatDate(review.createdAt)}
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-0.5">
+                          <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
                             {Array.from({ length: 5 }).map((_, i) => (
                               <Star
                                 key={i}

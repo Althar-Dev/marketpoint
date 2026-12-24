@@ -46,6 +46,7 @@ export interface ChatMessage {
   productPreview?: ChatProductPreview | null;
   replyTo?: ChatReplyPreview | null;
   isRead?: boolean;
+  isDeleted?: boolean;
   createdAt: any;
 }
 
@@ -59,9 +60,12 @@ export interface ChatThread {
   buyerName: string;
   buyerAvatar?: string;
   lastMessage: string;
+  lastSenderRole?: "BUYER" | "SELLER";
   lastMessageAt?: any;
   unreadByShop?: number;
   unreadByBuyer?: number;
+  typingByBuyerAt?: number | null;
+  typingByShopAt?: number | null;
   hiddenByBuyer?: boolean;
   hiddenByShop?: boolean;
   deletedByBuyerAt?: any;
@@ -128,9 +132,11 @@ export async function sendChatMessage(
       buyerName: params.buyerName,
       buyerAvatar: params.buyerAvatar || "",
       lastMessage: params.text,
+      lastSenderRole: params.senderRole,
       lastMessageAt: serverTimestamp(),
       unreadByShop: params.senderRole === "BUYER" ? increment(1) : 0,
       unreadByBuyer: params.senderRole === "SELLER" ? increment(1) : 0,
+      ...(params.senderRole === "BUYER" ? { typingByBuyerAt: null } : { typingByShopAt: null }),
       hiddenByBuyer: false,
       hiddenByShop: false,
       updatedAt: serverTimestamp(),
@@ -306,6 +312,55 @@ export async function markChatReadByBuyer(db: Firestore, chatId: string) {
     await Promise.all(batchUpdates);
   } catch (err) {
     console.warn("markChatReadByBuyer error:", err);
+  }
+}
+
+export async function setChatTypingStatus(
+  db: Firestore,
+  chatId: string,
+  role: "BUYER" | "SELLER",
+  isTyping: boolean
+) {
+  try {
+    const chatRef = doc(db, "chats", chatId);
+    const field = role === "BUYER" ? "typingByBuyerAt" : "typingByShopAt";
+    await updateDoc(chatRef, {
+      [field]: isTyping ? Date.now() : null,
+    });
+  } catch {
+    // Ignore if chat doc does not exist yet
+  }
+}
+
+export async function softDeleteChatMessage(
+  db: Firestore,
+  chatId: string,
+  messageId: string
+) {
+  const msgRef = doc(db, "chats", chatId, "messages", messageId);
+  await updateDoc(msgRef, {
+    isDeleted: true,
+    text: "Pesan dihapus",
+    replyTo: null,
+    deletedAt: serverTimestamp(),
+  });
+
+  // Sync parent thread's lastMessage if this was the latest message
+  try {
+    const chatRef = doc(db, "chats", chatId);
+    const messagesRef = collection(db, "chats", chatId, "messages");
+    const latestSnap = await getDocs(
+      query(messagesRef, orderBy("createdAt", "desc"), limit(1))
+    );
+
+    if (!latestSnap.empty && latestSnap.docs[0].id === messageId) {
+      await updateDoc(chatRef, {
+        lastMessage: "Pesan dihapus",
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    console.warn("softDeleteChatMessage sync error:", err);
   }
 }
 

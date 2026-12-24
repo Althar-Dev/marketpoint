@@ -59,6 +59,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChatEmojiPicker } from "@/components/chat-emoji-picker";
+import { ChatRichMessage, ChatPreviewSnippet } from "@/components/chat-rich-message";
 
 function toDateObj(ts: any): Date | null {
   if (!ts) return null;
@@ -837,13 +838,18 @@ function ShopChatContent() {
                     <div className="flex items-center justify-between gap-2">
                       <p
                         className={cn(
-                          "text-[11.5px] truncate leading-relaxed",
+                          "text-[11.5px] truncate leading-relaxed flex items-center gap-1",
                           unread > 0
                             ? "text-slate-900 dark:text-slate-100 font-semibold"
                             : "text-slate-500 dark:text-slate-400"
                         )}
                       >
-                        {thread.lastMessage || "Mulai percakapan..."}
+                        {thread.lastSenderRole === "BUYER" && thread.lastMessage && (
+                          <span className="shrink-0 font-medium text-slate-400 dark:text-slate-500">
+                            Anda:
+                          </span>
+                        )}
+                        <ChatPreviewSnippet text={thread.lastMessage} fallback="Mulai percakapan..." />
                       </p>
                       <div className="flex items-center gap-1 shrink-0">
                         {unread > 0 && (
@@ -1333,13 +1339,13 @@ function ShopChatContent() {
                                       : "text-slate-600 dark:text-slate-400"
                                   )}
                                 >
-                                  {msg.replyTo.text}
+                                  <ChatPreviewSnippet text={msg.replyTo.text} />
                                 </p>
                               </div>
                             </div>
                           )}
 
-                          <p>{msg.text}</p>
+                          <ChatRichMessage text={msg.text} isOutgoing={isBuyer} />
                         </div>
 
                         {!groupedWithNext && (
@@ -1480,7 +1486,7 @@ function ShopChatContent() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        {replyingTo.text}
+                        <ChatPreviewSnippet text={replyingTo.text} />
                       </p>
                     </div>
                   </div>

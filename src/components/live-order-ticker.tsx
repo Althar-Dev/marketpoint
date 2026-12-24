@@ -8,70 +8,95 @@ interface LiveOrderItem {
   id: string;
   buyerMasked: string;
   productTitle: string;
-  timeAgo: string;
+  createdAt: string;
   href?: string;
 }
 
-const MOCK_LIVE_ORDERS: LiveOrderItem[] = [
-  {
-    id: "mock-1",
-    buyerMasked: "Al***",
-    productTitle: "Netflix Premium UHD 1 Bulan",
-    timeAgo: "1 menit lalu",
-    href: "/deals",
-  },
-  {
-    id: "mock-2",
-    buyerMasked: "Ri***",
-    productTitle: "Canva Pro Education Lifetime",
-    timeAgo: "3 menit lalu",
-    href: "/deals",
-  },
-  {
-    id: "mock-3",
-    buyerMasked: "De***",
-    productTitle: "Spotify Premium Individual 3 Bulan",
-    timeAgo: "5 menit lalu",
-    href: "/deals",
-  },
-  {
-    id: "mock-4",
-    buyerMasked: "Fa***",
-    productTitle: "ChatGPT Plus Private Account",
-    timeAgo: "8 menit lalu",
-    href: "/deals",
-  },
-  {
-    id: "mock-5",
-    buyerMasked: "Na***",
-    productTitle: "CapCut Pro 1 Bulan Garansi Penuh",
-    timeAgo: "12 menit lalu",
-    href: "/deals",
-  },
-];
+function formatRelativeTime(iso: string): string {
+  const ms = new Date(iso).getTime();
+  if (!Number.isFinite(ms)) return "Baru saja";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return "Baru saja";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} menit lalu`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} jam lalu`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay} hari lalu`;
+  const diffMonth = Math.floor(diffDay / 30);
+  return `${diffMonth} bulan lalu`;
+}
 
 export function LiveOrderTicker({ className }: { className?: string }) {
+  const [orders, setOrders] = useState<LiveOrderItem[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isVisible, setIsVisible] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
 
+  // Fetch real transactions from PostgreSQL & poll every 30 seconds while tab is visible
   useEffect(() => {
-    if (isPaused || MOCK_LIVE_ORDERS.length <= 1) return;
+    let cancelled = false;
 
+    const loadOrders = async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      try {
+        const res = await fetch("/api/transactions/live", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data?.orders)) {
+          setOrders(data.orders);
+          setActiveIndex((prev) =>
+            data.orders.length > 0 ? prev % data.orders.length : 0
+          );
+        }
+      } catch {
+        // ignore network errors silently
+      }
+    };
+
+    loadOrders();
+    const poll = setInterval(loadOrders, 30000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") loadOrders();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  // Rotate through live orders
+  useEffect(() => {
+    if (isPaused || orders.length <= 1) return;
+
+    let swapTimeout: ReturnType<typeof setTimeout> | null = null;
     const interval = setInterval(() => {
       setIsVisible(false);
-      const swapTimeout = setTimeout(() => {
-        setActiveIndex((prev) => (prev + 1) % MOCK_LIVE_ORDERS.length);
+      swapTimeout = setTimeout(() => {
+        setActiveIndex((prev) => (prev + 1) % orders.length);
         setIsVisible(true);
       }, 220);
-
-      return () => clearTimeout(swapTimeout);
     }, 4500);
 
-    return () => clearInterval(interval);
-  }, [isPaused]);
+    return () => {
+      clearInterval(interval);
+      if (swapTimeout) clearTimeout(swapTimeout);
+    };
+  }, [isPaused, orders.length]);
 
-  const item = MOCK_LIVE_ORDERS[activeIndex];
+  if (orders.length === 0) {
+    return (
+      <div
+        className={cn("hidden lg:flex items-center justify-center min-w-0 flex-1 px-4", className)}
+        aria-hidden="true"
+      />
+    );
+  }
+
+  const item = orders[activeIndex % orders.length];
 
   return (
     <div
@@ -105,7 +130,7 @@ export function LiveOrderTicker({ className }: { className?: string }) {
           </span>
           <span className="text-slate-300 dark:text-zinc-600 shrink-0">·</span>
           <span className="text-[10.5px] text-slate-400 dark:text-zinc-500 shrink-0 tabular-nums">
-            {item.timeAgo}
+            {formatRelativeTime(item.createdAt)}
           </span>
         </span>
       </Link>

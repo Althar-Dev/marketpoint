@@ -44,7 +44,31 @@ const RESERVED_SLUGS = new Set([
   "manifest.webmanifest",
 ]);
 
-async function findShopBySlugServer(slug: string): Promise<{ name?: string; slug?: string } | null> {
+interface ShopSeoMeta {
+  name?: string;
+  slug?: string;
+  description?: string;
+  logoUrl?: string;
+}
+
+function stripHtml(html: string = "", maxLen = 158): string {
+  const clean = html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, maxLen - 1).trim()}…`;
+}
+
+function toAbsoluteUrl(url?: string): string {
+  if (!url) return DEFAULT_OG_IMAGE_URL;
+  const trimmed = url.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("/")) return `${SITE_URL}${trimmed}`;
+  return DEFAULT_OG_IMAGE_URL;
+}
+
+async function findShopBySlugServer(slug: string): Promise<ShopSeoMeta | null> {
   const cleanSlug = decodeURIComponent(slug || "").trim();
   if (!cleanSlug || RESERVED_SLUGS.has(cleanSlug.toLowerCase())) {
     return null;
@@ -88,7 +112,13 @@ async function findShopBySlugServer(slug: string): Promise<{ name?: string; slug
     const fields = doc.fields || {};
     return {
       slug: fields.slug?.stringValue || cleanSlug,
-      name: fields.name?.stringValue || fields.shopName?.stringValue || undefined,
+      name: fields.shopName?.stringValue || fields.name?.stringValue || undefined,
+      description: fields.description?.stringValue || fields.bio?.stringValue || undefined,
+      logoUrl:
+        fields.logoUrl?.stringValue ||
+        fields.logo?.stringValue ||
+        fields.photoURL?.stringValue ||
+        undefined,
     };
   } catch {
     return { slug: cleanSlug };
@@ -121,29 +151,45 @@ export async function generateMetadata({
 
   const shopLabel = shop.name || formatSlugLabel(slug) || "Toko";
   const canonicalUrl = `${SITE_URL}/${slug}`;
+  const ogImageUrl = toAbsoluteUrl(shop.logoUrl);
+  const seoDescription = shop.description
+    ? stripHtml(shop.description, 158)
+    : `Belanja produk digital original, lisensi resmi, dan layanan instan dari ${shopLabel} di ${SITE_NAME} dengan proteksi transaksi escrow.`;
+
+  const ogImages = shop.logoUrl
+    ? [
+        {
+          url: ogImageUrl,
+          secureUrl: ogImageUrl,
+          width: 1200,
+          height: 1200,
+          alt: `Logo ${shopLabel}`,
+        },
+      ]
+    : DEFAULT_OG_IMAGES;
 
   return {
     title: {
       absolute: `${shopLabel} - Toko Produk Digital | ${SITE_NAME}`,
     },
-    description: `Belanja produk digital original, lisensi resmi, dan layanan instan dari ${shopLabel} di ${SITE_NAME} dengan proteksi transaksi escrow.`,
+    description: seoDescription,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
       title: `${shopLabel} | ${SITE_NAME}`,
-      description: `Kunjungi etalase resmi ${shopLabel} di ${SITE_NAME}.`,
+      description: seoDescription,
       url: canonicalUrl,
       siteName: SITE_NAME,
       locale: "id_ID",
       type: "website",
-      images: DEFAULT_OG_IMAGES,
+      images: ogImages,
     },
     twitter: {
       card: "summary",
       title: `${shopLabel} | ${SITE_NAME}`,
-      description: `Kunjungi etalase resmi ${shopLabel} di ${SITE_NAME}.`,
-      images: [DEFAULT_OG_IMAGE_URL],
+      description: seoDescription,
+      images: [ogImageUrl],
     },
   };
 }
@@ -162,5 +208,51 @@ export default async function ShopLayout({
     notFound();
   }
 
-  return <>{children}</>;
+  const shopLabel = shop.name || formatSlugLabel(slug) || "Toko";
+  const canonicalUrl = `${SITE_URL}/${slug}`;
+  const logoUrl = toAbsoluteUrl(shop.logoUrl);
+  const description = shop.description
+    ? stripHtml(shop.description, 180)
+    : `Etalase resmi ${shopLabel} di ${SITE_NAME}.`;
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Store",
+        name: shopLabel,
+        url: canonicalUrl,
+        image: logoUrl,
+        logo: logoUrl,
+        description,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: SITE_NAME,
+            item: SITE_URL,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: shopLabel,
+            item: canonicalUrl,
+          },
+        ],
+      },
+    ],
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      {children}
+    </>
+  );
 }

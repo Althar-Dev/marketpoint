@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCart } from "@/lib/cart";
 import { useCurrency } from "@/lib/locale-currency";
+import { ChatPreviewSnippet } from "@/components/chat-rich-message";
 import { cn } from "@/lib/utils";
 
 function useHoverMenu(enabled: boolean, onOpenChangeExternal?: (open: boolean) => void) {
@@ -238,6 +239,7 @@ interface ChatPreviewItem {
   shopName: string;
   shopLogo?: string;
   lastMessage: string;
+  lastSenderRole?: "BUYER" | "SELLER";
   unread: boolean;
 }
 
@@ -287,6 +289,7 @@ export function HeaderChatMenu({
               shopName: data.shopName || data.sellerName || "Penjual",
               shopLogo: data.shopLogo || data.shopLogoUrl || "",
               lastMessage: data.lastMessage || "Klik untuk melihat percakapan",
+              lastSenderRole: data.lastSenderRole,
               unread: Number(data.unreadByBuyer || data.unreadBuyerCount || 0) > 0,
               _updatedMs: updatedMs,
             };
@@ -305,6 +308,7 @@ export function HeaderChatMenu({
             shopName: item.shopName,
             shopLogo: item.shopLogo,
             lastMessage: item.lastMessage,
+            lastSenderRole: item.lastSenderRole,
             unread: item.unread,
           });
         }
@@ -404,8 +408,13 @@ export function HeaderChatMenu({
                         <span className="w-2 h-2 rounded-full bg-[#00AA5B] shrink-0" />
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-neutral-400 truncate mt-0.5">
-                      {chat.lastMessage}
+                    <p className="text-[11px] text-slate-500 dark:text-neutral-400 truncate mt-0.5 flex items-center gap-1">
+                      {chat.lastSenderRole === "BUYER" && chat.lastMessage && (
+                        <span className="shrink-0 font-medium text-slate-400 dark:text-neutral-500">
+                          Anda:
+                        </span>
+                      )}
+                      <ChatPreviewSnippet text={chat.lastMessage} />
                     </p>
                   </div>
                 </button>
