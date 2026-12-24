@@ -26,6 +26,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -334,9 +335,13 @@ export default function SellerSponsoredAdsPage() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground font-medium">Kampanye Aktif</p>
-              <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
-                {stats.active}
-              </p>
+              {loading ? (
+                <Skeleton className="h-7 w-12 mt-1.5 rounded-md" />
+              ) : (
+                <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
+                  {stats.active}
+                </p>
+              )}
             </div>
             <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-[#00AA5B] flex items-center justify-center">
               <Sparkles className="w-5 h-5" />
@@ -348,9 +353,13 @@ export default function SellerSponsoredAdsPage() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground font-medium">Total Tayangan</p>
-              <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
-                {stats.impressions.toLocaleString("id-ID")}
-              </p>
+              {loading ? (
+                <Skeleton className="h-7 w-16 mt-1.5 rounded-md" />
+              ) : (
+                <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
+                  {stats.impressions.toLocaleString("id-ID")}
+                </p>
+              )}
             </div>
             <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center">
               <Eye className="w-5 h-5" />
@@ -362,9 +371,13 @@ export default function SellerSponsoredAdsPage() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground font-medium">Total Klik</p>
-              <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
-                {stats.clicks.toLocaleString("id-ID")}
-              </p>
+              {loading ? (
+                <Skeleton className="h-7 w-14 mt-1.5 rounded-md" />
+              ) : (
+                <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
+                  {stats.clicks.toLocaleString("id-ID")}
+                </p>
+              )}
             </div>
             <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center">
               <MousePointerClick className="w-5 h-5" />
@@ -376,9 +389,13 @@ export default function SellerSponsoredAdsPage() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground font-medium">Rata-rata CTR</p>
-              <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
-                {stats.ctr}%
-              </p>
+              {loading ? (
+                <Skeleton className="h-7 w-14 mt-1.5 rounded-md" />
+              ) : (
+                <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">
+                  {stats.ctr}%
+                </p>
+              )}
             </div>
             <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 flex items-center justify-center">
               <TrendingUp className="w-5 h-5" />
@@ -430,9 +447,40 @@ export default function SellerSponsoredAdsPage() {
 
       {/* Campaigns List */}
       {loading ? (
-        <div className="py-16 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-          <Loader2 className="w-6 h-6 animate-spin text-[#00AA5B]" />
-          <p className="text-xs font-medium">Memuat data kampanye...</p>
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <Card
+              key={i}
+              className="rounded-2xl border border-slate-200/80 dark:border-neutral-800 shadow-none"
+            >
+              <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-start gap-3 flex-1 min-w-0">
+                  <Skeleton className="w-14 h-14 rounded-xl shrink-0" />
+                  <div className="flex-1 min-w-0 space-y-2 py-0.5">
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="h-4 w-44 rounded" />
+                      <Skeleton className="h-4 w-12 rounded-full" />
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-3 w-28 rounded" />
+                      <Skeleton className="h-3 w-24 rounded" />
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between md:justify-end gap-4 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-neutral-800">
+                  <div className="flex items-center gap-4">
+                    <Skeleton className="h-7 w-10 rounded" />
+                    <Skeleton className="h-7 w-10 rounded" />
+                    <Skeleton className="h-7 w-10 rounded" />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Skeleton className="h-8 w-16 rounded-lg" />
+                    <Skeleton className="h-8 w-24 rounded-lg" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       ) : filteredCampaigns.length === 0 ? (
         <Card className="rounded-2xl border border-dashed border-slate-300 dark:border-neutral-800 shadow-none">

@@ -444,6 +444,7 @@ export function MobileOfficialChatSheet({
             <img
               src="/assets/img/icon.png"
               alt="MarketPointID Official"
+              title="MarketPointID Official"
               className="w-10 h-10 rounded-full object-cover"
             />
             <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#00AA5B] ring-2 ring-white dark:ring-[#141414]" />
@@ -457,6 +458,7 @@ export function MobileOfficialChatSheet({
               <img
                 src="/assets/badge/officials.png"
                 alt="Official"
+                title="Official Store MarketPointID"
                 className="w-4 h-4 object-contain shrink-0"
               />
             </div>

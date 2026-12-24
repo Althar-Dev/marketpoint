@@ -120,6 +120,7 @@ export default function ProductDetailPage() {
   const [isDescOverflowing, setIsDescOverflowing] = useState(false);
   const descContentRef = useRef<HTMLDivElement>(null);
   const [otherShopProducts, setOtherShopProducts] = useState<any[]>([]);
+  const [recommendedProducts, setRecommendedProducts] = useState<any[]>([]);
 
   useEffect(() => {
     setIsDescExpanded(false);
@@ -247,8 +248,46 @@ export default function ProductDetailPage() {
               0
             );
             setShopTotalSold((prev) => Math.max(prev, productsSoldSum));
-            const filtered = data.products.filter((p: any) => p.id !== product.id && p.id !== id);
+            const filtered = data.products
+              .filter((p: any) => p.id !== product.id && p.id !== id)
+              .sort((a: any, b: any) => Number(Boolean(b.isSponsored)) - Number(Boolean(a.isSponsored)));
             setOtherShopProducts(filtered.slice(0, 12));
+          }
+        })
+        .catch(() => { });
+
+      // Fetch similar / recommended products across marketplace (prioritizing Sponsored first)
+      fetch("/api/products")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.success && Array.isArray(data.products)) {
+            const candidates = data.products.filter(
+              (p: any) => String(p.id) !== String(product.id) && String(p.id) !== String(id)
+            );
+            const sameCatId = product.categoryId ? Number(product.categoryId) : null;
+            candidates.sort((a: any, b: any) => {
+              const aSponsored = Number(Boolean(a.isSponsored));
+              const bSponsored = Number(Boolean(b.isSponsored));
+              const aSameCat = sameCatId && Number(a.categoryId) === sameCatId ? 1 : 0;
+              const bSameCat = sameCatId && Number(b.categoryId) === sameCatId ? 1 : 0;
+              // 1. Same-category Sponsored -> 2. Other Sponsored -> 3. Same-category Organic -> 4. Rest
+              const scoreA = aSponsored * 2 + aSameCat;
+              const scoreB = bSponsored * 2 + bSameCat;
+              return scoreB - scoreA;
+            });
+            const topRecs = candidates.slice(0, 12);
+            setRecommendedProducts(topRecs);
+
+            const sponsoredIds = topRecs
+              .filter((p: any) => p.isSponsored && p.sponsoredCampaignId)
+              .map((p: any) => String(p.sponsoredCampaignId));
+            if (sponsoredIds.length > 0) {
+              fetch("/api/sponsored/track", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ type: "impression", campaignIds: sponsoredIds }),
+              }).catch(() => {});
+            }
           }
         })
         .catch(() => { });
@@ -2152,6 +2191,35 @@ export default function ProductDetailPage() {
             }))}
             nowTime={Date.now()}
           />
+          </section>
+        </>
+      )}
+
+      {/* Rekomendasi / Produk Serupa (Prioritas Bersponsor) */}
+      {recommendedProducts.length > 0 && (
+        <>
+          <div className="sm:hidden mt-6 -mx-3.5 h-2 bg-[#F2F4F7] dark:bg-[#171717]" aria-hidden="true" />
+          <section className="mt-6 sm:mt-10 sm:pt-8 sm:border-t sm:border-dashed sm:border-slate-300 dark:sm:border-neutral-700 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShoppingBag className="w-5 h-5 text-[#00AA5B]" />
+                <h2 className="text-base sm:text-lg font-extrabold text-[#212121] dark:text-white tracking-tight">
+                  Pilihan Lainnya untukmu
+                </h2>
+              </div>
+              <Link
+                href="/search"
+                className="text-xs font-bold text-[#00AA5B] hover:underline flex items-center gap-0.5"
+              >
+                Lihat Semua
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <ProductGrid
+              products={recommendedProducts}
+              nowTime={Date.now()}
+            />
           </section>
         </>
       )}

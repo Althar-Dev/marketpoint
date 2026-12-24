@@ -403,8 +403,8 @@ export async function createOrExtendSponsoredCampaign(input: {
       `
       UPDATE sponsored_campaigns
       SET
-        ends_at = ends_at + ($2 || ' days')::INTERVAL,
-        duration_days = duration_days + $2,
+        ends_at = ends_at + ($2::int * INTERVAL '1 day'),
+        duration_days = duration_days + $2::int,
         price_paid = price_paid + $3,
         package_name = $4,
         status = 'ACTIVE',
@@ -425,7 +425,7 @@ export async function createOrExtendSponsoredCampaign(input: {
       duration_days, price_paid, starts_at, ends_at, status, is_manual, notes
     ) VALUES (
       $1, $2, $3, $4, $5, $6, $7,
-      $8, $9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + ($8 || ' days')::INTERVAL, 'ACTIVE', $10, $11
+      $8::int, $9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + ($8::int * INTERVAL '1 day'), 'ACTIVE', $10, $11
     )
     RETURNING *;
     `,

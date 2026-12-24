@@ -20,6 +20,9 @@ interface BannerProduct {
   shopIsVerified?: boolean;
   flashSalePrice?: number;
   flashSaleVariant?: string | null;
+  isSponsored?: boolean;
+  sponsoredCampaignId?: string | null;
+  sponsoredVariantName?: string | null;
 }
 
 interface DesktopHeroBannerProps {
@@ -33,6 +36,8 @@ interface MiniCardItem {
   title: string;
   subtitle?: string;
   variantBadge?: string;
+  isSponsored?: boolean;
+  sponsoredCampaignId?: string | null;
   priceLabel: string;
   href: string;
   imageUrl?: string;
@@ -62,28 +67,44 @@ export function DesktopHeroBanner({
 
   const mapToMiniCard = (p: BannerProduct): MiniCardItem => {
     const rawPrice = Number(p.flashSalePrice || p.price || 0);
+    const targetVariant = p.flashSaleVariant || (p.isSponsored ? p.sponsoredVariantName : null) || null;
     const baseHref = `/${p.shopSlug || "marketpoint"}/${p.slug || p.id}`;
-    const href = p.flashSaleVariant
-      ? `${baseHref}?variant=${encodeURIComponent(p.flashSaleVariant)}`
+    const href = targetVariant
+      ? `${baseHref}?variant=${encodeURIComponent(targetVariant)}`
       : baseHref;
     return {
-      id: `${String(p.id)}${p.flashSaleVariant ? `-${p.flashSaleVariant}` : ""}`,
+      id: `${String(p.id)}${targetVariant ? `-${targetVariant}` : ""}`,
       title: p.title,
-      variantBadge: p.flashSaleVariant || undefined,
+      variantBadge: targetVariant || undefined,
+      isSponsored: Boolean(p.isSponsored),
+      sponsoredCampaignId: p.sponsoredCampaignId || null,
       priceLabel: formatPrice(rawPrice),
       href,
       imageUrl: p.images?.[0]?.imageUrl || "/assets/img/icon.png",
     };
   };
 
+  const trackBannerSponsoredClick = (card: MiniCardItem) => {
+    if (!card.isSponsored || !card.sponsoredCampaignId) return;
+    fetch("/api/sponsored/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "click", campaignId: card.sponsoredCampaignId }),
+      keepalive: true,
+    }).catch(() => {});
+  };
+
   const slides = useMemo(() => {
-    const popularCards: MiniCardItem[] = products.slice(0, 3).map(mapToMiniCard);
+    const sortedBySponsored = [...products].sort(
+      (a, b) => Number(Boolean(b.isSponsored)) - Number(Boolean(a.isSponsored))
+    );
+    const popularCards: MiniCardItem[] = sortedBySponsored.slice(0, 3).map(mapToMiniCard);
 
     const flashCards: MiniCardItem[] = flashSaleProducts.slice(0, 3).map(mapToMiniCard);
 
-    const officialList = products.filter((p) => p.shopIsOfficial || p.shopIsVerified);
+    const officialList = sortedBySponsored.filter((p) => p.shopIsOfficial || p.shopIsVerified);
     const officialCards: MiniCardItem[] = (
-      officialList.length > 0 ? officialList.slice(0, 3) : products.slice(0, 3)
+      officialList.length > 0 ? officialList.slice(0, 3) : sortedBySponsored.slice(0, 3)
     ).map(mapToMiniCard);
 
     const topupCards: MiniCardItem[] = [
@@ -348,6 +369,7 @@ export function DesktopHeroBanner({
                           <Link
                             key={`mobile-${slide.id}-${card.id}`}
                             href={card.href}
+                            onClick={() => trackBannerSponsoredClick(card)}
                             className={cn(
                               "h-[64px] rounded-xl bg-white dark:bg-[#141414] border-0 dark:border dark:border-white/10 shadow-sm flex items-stretch overflow-hidden shrink-0 active:scale-[0.98] transition-transform",
                               slide.cards.length === 1 ? "flex-1 min-w-0" : "w-[158px] sm:w-[178px]"
@@ -457,6 +479,7 @@ export function DesktopHeroBanner({
                         <Link
                           key={`${slide.id}-${card.id}`}
                           href={card.href}
+                          onClick={() => trackBannerSponsoredClick(card)}
                           className="group/card flex flex-col rounded-2xl bg-white dark:bg-[#141414] border-0 dark:border dark:border-white/10 shadow-[0_6px_20px_rgba(0,0,0,0.16)] hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.22)] transition-all duration-200 overflow-hidden"
                         >
                           <div className="relative w-full aspect-square overflow-hidden shrink-0 flex items-center justify-center bg-slate-100 dark:bg-neutral-800">
@@ -469,6 +492,11 @@ export function DesktopHeroBanner({
                               />
                             ) : (
                               <Gamepad2 className="w-7 h-7 text-[#00AA5B]" />
+                            )}
+                            {card.isSponsored && (
+                              <span className="absolute top-0 right-0 z-10 pointer-events-none rounded-bl-lg bg-amber-400 text-slate-950 px-2 py-1 text-[9.5px] font-extrabold tracking-tight leading-none shadow-sm">
+                                Bersponsor
+                              </span>
                             )}
                             {card.variantBadge && (
                               <div className="absolute inset-x-1.5 bottom-1.5 z-10 pointer-events-none flex">

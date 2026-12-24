@@ -374,6 +374,69 @@ export default function MarketPage() {
           <p>
             Manfaatkan promo Flash Sale harian dengan diskon menarik dan klaim berbagai voucher
             potongan harga langsung dari merchant resmi serta penjual terverifikasi di MarketPointID.
+            Setiap toko dapat menayangkan promo khusus per varian produk agar pembeli selalu
+            mendapatkan penawaran terbaik setiap hari.
+          </p>
+
+          <h2>Cara Mudah Berbelanja di MarketPointID</h2>
+          <p>
+            Proses pembelian produk digital di MarketPointID dirancang sangat sederhana dan cepat.
+            Anda cukup mencari produk yang dibutuhkan, membandingkan ulasan pembeli terverifikasi,
+            lalu memilih varian produk yang sesuai dengan kebutuhan bisnis atau pribadi Anda.
+          </p>
+          <p>
+            Setelah masuk ke halaman checkout, Anda bisa menerapkan kode voucher toko atau memilih
+            metode pembayaran otomatis yang paling nyaman. Begitu pembayaran terkonfirmasi oleh
+            sistem, file produk digital, kode lisensi, atau saldo top up akan langsung terkirim
+            secara otomatis ke halaman transaksi Anda tanpa perlu menunggu lama.
+          </p>
+
+          <h2>Keamanan Transaksi &amp; Garansi Sistem Escrow</h2>
+          <p>
+            Keamanan pembeli adalah prioritas utama di MarketPointID. Seluruh pembayaran yang masuk
+            ditampung terlebih dahulu oleh sistem escrow resmi kami sampai produk digital diterima
+            dengan baik dan berfungsi sesuai deskripsi pada halaman toko.
+          </p>
+          <p>
+            Jika terjadi kendala teknis atau ketidaksesuaian produk, pembeli dapat langsung
+            menghubungi penjual melalui fitur chat real-time atau mengajukan pusat resolusi dispute.
+            Tim moderasi MarketPointID akan meninjau bukti transaksi secara adil untuk menjaga
+            kenyamanan kedua belah pihak.
+          </p>
+
+          <h2>Mulai Berjualan Produk Digital di Seller Center</h2>
+          <p>
+            MarketPointID juga membuka peluang luas bagi developer, desainer, pembuat kursus, dan
+            penyedia layanan digital di seluruh Indonesia untuk memasarkan karya mereka. Anda dapat
+            membuka toko secara gratis, mengunggah produk digital dengan pengiriman file atau kunci
+            lisensi otomatis, serta memantau performa penjualan secara real-time.
+          </p>
+          <p>
+            Seller Center dilengkapi beragam alat pemasaran modern seperti manajemen Flash Sale per
+            varian, pembuatan Voucher Toko, fitur Iklan Bersponsor paket durasi, statistik pendapatan,
+            hingga integrasi notifikasi Bot Telegram agar setiap pesanan baru segera diketahui.
+          </p>
+
+          <h2>Pertanyaan yang Sering Diajukan (FAQ)</h2>
+          <h3>Apakah semua produk di MarketPointID aman dan terverifikasi?</h3>
+          <p>
+            Kami menerapkan verifikasi identitas penjual, sistem ulasan khusus pembeli terverifikasi,
+            serta lencana Official Store untuk merchant resmi. Pembeli dapat melihat riwayat rating,
+            jumlah terjual, dan komentar asli sebelum memutuskan untuk bertransaksi.
+          </p>
+
+          <h3>Metode pembayaran apa saja yang didukung?</h3>
+          <p>
+            MarketPointID mendukung pembayaran otomatis melalui QRIS semua bank dan e-wallet, virtual
+            account BCA, Mandiri, BRI, BNI, BSI, Permata, CIMB Niaga, SeaBank, OVO, GoPay, gerai
+            Indomaret, serta Saldo MarketPointID untuk checkout satu klik yang lebih praktis.
+          </p>
+
+          <h3>Bagaimana cara menghubungi tim bantuan jika ada kendala?</h3>
+          <p>
+            Anda dapat mengakses halaman Pusat Bantuan atau membuka Live Chat MarketPointID Official
+            kapan saja. Tim dukungan kami siap membantu pertanyaan seputar pembayaran, status
+            pengiriman otomatis, pendaftaran toko, maupun penggunaan API reseller.
           </p>
 
           <nav aria-label="Navigasi utama">
