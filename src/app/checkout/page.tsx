@@ -39,7 +39,7 @@ import {
   Smartphone,
   LogIn
 } from "lucide-react";
-import { getProductActiveFlashSale, sanitizeForFirestore } from "@/lib/flash-sale";
+import { getProductActiveFlashSale, isVoucherApplicableToProductVariant, sanitizeForFirestore } from "@/lib/flash-sale";
 import { canShopUseFlashSale, canShopUseVouchers } from "@/lib/subscription-plans";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -285,8 +285,8 @@ function CheckoutContent() {
     const expiresAt = sellerSubscription?.expiresAt || shopData?.subscription?.expiresAt;
     const hasFlashSale = canShopUseFlashSale(planId, status, expiresAt);
     if (!hasFlashSale) return null;
-    return getProductActiveFlashSale(product.id, shopData.flashSales);
-  }, [product?.id, shopData?.flashSales, shopData?.subscription, sellerSubscription]);
+    return getProductActiveFlashSale(product.id, shopData.flashSales, Date.now(), selectedVariant || null);
+  }, [product?.id, shopData?.flashSales, shopData?.subscription, sellerSubscription, selectedVariant]);
 
   useEffect(() => {
     if (!sellerShopId) return;
@@ -470,6 +470,9 @@ function CheckoutContent() {
   const unitPrice = useMemo(() => {
     if (!product) return 0;
     if (activeFlashSale) {
+      if (activeFlashSale.variantName) {
+        return activeFlashSale.discountPrice;
+      }
       if (variantObj) {
         return Math.max(100, Math.round(basePrice * (1 - (activeFlashSale.discountPercentage / 100))));
       }
@@ -480,6 +483,9 @@ function CheckoutContent() {
 
   const originalUnitPrice = useMemo(() => {
     if (activeFlashSale) {
+      if (activeFlashSale.variantName) {
+        return activeFlashSale.originalPrice;
+      }
       return variantObj ? basePrice : activeFlashSale.originalPrice;
     }
     return product?.discountPrice ? Number(product.discountPrice) : null;
@@ -606,18 +612,20 @@ function CheckoutContent() {
           return;
         }
 
-        // Check Product Specific Scope
-        if (matchedVoucher.scope === "SPECIFIC_PRODUCTS" && Array.isArray(matchedVoucher.applicableProductIds) && matchedVoucher.applicableProductIds.length > 0) {
-          const currentProdId = String(product?.id || productId || "");
-          const isEligible = matchedVoucher.applicableProductIds.some((pId: any) => String(pId) === currentProdId);
-          if (!isEligible) {
-            toast({
-              variant: "destructive",
-              title: "Voucher Tidak Berlaku",
-              description: `Voucher "${code}" khusus untuk produk tertentu dan tidak dapat digunakan untuk produk ini.`,
-            });
-            return;
-          }
+        // Check Product & Variant Specific Scope
+        const currentProdId = String(product?.id || productId || "");
+        if (!isVoucherApplicableToProductVariant(matchedVoucher, currentProdId, selectedVariant || null)) {
+          const hasVariantRestriction =
+            Array.isArray(matchedVoucher.applicableVariantKeys) &&
+            matchedVoucher.applicableVariantKeys.some((k: any) => String(k).startsWith(`${currentProdId}::`));
+          toast({
+            variant: "destructive",
+            title: "Voucher Tidak Berlaku",
+            description: hasVariantRestriction
+              ? `Voucher "${code}" tidak berlaku untuk varian "${selectedVariant || "ini"}". Pilih varian yang sesuai untuk memakai voucher.`
+              : `Voucher "${code}" khusus untuk produk tertentu dan tidak dapat digunakan untuk produk ini.`,
+          });
+          return;
         }
 
         // Calculate discount
@@ -1170,7 +1178,13 @@ function CheckoutContent() {
             const sIdx = flashSalesList.findIndex((s: any) => s.id === activeFlashSale.session.id);
             if (sIdx !== -1) {
               const pList = Array.isArray(flashSalesList[sIdx].products) ? [...flashSalesList[sIdx].products] : [];
-              const pIdx = pList.findIndex((p: any) => String(p.productId) === String(product?.id || productId));
+              const pIdx = pList.findIndex((p: any) => {
+                if (String(p.productId) !== String(product?.id || productId)) return false;
+                if (activeFlashSale.variantName) {
+                  return String(p.variantName || "").trim().toLowerCase() === activeFlashSale.variantName.trim().toLowerCase();
+                }
+                return !p.variantName;
+              });
               if (pIdx !== -1) {
                 pList[pIdx].sold = (Number(pList[pIdx].sold) || 0) + quantity;
                 flashSalesList[sIdx].products = pList;

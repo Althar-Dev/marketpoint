@@ -56,8 +56,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MarketHeader } from "@/components/market-header";
 import { MarketFooter } from "@/components/market-footer";
 import { cn } from "@/lib/utils";
-import { useFirestore } from "@/firebase";
-import { collection, getDocs } from "firebase/firestore";
+import { useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { collection, doc, getDocs } from "firebase/firestore";
 import Image from "next/image";
 import Link from "next/link";
 import { getProductActiveFlashSale, formatCountdown } from "@/lib/flash-sale";
@@ -141,6 +141,22 @@ export default function MarketPage() {
   );
 
   const db = useFirestore();
+  const publicSettingsRef = useMemoFirebase(
+    () => (db ? doc(db, "settings", "public") : null),
+    [db]
+  );
+  const { data: publicSettings } = useDoc(publicSettingsRef);
+  const desktopBannerConfig = publicSettings?.banners?.desktop as
+    | Record<string, boolean>
+    | undefined;
+  const mobileBannerConfig = publicSettings?.banners?.mobile as
+    | Record<string, boolean>
+    | undefined;
+
+  const activeMobileBanners = useMemo(
+    () => BANNERS.filter((b) => mobileBannerConfig?.[b.id] !== false),
+    [mobileBannerConfig]
+  );
   const [products, setProducts] = useState<any[]>([]);
   const [dbCategories, setDbCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
@@ -294,63 +310,207 @@ export default function MarketPage() {
     };
   }, [api]);
 
-  if (!mounted) return null;
+  if (!mounted) {
+    return (
+      <div className="min-h-screen bg-white dark:bg-[#0A0A0A] text-foreground flex flex-col">
+        <div className="sr-only">
+          <h1>MarketPointID - Marketplace Produk Digital Terpercaya di Indonesia</h1>
+          <p>
+            Platform marketplace produk digital terpercaya di Indonesia. Beli software original,
+            lisensi lifetime, source code aplikasi, hosting VPS, akun premium, dan voucher digital
+            dengan transaksi instan, aman, dan proteksi escrow.
+          </p>
+          <nav aria-label="Navigasi utama">
+            <a href="/deals">Flash Sale &amp; Promo Deals</a>
+            <a href="/official">Official Store MarketPointID</a>
+            <a href="/topup">Top Up Game &amp; Voucher Digital</a>
+            <a href="/support">Pusat Bantuan MarketPointID</a>
+            <a href="/about">Tentang MarketPointID</a>
+            <a href="/blog">Blog &amp; Panduan Produk Digital</a>
+          </nav>
+        </div>
+
+        {/* Header Skeleton */}
+        <div className="fixed top-0 inset-x-0 z-40 bg-white dark:bg-[#0A0A0A] border-b border-slate-200/70 dark:border-neutral-800">
+          <div className="max-w-screen-2xl mx-auto h-16 px-4 md:px-6 flex items-center gap-3 md:gap-6">
+            <Skeleton className="h-8 w-8 md:w-36 rounded-xl shrink-0" />
+            <Skeleton className="h-9 flex-1 rounded-full" />
+            <div className="flex items-center gap-2 shrink-0">
+              <Skeleton className="h-8 w-8 rounded-xl" />
+              <Skeleton className="h-8 w-8 rounded-xl" />
+              <Skeleton className="h-8 w-8 rounded-xl" />
+            </div>
+          </div>
+          {/* Desktop Sub-Header Skeleton */}
+          <div className="hidden md:flex max-w-screen-2xl mx-auto h-10 px-6 items-center justify-between gap-4 border-t border-slate-100 dark:border-neutral-800/80">
+            <div className="flex items-center gap-5">
+              <Skeleton className="h-3.5 w-14 rounded" />
+              <Skeleton className="h-3.5 w-12 rounded" />
+              <Skeleton className="h-3.5 w-14 rounded" />
+              <Skeleton className="h-3.5 w-16 rounded" />
+            </div>
+            <Skeleton className="hidden lg:block h-6 w-72 rounded-full" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-7 w-14 rounded-xl" />
+              <Skeleton className="h-7 w-28 rounded-xl" />
+              <Skeleton className="h-3.5 w-24 rounded" />
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile Skeleton Layout (Matches Mobile Home 1:1) */}
+        <main className="md:hidden flex-1 w-full pt-16 pb-20">
+          {/* 1. Full-bleed Mobile Hero Banner (Matches Interactive Banner 142px) */}
+          <Skeleton className="w-full h-[142px] rounded-none" />
+
+          {/* 2. Mobile Quick Bar (Saldo, Wishlist, Toko) */}
+          <div className="px-3.5 pt-3 pb-2">
+            <div className="rounded-xl border border-slate-200/70 dark:border-neutral-800 bg-white dark:bg-[#141414] p-2.5 grid grid-cols-3 divide-x divide-slate-200/70 dark:divide-neutral-800">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="px-2 flex items-center gap-2">
+                  <Skeleton className="w-6 h-6 rounded-lg shrink-0" />
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <Skeleton className="h-2.5 w-10 rounded" />
+                    <Skeleton className="h-3 w-12 rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. Mobile Menu Icons Row (5 items horizontal) */}
+          <div className="py-3 px-3.5 flex items-center gap-2.5 overflow-hidden">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="flex flex-col items-center gap-1.5 w-[68px] shrink-0">
+                <Skeleton className="w-11 h-11 rounded-xl" />
+                <Skeleton className="h-2.5 w-12 rounded" />
+              </div>
+            ))}
+          </div>
+
+          {/* 4. Tokopedia-style Section Divider */}
+          <div className="w-full pt-2 pb-3">
+            <div className="w-full h-[6px] bg-[#F2F4F7] dark:bg-white/[0.06]" />
+          </div>
+
+          {/* 5. Underline Tabs Bar */}
+          <div className="px-4 pb-3 flex items-center gap-6 overflow-hidden">
+            <Skeleton className="h-4 w-14 rounded shrink-0" />
+            <Skeleton className="h-6 w-24 rounded-full shrink-0" />
+            <Skeleton className="h-4 w-24 rounded shrink-0" />
+            <Skeleton className="h-4 w-16 rounded shrink-0" />
+          </div>
+
+          {/* 6. Mobile 2-Column Product Grid */}
+          <div className="px-4 grid grid-cols-2 gap-2.5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="rounded-xl border border-slate-200/70 dark:border-neutral-800 bg-white dark:bg-[#141414] overflow-hidden"
+              >
+                <Skeleton className="aspect-square w-full rounded-none" />
+                <div className="p-2.5 space-y-2">
+                  <Skeleton className="h-3 w-full rounded" />
+                  <Skeleton className="h-3 w-2/3 rounded" />
+                  <Skeleton className="h-4 w-1/2 rounded" />
+                  <div className="flex items-center justify-between pt-1">
+                    <Skeleton className="h-3 w-16 rounded" />
+                    <Skeleton className="h-3 w-4 rounded" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </main>
+
+        {/* Desktop Skeleton Layout (Matches Desktop Home 1:1) */}
+        <main className="hidden md:block flex-1 w-full pt-[104px] pb-16">
+          {/* 1. Desktop 182px Hero Banner */}
+          <div className="py-4 px-12 lg:px-20 max-w-screen-2xl mx-auto w-full">
+            <Skeleton className="h-[182px] w-full rounded-2xl" />
+          </div>
+
+          {/* 2. Kategori Populer & Top Up Card */}
+          <div className="py-4 px-12 lg:px-20 max-w-screen-2xl mx-auto w-full">
+            <div className="rounded-2xl border border-slate-200/80 dark:border-[#262626] bg-white dark:bg-[#121212] p-6 space-y-6">
+              <div className="grid grid-cols-12 gap-8 items-start">
+                {/* Left: Kategori Populer (1 wide 136px banner) */}
+                <div className="col-span-6 space-y-3">
+                  <Skeleton className="h-6 w-40 rounded-md" />
+                  <Skeleton className="h-[136px] w-full rounded-2xl" />
+                </div>
+                {/* Right: Top Up & Tagihan Widget */}
+                <div className="col-span-6 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-6 w-44 rounded-md" />
+                    <Skeleton className="h-3.5 w-20 rounded" />
+                  </div>
+                  <Skeleton className="h-[136px] w-full rounded-2xl" />
+                </div>
+              </div>
+              {/* Bottom Quick Chips Row */}
+              <div className="flex items-center gap-2.5 overflow-hidden">
+                {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <Skeleton key={i} className="h-9 w-28 rounded-xl shrink-0" />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Section Divider */}
+          <div className="w-full pt-3 pb-5">
+            <div className="w-full h-[6px] bg-[#F2F4F7] dark:bg-white/[0.06]" />
+          </div>
+
+          {/* 4. Underline Tabs + 6-Column Product Grid */}
+          <div className="px-12 lg:px-20 max-w-screen-2xl mx-auto w-full space-y-4">
+            <div className="flex items-center gap-8 py-2">
+              <Skeleton className="h-5 w-16 rounded" />
+              <Skeleton className="h-7 w-28 rounded-full" />
+              <Skeleton className="h-5 w-28 rounded" />
+              <Skeleton className="h-5 w-20 rounded" />
+              <Skeleton className="h-5 w-20 rounded" />
+            </div>
+
+            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5">
+              {Array.from({ length: 12 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="rounded-xl border border-slate-200/70 dark:border-neutral-800 bg-white dark:bg-[#141414] overflow-hidden"
+                >
+                  <Skeleton className="aspect-square w-full rounded-none" />
+                  <div className="p-3 space-y-2">
+                    <Skeleton className="h-3.5 w-full rounded" />
+                    <Skeleton className="h-4 w-1/2 rounded" />
+                    <Skeleton className="h-3 w-3/4 rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white text-foreground selection:bg-primary/10 selection:text-primary flex flex-col">
+      <h1 className="sr-only">
+        MarketPointID - Marketplace Produk Digital Terpercaya di Indonesia
+      </h1>
       <MarketHeader />
 
       <main className="flex-1 w-full pt-16 pb-20 lg:pb-0">
-        {/* Banner Carousel (Mobile) & Interactive Desktop Hero Banner */}
+        {/* Interactive Hero Banner (Unified for Mobile & Desktop) */}
         <section className="py-0 md:py-4 md:px-12 lg:px-20 max-w-screen-2xl mx-auto w-full bg-white dark:bg-[#0A0A0A]">
-          {/* Desktop Interactive Hero Banner (1196x182 aligned with Kategori card) */}
           <DesktopHeroBanner
             products={products}
             flashSaleProducts={activeFlashSales.map((fs) => ({
               ...fs.product,
               flashSalePrice: fs.flashSale?.discountPrice,
             }))}
+            enabledSlides={desktopBannerConfig}
           />
-
-          {/* Mobile Banner Carousel (Original 3:1) */}
-          <div className="md:hidden relative w-full overflow-hidden">
-            <Carousel
-              setApi={setApi}
-              plugins={autoplayPlugins}
-              opts={carouselOpts}
-              className="w-full"
-            >
-              <CarouselContent className="ml-0">
-                {BANNERS.map((banner, index) => (
-                  <CarouselItem key={banner.id} className="pl-0 basis-full">
-                    <div className="relative aspect-[3/1] w-full overflow-hidden bg-muted">
-                      <Image
-                        src={banner.imageUrl}
-                        alt={banner.title}
-                        fill
-                        className="object-cover"
-                        priority={index === 0}
-                      />
-                    </div>
-                  </CarouselItem>
-                ))}
-              </CarouselContent>
-            </Carousel>
-
-            <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2 py-1 rounded-full bg-black/20 backdrop-blur-[2px]">
-              {BANNERS.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => api?.scrollTo(i)}
-                  aria-label={`Banner ${i + 1}`}
-                  className={cn(
-                    "h-1.5 transition-all duration-300 rounded-full cursor-pointer",
-                    current === i ? "w-5 bg-white shadow-sm" : "w-1.5 bg-white/55 hover:bg-white/80"
-                  )}
-                />
-              ))}
-            </div>
-          </div>
         </section>
 
         {/* Mobile Quick Bar: Saldo & MCoin, Wishlist, Toko / Buka Toko */}

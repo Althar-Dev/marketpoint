@@ -54,6 +54,7 @@ import { useMerchantShop } from "@/context/merchant-context";
 
 export interface FlashSaleProductItem {
   productId: string;
+  variantName?: string | null;
   title: string;
   imageUrl?: string;
   originalPrice: number;
@@ -61,6 +62,10 @@ export interface FlashSaleProductItem {
   discountPercentage: number;
   quota: number;
   sold: number;
+}
+
+function getFlashItemKey(productId: string | number, variantName?: string | null): string {
+  return `${String(productId)}::${String(variantName || "").trim().toLowerCase()}`;
 }
 
 export interface FlashSaleSession {
@@ -371,17 +376,25 @@ export default function MerchantFlashSalePage() {
     setIsModalOpen(true);
   };
 
-  // Add / Remove Product from selection
-  const handleToggleProduct = (prod: any) => {
+  // Add / Remove Product (or specific Variant) from selection
+  const handleToggleProduct = (prod: any, variant?: { name: string; price?: number | string } | null) => {
     const prodId = String(prod.id);
-    const exists = selectedProducts.some((p) => p.productId === prodId);
+    const variantName = variant?.name ? String(variant.name).trim() : null;
+    const targetKey = getFlashItemKey(prodId, variantName);
+    const exists = selectedProducts.some(
+      (p) => getFlashItemKey(p.productId, p.variantName) === targetKey
+    );
 
     if (exists) {
-      setSelectedProducts((prev) => prev.filter((p) => p.productId !== prodId));
+      setSelectedProducts((prev) =>
+        prev.filter((p) => getFlashItemKey(p.productId, p.variantName) !== targetKey)
+      );
     } else {
+      const uniqueProdIds = new Set(selectedProducts.map((p) => p.productId));
       if (
         subInfo.maxFlashSaleProducts !== -1 &&
-        selectedProducts.length >= subInfo.maxFlashSaleProducts
+        !uniqueProdIds.has(prodId) &&
+        uniqueProdIds.size >= subInfo.maxFlashSaleProducts
       ) {
         setUpgradeModalMsg(
           `Paket ${subInfo.planName} Anda dibatasi maksimal ${subInfo.maxFlashSaleProducts} produk per event flash sale. Tingkatkan paket toko Anda (Pro atau Prime) untuk menambahkan lebih banyak produk flash sale.`
@@ -390,12 +403,13 @@ export default function MerchantFlashSalePage() {
         return;
       }
 
-      const origPrice = Number(prod.price || 5000);
+      const origPrice = Number(variant?.price || prod.price || 5000);
       const discountPct = 20; // default 20%
       const discPrice = Math.max(100, Math.round(origPrice * (1 - discountPct / 100)));
 
       const newItem: FlashSaleProductItem = {
         productId: prodId,
+        variantName,
         title: prod.title,
         imageUrl: prod.images?.[0]?.imageUrl || "/assets/img/logo.png",
         originalPrice: origPrice,
@@ -408,15 +422,15 @@ export default function MerchantFlashSalePage() {
     }
   };
 
-  // Update specific selected product (price or quota)
+  // Update specific selected product/variant (price or quota)
   const handleUpdateProduct = (
-    productId: string,
+    itemKey: string,
     field: "discountPercentage" | "discountPrice" | "quota",
     value: number
   ) => {
     setSelectedProducts((prev) =>
       prev.map((item) => {
-        if (item.productId !== productId) return item;
+        if (getFlashItemKey(item.productId, item.variantName) !== itemKey) return item;
 
         if (field === "discountPercentage") {
           const pct = Math.min(99, Math.max(1, value || 1));
@@ -1165,139 +1179,243 @@ export default function MerchantFlashSalePage() {
                     </p>
                   ) : (
                     filteredAvailableProducts.map((p) => {
-                      const isSelected = selectedProducts.some((item) => item.productId === String(p.id));
+                      const prodId = String(p.id);
+                      const variants: Array<{ name: string; price?: number | string }> = Array.isArray(
+                        p.attributes?.variants
+                      )
+                        ? p.attributes.variants.filter((v: any) => v?.name)
+                        : [];
+                      const hasVariants = variants.length > 0;
+                      const isProductWholeSelected = selectedProducts.some(
+                        (item) =>
+                          getFlashItemKey(item.productId, item.variantName) ===
+                          getFlashItemKey(prodId, null)
+                      );
+                      const selectedVariantCount = variants.filter((v) =>
+                        selectedProducts.some(
+                          (item) =>
+                            getFlashItemKey(item.productId, item.variantName) ===
+                            getFlashItemKey(prodId, v.name)
+                        )
+                      ).length;
+                      const isAnySelected = isProductWholeSelected || selectedVariantCount > 0;
                       const img = p.images?.[0]?.imageUrl || "/assets/img/logo.png";
+
                       return (
                         <div
                           key={p.id}
-                          onClick={() => handleToggleProduct(p)}
                           className={cn(
-                            "flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer select-none",
-                            isSelected
+                            "rounded-lg border transition-all select-none overflow-hidden",
+                            isAnySelected
                               ? "bg-white border-[#00AA5B] shadow-2xs"
                               : "bg-white/70 border-border/60 hover:bg-white"
                           )}
                         >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => { }}
-                            className="w-3.5 h-3.5 rounded text-[#00AA5B] accent-[#00AA5B] shrink-0 pointer-events-none"
-                          />
-                          <div className="w-8 h-8 rounded-md bg-slate-100 overflow-hidden shrink-0 relative border border-border/50">
-                            <img src={img} alt={p.title} className="w-full h-full object-cover" />
+                          <div
+                            onClick={() => {
+                              if (!hasVariants) {
+                                handleToggleProduct(p, null);
+                              } else if (selectedVariantCount === variants.length) {
+                                setSelectedProducts((prev) =>
+                                  prev.filter((item) => item.productId !== prodId)
+                                );
+                              } else {
+                                variants.forEach((v) => {
+                                  const key = getFlashItemKey(prodId, v.name);
+                                  if (
+                                    !selectedProducts.some(
+                                      (item) =>
+                                        getFlashItemKey(item.productId, item.variantName) === key
+                                    )
+                                  ) {
+                                    handleToggleProduct(p, v);
+                                  }
+                                });
+                              }
+                            }}
+                            className="flex items-center gap-2.5 p-2 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={
+                                hasVariants
+                                  ? selectedVariantCount === variants.length
+                                  : isProductWholeSelected
+                              }
+                              onChange={() => {}}
+                              className="w-3.5 h-3.5 rounded text-[#00AA5B] accent-[#00AA5B] shrink-0 pointer-events-none"
+                            />
+                            <div className="w-8 h-8 rounded-md bg-slate-100 overflow-hidden shrink-0 relative border border-border/50">
+                              <img src={img} alt={p.title} className="w-full h-full object-cover" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-bold text-[#212121] truncate leading-tight">
+                                {p.title}
+                              </p>
+                              <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+                                {hasVariants
+                                  ? `${variants.length} varian · pilih varian di bawah`
+                                  : `Harga Asli: Rp ${Number(p.price || 0).toLocaleString("id-ID")}`}
+                              </p>
+                            </div>
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-bold text-[#212121] truncate leading-tight">
-                              {p.title}
-                            </p>
-                            <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
-                              Harga Asli: Rp {Number(p.price || 0).toLocaleString("id-ID")}
-                            </p>
-                          </div>
+
+                          {/* Per-Variant Picker */}
+                          {hasVariants && (
+                            <div className="px-2 pb-2 pt-1 border-t border-border/40 bg-slate-50/60 flex flex-wrap gap-1.5">
+                              {variants.map((v) => {
+                                const vSelected = selectedProducts.some(
+                                  (item) =>
+                                    getFlashItemKey(item.productId, item.variantName) ===
+                                    getFlashItemKey(prodId, v.name)
+                                );
+                                return (
+                                  <button
+                                    key={v.name}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleToggleProduct(p, v);
+                                    }}
+                                    className={cn(
+                                      "inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold border transition-all cursor-pointer",
+                                      vSelected
+                                        ? "bg-[#00AA5B] text-white border-[#00AA5B]"
+                                        : "bg-white text-slate-700 border-slate-200 hover:border-[#00AA5B]/50"
+                                    )}
+                                  >
+                                    <span>{v.name}</span>
+                                    <span
+                                      className={cn(
+                                        "text-[9.5px] opacity-80",
+                                        vSelected ? "text-white" : "text-muted-foreground"
+                                      )}
+                                    >
+                                      (Rp {Number(v.price || p.price || 0).toLocaleString("id-ID")})
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
                       );
                     })
                   )}
                 </div>
 
-                {/* Settings for Selected Products */}
+                {/* Settings for Selected Products / Variants */}
                 {selectedProducts.length > 0 && (
                   <div className="space-y-2 pt-1">
                     <p className="text-[11px] font-extrabold text-[#212121] uppercase tracking-wider">
-                      Atur Harga Promo & Kuota ({selectedProducts.length} Produk):
+                      Atur Harga Promo &amp; Kuota ({selectedProducts.length} Item):
                     </p>
                     <div className="space-y-2 max-h-56 overflow-y-auto pr-1 scrollbar-thin">
-                      {selectedProducts.map((item) => (
-                        <div
-                          key={item.productId}
-                          className="p-2.5 rounded-xl border border-border bg-white space-y-2 shadow-2xs"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-bold text-[#212121] truncate">
-                              {item.title}
-                            </p>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() =>
-                                setSelectedProducts((prev) =>
-                                  prev.filter((p) => p.productId !== item.productId)
-                                )
-                              }
-                              className="h-6 w-6 rounded-md hover:bg-rose-50 text-rose-500 shrink-0"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </Button>
-                          </div>
+                      {selectedProducts.map((item) => {
+                        const itemKey = getFlashItemKey(item.productId, item.variantName);
+                        return (
+                          <div
+                            key={itemKey}
+                            className="p-2.5 rounded-xl border border-border bg-white space-y-2 shadow-2xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                                <p className="text-xs font-bold text-[#212121] truncate">
+                                  {item.title}
+                                </p>
+                                {item.variantName && (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9.5px] font-bold bg-[#00AA5B]/10 text-[#00AA5B] border-[#00AA5B]/30 px-1.5 py-0 leading-tight shrink-0"
+                                  >
+                                    {item.variantName}
+                                  </Badge>
+                                )}
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() =>
+                                  setSelectedProducts((prev) =>
+                                    prev.filter(
+                                      (p) => getFlashItemKey(p.productId, p.variantName) !== itemKey
+                                    )
+                                  )
+                                }
+                                className="h-6 w-6 rounded-md hover:bg-rose-50 text-rose-500 shrink-0"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            </div>
 
-                          <div className="grid grid-cols-3 gap-2">
-                            {/* Diskon % */}
-                            <div className="space-y-1">
-                              <label className="text-[10px] font-bold text-muted-foreground">Diskon (%)</label>
-                              <div className="relative">
+                            <div className="grid grid-cols-3 gap-2">
+                              {/* Diskon % */}
+                              <div className="space-y-1">
+                                <label className="text-[10px] font-bold text-muted-foreground">Diskon (%)</label>
+                                <div className="relative">
+                                  <Input
+                                    type="number"
+                                    min={1}
+                                    max={99}
+                                    step="any"
+                                    value={item.discountPercentage}
+                                    onChange={(e) =>
+                                      handleUpdateProduct(itemKey, "discountPercentage", Number(e.target.value))
+                                    }
+                                    className="h-8 text-xs rounded-lg pl-6 pr-1"
+                                  />
+                                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">
+                                    %
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Harga Flash Sale */}
+                              <div className="space-y-1">
+                                <label className="text-[10px] font-bold text-muted-foreground">Harga Promo (Rp)</label>
+                                <div className="relative">
+                                  <Input
+                                    type="number"
+                                    min={100}
+                                    step="any"
+                                    value={item.discountPrice}
+                                    onChange={(e) =>
+                                      handleUpdateProduct(itemKey, "discountPrice", Number(e.target.value))
+                                    }
+                                    className="h-8 text-xs rounded-lg pl-7 pr-1"
+                                  />
+                                  <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">
+                                    Rp
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Kuota Flash Sale */}
+                              <div className="space-y-1">
+                                <label className="text-[10px] font-bold text-muted-foreground">Kuota Promo</label>
                                 <Input
                                   type="number"
                                   min={1}
-                                  max={99}
-                                  step="any"
-                                  value={item.discountPercentage}
+                                  step="1"
+                                  value={item.quota}
                                   onChange={(e) =>
-                                    handleUpdateProduct(item.productId, "discountPercentage", Number(e.target.value))
+                                    handleUpdateProduct(itemKey, "quota", Number(e.target.value))
                                   }
-                                  className="h-8 text-xs rounded-lg pl-6 pr-1"
+                                  className="h-8 text-xs rounded-lg px-2"
                                 />
-                                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">
-                                  %
-                                </span>
                               </div>
                             </div>
 
-                            {/* Harga Flash Sale */}
-                            <div className="space-y-1">
-                              <label className="text-[10px] font-bold text-muted-foreground">Harga Promo (Rp)</label>
-                              <div className="relative">
-                                <Input
-                                  type="number"
-                                  min={100}
-                                  step="any"
-                                  value={item.discountPrice}
-                                  onChange={(e) =>
-                                    handleUpdateProduct(item.productId, "discountPrice", Number(e.target.value))
-                                  }
-                                  className="h-8 text-xs rounded-lg pl-7 pr-1"
-                                />
-                                <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">
-                                  Rp
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* Kuota Flash Sale */}
-                            <div className="space-y-1">
-                              <label className="text-[10px] font-bold text-muted-foreground">Kuota Promo</label>
-                              <Input
-                                type="number"
-                                min={1}
-                                step="1"
-                                value={item.quota}
-                                onChange={(e) =>
-                                  handleUpdateProduct(item.productId, "quota", Number(e.target.value))
-                                }
-                                className="h-8 text-xs rounded-lg px-2"
-                              />
+                            <div className="flex items-center justify-between text-[10px] text-muted-foreground bg-slate-50 px-2 py-1 rounded-md">
+                              <span>Harga Asli: Rp {item.originalPrice.toLocaleString("id-ID")}</span>
+                              <span className="font-bold text-rose-600">
+                                Hemat: Rp {(item.originalPrice - item.discountPrice).toLocaleString("id-ID")}
+                              </span>
                             </div>
                           </div>
-
-                          <div className="flex items-center justify-between text-[10px] text-muted-foreground bg-slate-50 px-2 py-1 rounded-md">
-                            <span>Harga Asli: Rp {item.originalPrice.toLocaleString("id-ID")}</span>
-                            <span className="font-bold text-rose-600">
-                              Hemat: Rp {(item.originalPrice - item.discountPrice).toLocaleString("id-ID")}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}

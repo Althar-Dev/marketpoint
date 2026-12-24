@@ -139,8 +139,13 @@ export default function RootLayout({
     },
     {
       name: 'Promo & Voucher',
-      url: `${siteUrl}/promo`,
-      description: 'Pusat promo hemat, kupon diskon, dan voucher penawaran spesial.',
+      url: `${siteUrl}/deals`,
+      description: 'Pusat promo hemat, flash sale, kupon diskon, dan voucher penawaran spesial.',
+    },
+    {
+      name: 'Official Store',
+      url: `${siteUrl}/official`,
+      description: 'Kumpulan toko resmi terverifikasi dan produk digital original di MarketPointID.',
     },
     {
       name: 'Login MarketPointID',

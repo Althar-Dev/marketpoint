@@ -52,7 +52,12 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
-import { getProductActiveFlashSale, formatCountdown } from "@/lib/flash-sale";
+import {
+  getProductActiveFlashSale,
+  getProductFlashSaleVariantMap,
+  isVoucherApplicableToProductVariant,
+  formatCountdown,
+} from "@/lib/flash-sale";
 import { addCartItem } from "@/lib/cart";
 import { useCurrency } from "@/lib/locale-currency";
 import {
@@ -314,7 +319,12 @@ export default function ProductDetailPage() {
 
   const activeFlashSale = useMemo(() => {
     if (!product?.id || !shop?.flashSales) return null;
-    const base = getProductActiveFlashSale(product.id, shop.flashSales, nowTime);
+    const base = getProductActiveFlashSale(
+      product.id,
+      shop.flashSales,
+      nowTime,
+      selectedVariant?.name || null
+    );
     if (!base) return null;
 
     const startMs = new Date(base.session.startTime).getTime();
@@ -323,6 +333,13 @@ export default function ProductDetailPage() {
       ? product.soldTransactions.reduce((acc: number, t: any) => {
         const ts = new Date(t.createdAt).getTime();
         if (!isNaN(ts) && ts >= startMs && ts <= endMs) {
+          if (
+            base.variantName &&
+            t.variant &&
+            String(t.variant).trim().toLowerCase() !== String(base.variantName).trim().toLowerCase()
+          ) {
+            return acc;
+          }
           return acc + Math.max(1, Number(t.quantity || 1));
         }
         return acc;
@@ -337,7 +354,12 @@ export default function ProductDetailPage() {
       sold: realSold,
       remainingQuota: realRemaining,
     };
-  }, [product?.id, product?.soldTransactions, shop?.flashSales, nowTime]);
+  }, [product?.id, product?.soldTransactions, shop?.flashSales, nowTime, selectedVariant?.name]);
+
+  const flashSaleVariantMap = useMemo(
+    () => getProductFlashSaleVariantMap(product?.id || "", shop?.flashSales, nowTime),
+    [product?.id, shop?.flashSales, nowTime]
+  );
 
   const isVerified = Boolean(
     shop?.verified ||
@@ -572,11 +594,10 @@ export default function ProductDetailPage() {
     router.push(`/checkout?productId=${id}&quantity=${quantity}${variantParam}`);
   };
 
-  // Compute active eligible vouchers for this product from shop.vouchers
+  // Compute active eligible vouchers for this product + selected variant from shop.vouchers
   const eligibleVouchers = useMemo(() => {
     const rawVouchers = Array.isArray(shop?.vouchers) ? shop.vouchers : [];
     if (!product?.id || rawVouchers.length === 0) return [];
-    const pid = String(product.id);
     return rawVouchers.filter((v: any) => {
       if (!v || v.status !== "ACTIVE") return false;
       if (v.expiry) {
@@ -586,14 +607,12 @@ export default function ProductDetailPage() {
           : new Date(`${expStr}T23:59:59`).getTime();
         if (!isNaN(expMs) && expMs < nowTime) return false;
       }
-      const ids = Array.isArray(v.applicableProductIds)
-        ? v.applicableProductIds.map((id: any) => String(id))
-        : [];
-      const isSpecific = v.scope === "SPECIFIC_PRODUCTS" || ids.length > 0;
-      if (isSpecific && !ids.includes(pid)) return false;
+      if (!isVoucherApplicableToProductVariant(v, product.id, selectedVariant?.name || null)) {
+        return false;
+      }
       return Number(v.value) > 0 && Boolean(v.code);
     });
-  }, [shop?.vouchers, product?.id, nowTime]);
+  }, [shop?.vouchers, product?.id, selectedVariant?.name, nowTime]);
 
   const handleCopyVoucher = (code: string) => {
     try {
@@ -743,11 +762,13 @@ export default function ProductDetailPage() {
     : Number(product.price || 0);
 
   const originalPrice = activeFlashSale
-    ? (selectedVariant ? basePrice : activeFlashSale.originalPrice)
+    ? (activeFlashSale.variantName ? activeFlashSale.originalPrice : selectedVariant ? basePrice : activeFlashSale.originalPrice)
     : (product.discountPrice ? Number(product.discountPrice) : basePrice);
 
   const currentPrice = activeFlashSale
-    ? (selectedVariant
+    ? (activeFlashSale.variantName
+      ? activeFlashSale.discountPrice
+      : selectedVariant
       ? Math.max(100, Math.round(basePrice * (1 - (activeFlashSale.discountPercentage / 100))))
       : activeFlashSale.discountPrice)
     : basePrice;
@@ -1279,6 +1300,10 @@ export default function ProductDetailPage() {
                         ? Number(v.stockCount ?? v.stock ?? 0)
                         : null;
                     const isVariantSoldOut = product.stockType !== "REUSABLE" && vStock !== null && vStock <= 0;
+                    const isVariantFlashSale =
+                      !isVariantSoldOut &&
+                      (flashSaleVariantMap.allVariants ||
+                        flashSaleVariantMap.variantNames.has(String(v.name || "").trim().toLowerCase()));
                     return (
                       <button
                         key={v.id || idx}
@@ -1292,7 +1317,8 @@ export default function ProductDetailPage() {
                           }
                         }}
                         className={cn(
-                          "px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer",
+                          "relative overflow-hidden px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer",
+                          isVariantFlashSale && "pr-6",
                           isSelected
                             ? "border-[#00AA5B] bg-[#00AA5B]/[0.08] text-[#00AA5B]"
                             : isVariantSoldOut
@@ -1304,6 +1330,31 @@ export default function ProductDetailPage() {
                         <span>{v.name}</span>
                         {isVariantSoldOut && (
                           <span className="text-[10px] font-bold text-rose-500">(Habis)</span>
+                        )}
+                        {isVariantFlashSale && (
+                          <span
+                            aria-label="Varian Flash Sale"
+                            className="pointer-events-none absolute bottom-0 right-0 w-5 h-5"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              className="w-full h-full block"
+                              aria-hidden="true"
+                            >
+                              <path d="M24 0 L24 24 L0 24 Z" fill="#FF4D6A" />
+                              <text
+                                x="16.5"
+                                y="19.5"
+                                textAnchor="middle"
+                                fill="#FFFFFF"
+                                fontSize="9.5"
+                                fontWeight="800"
+                                fontFamily="system-ui, sans-serif"
+                              >
+                                %
+                              </text>
+                            </svg>
+                          </span>
                         )}
                       </button>
                     );

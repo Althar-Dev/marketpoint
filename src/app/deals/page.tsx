@@ -335,14 +335,35 @@ export default function DealsPage() {
       if (Array.isArray(shopData?.vouchers)) {
         shopData.vouchers.forEach((v: any) => {
           if (v.status === "ACTIVE") {
-            const ids: string[] = Array.isArray(v.applicableProductIds)
+            const variantKeys: string[] = Array.isArray(v.applicableVariantKeys)
+              ? v.applicableVariantKeys.map((k: any) => String(k)).filter(Boolean)
+              : [];
+            const variantsByProductId = new Map<string, string[]>();
+            variantKeys.forEach((key) => {
+              const sepIdx = key.indexOf("::");
+              if (sepIdx > 0) {
+                const pid = key.slice(0, sepIdx);
+                const vName = key.slice(sepIdx + 2).trim();
+                if (vName) {
+                  const arr = variantsByProductId.get(pid) || [];
+                  if (!arr.includes(vName)) arr.push(vName);
+                  variantsByProductId.set(pid, arr);
+                }
+              }
+            });
+
+            const rawIds: string[] = Array.isArray(v.applicableProductIds)
               ? v.applicableProductIds.map((id: any) => String(id))
               : [];
+            const idsSet = new Set<string>(rawIds);
+            variantsByProductId.forEach((_, pid) => idsSet.add(pid));
+            const ids = Array.from(idsSet);
+
             const names: string[] = Array.isArray(v.applicableProductNames)
               ? v.applicableProductNames.filter(Boolean)
               : [];
             const isSpecificProduct =
-              v.scope === "SPECIFIC_PRODUCTS" || ids.length > 0 || names.length > 0;
+              v.scope === "SPECIFIC_PRODUCTS" || ids.length > 0 || names.length > 0 || variantKeys.length > 0;
 
             const matchedProducts = ids
               .map((id) => productById.get(id))
@@ -354,6 +375,7 @@ export default function DealsPage() {
                 shopSlug: p.shopSlug || shopData.slug || "",
                 thumb: p.images?.[0]?.imageUrl || "",
                 price: Number(p.price || 0),
+                variants: variantsByProductId.get(String(p.id)) || [],
               }));
 
             list.push({
@@ -365,6 +387,8 @@ export default function DealsPage() {
               isSpecificProduct,
               matchedProducts,
               fallbackProductNames: names,
+              applicableVariantKeys: variantKeys,
+              totalSpecificVariants: variantKeys.length,
             });
           }
         });
@@ -686,10 +710,15 @@ export default function DealsPage() {
                                     {voucher.isSpecificProduct &&
                                     (voucher.matchedProducts?.length > 0 ||
                                       voucher.fallbackProductNames?.length > 0)
-                                      ? `Khusus ${
-                                          voucher.matchedProducts?.length ||
-                                          voucher.fallbackProductNames?.length
-                                        } produk • ${formattedExpiry}`
+                                      ? voucher.totalSpecificVariants > 0
+                                        ? voucher.matchedProducts?.length === 1 &&
+                                          voucher.matchedProducts[0].variants?.length === 1
+                                          ? `Khusus varian ${voucher.matchedProducts[0].variants[0]} • ${formattedExpiry}`
+                                          : `Khusus ${voucher.totalSpecificVariants} varian • ${formattedExpiry}`
+                                        : `Khusus ${
+                                            voucher.matchedProducts?.length ||
+                                            voucher.fallbackProductNames?.length
+                                          } produk • ${formattedExpiry}`
                                       : hasMinPurchase
                                       ? `Min. Rp ${Number(voucher.minPurchase).toLocaleString("id-ID")} • ${formattedExpiry}`
                                       : `Berlaku ${formattedExpiry}`}
@@ -727,6 +756,13 @@ export default function DealsPage() {
                                 )}
                                 <span className="text-[11px] font-semibold text-slate-800 truncate">
                                   {voucher.matchedProducts[0].title}
+                                  {voucher.matchedProducts[0].variants?.length > 0 && (
+                                    <span className="text-[#00AA5B] font-medium">
+                                      {" "}• {voucher.matchedProducts[0].variants.length === 1
+                                        ? voucher.matchedProducts[0].variants[0]
+                                        : `${voucher.matchedProducts[0].variants.length} varian`}
+                                    </span>
+                                  )}
                                 </span>
                               </div>
                               <span className="inline-flex items-center gap-0.5 h-6 px-2.5 rounded-lg text-[11px] font-semibold bg-[#00AA5B] text-white shrink-0">
@@ -1051,6 +1087,18 @@ export default function DealsPage() {
                       <p className="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-[#00AA5B] line-clamp-1 transition-colors">
                         {prod.title}
                       </p>
+                      {Array.isArray(prod.variants) && prod.variants.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {prod.variants.map((vName: string) => (
+                            <span
+                              key={vName}
+                              className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-50 text-[#00AA5B] border border-emerald-200/80 text-[10px] font-semibold leading-none"
+                            >
+                              {vName}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       {prod.price > 0 && (
                         <p className="text-xs font-bold text-[#00AA5B] mt-0.5">
                           Rp {prod.price.toLocaleString("id-ID")}

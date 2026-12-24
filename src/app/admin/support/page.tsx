@@ -187,6 +187,32 @@ export default function AdminSupportPage() {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [iosVvStyle, setIosVvStyle] = useState<React.CSSProperties | undefined>(undefined);
+
+  // Keep /admin/support pinned cleanly above keyboard on iOS Safari too
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const syncVv = () => {
+      if (Math.abs(window.innerHeight - vv.height) > 50) {
+        setIosVvStyle({
+          top: `${Math.round(vv.offsetTop)}px`,
+          height: `${Math.round(vv.height)}px`,
+          bottom: "auto",
+        });
+      } else {
+        setIosVvStyle(undefined);
+      }
+    };
+    syncVv();
+    vv.addEventListener("resize", syncVv);
+    vv.addEventListener("scroll", syncVv);
+    return () => {
+      vv.removeEventListener("resize", syncVv);
+      vv.removeEventListener("scroll", syncVv);
+    };
+  }, []);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -533,7 +559,10 @@ export default function AdminSupportPage() {
   };
 
   return (
-    <div className="w-full h-[100dvh] flex flex-col overflow-hidden bg-white dark:bg-[#0A0A0A]">
+    <div
+      style={iosVvStyle}
+      className="fixed inset-0 w-full flex flex-col overflow-hidden bg-white dark:bg-[#0A0A0A]"
+    >
       {/* Full-Screen Standalone Split Workspace */}
       <div className="flex-1 min-h-0 w-full grid grid-cols-1 lg:grid-cols-12">
         {/* Left Panel: Support Thread List */}

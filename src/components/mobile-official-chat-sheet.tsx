@@ -252,8 +252,9 @@ export function MobileOfficialChatSheet({
     return () => unsub();
   }, [open, user?.uid, db, metaLoaded, supportStatus, buyerClearedAt]);
 
-  // Track mobile virtual keyboard via visualViewport so header stays pinned
-  // and only the message area shrinks while input sits cleanly above keyboard
+  // Track mobile virtual keyboard via visualViewport ONLY when the browser
+  // does not shrink layout viewport (i.e. iOS Safari where innerHeight - vv.height > 50).
+  // On Android Chrome, fixed inset-0 / bottom-0 already adapts natively with zero gap.
   useEffect(() => {
     if (!open || typeof window === "undefined") {
       setVvMetrics(null);
@@ -265,6 +266,11 @@ export function MobileOfficialChatSheet({
 
     const updateViewport = () => {
       const keyboardOffset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const hasLayoutMismatch = Math.abs(window.innerHeight - vv.height) > 50;
+      if (!hasLayoutMismatch) {
+        setVvMetrics(null);
+        return;
+      }
       setVvMetrics({
         height: Math.round(vv.height),
         offsetTop: Math.round(vv.offsetTop),
@@ -408,7 +414,7 @@ export function MobileOfficialChatSheet({
       className={cn(
         "lg:hidden fixed inset-x-0 bottom-0 z-[46] bg-white dark:bg-[#141414] shadow-[0_-12px_40px_rgba(15,23,42,0.2)] transition-transform duration-300 ease-out will-change-transform flex flex-col",
         isExpanded
-          ? "top-0 h-[100dvh] max-h-[100dvh] rounded-none border-t-0"
+          ? "top-0 rounded-none border-t-0"
           : "max-h-[82dvh] rounded-t-3xl border-t border-slate-200/80 dark:border-neutral-800",
         open ? "translate-y-0 pointer-events-auto" : "translate-y-full pointer-events-none"
       )}

@@ -40,6 +40,7 @@ import {
   Server
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useUser } from "@/firebase";
 
 export interface GalleryItem {
   id: string;
@@ -68,7 +69,18 @@ export function GalleryManager({
   folder
 }: GalleryManagerProps) {
   const { toast } = useToast();
+  const { user } = useUser();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const getAuthHeaders = async (): Promise<Record<string, string>> => {
+    if (!user) return {};
+    try {
+      const token = await user.getIdToken();
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    } catch {
+      return {};
+    }
+  };
 
   const [mounted, setMounted] = useState(false);
   const [items, setItems] = useState<GalleryItem[]>([]);
@@ -134,8 +146,10 @@ export function GalleryManager({
 
         setUploadProgress(Math.min(90, 20 + Math.round(((i + 1) / fileArray.length) * 70)));
 
+        const headers = await getAuthHeaders();
         const res = await fetch("/api/upload", {
           method: "POST",
+          headers,
           body: formData,
         });
 
@@ -176,8 +190,10 @@ export function GalleryManager({
   const handleDeleteItem = async (item: GalleryItem) => {
     setDeletingId(item.id);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`/api/admin/gallery?id=${item.id}`, {
         method: "DELETE",
+        headers,
       });
       const data = await res.json();
       if (data.success) {

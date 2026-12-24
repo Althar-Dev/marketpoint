@@ -60,6 +60,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { MerchantPlanLock } from "@/components/merchant-plan-lock";
 import { useMerchantShop } from "@/context/merchant-context";
+import { makeVariantKey } from "@/lib/flash-sale";
 
 export interface VoucherItem {
   id: string;
@@ -77,6 +78,7 @@ export interface VoucherItem {
   scope?: "ALL_PRODUCTS" | "SPECIFIC_PRODUCTS";
   applicableProductIds?: string[];
   applicableProductNames?: string[];
+  applicableVariantKeys?: string[];
 }
 
 // Helper to remove any undefined fields before sending to Firestore
@@ -115,9 +117,10 @@ export default function MerchantVouchersPage() {
   const [formExpiry, setFormExpiry] = useState("");
   const [formIsActive, setFormIsActive] = useState(true);
 
-  // Scope: All products or specific products
+  // Scope: All products or specific products / variants
   const [formScope, setFormScope] = useState<"ALL_PRODUCTS" | "SPECIFIC_PRODUCTS">("ALL_PRODUCTS");
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [selectedVariantKeys, setSelectedVariantKeys] = useState<string[]>([]);
   const [productSearch, setProductSearch] = useState("");
 
   // Delete Confirmation state
@@ -216,6 +219,7 @@ export default function MerchantVouchersPage() {
           scope: doc.scope || "ALL_PRODUCTS",
           applicableProductIds: Array.isArray(doc.applicableProductIds) ? doc.applicableProductIds : [],
           applicableProductNames: Array.isArray(doc.applicableProductNames) ? doc.applicableProductNames : [],
+          applicableVariantKeys: Array.isArray(doc.applicableVariantKeys) ? doc.applicableVariantKeys : [],
           createdAt: doc.createdAt,
         };
         if (item.code) map.set(item.code, item);
@@ -240,6 +244,7 @@ export default function MerchantVouchersPage() {
           scope: item.scope || "ALL_PRODUCTS",
           applicableProductIds: Array.isArray(item.applicableProductIds) ? item.applicableProductIds : [],
           applicableProductNames: Array.isArray(item.applicableProductNames) ? item.applicableProductNames : [],
+          applicableVariantKeys: Array.isArray(item.applicableVariantKeys) ? item.applicableVariantKeys : [],
           createdAt: item.createdAt,
         };
         if (vItem.code) map.set(vItem.code, vItem);
@@ -324,6 +329,7 @@ export default function MerchantVouchersPage() {
     setFormIsActive(true);
     setFormScope("ALL_PRODUCTS");
     setSelectedProductIds([]);
+    setSelectedVariantKeys([]);
     setProductSearch("");
     setIsModalOpen(true);
   };
@@ -341,6 +347,7 @@ export default function MerchantVouchersPage() {
     setFormIsActive(v.status === "ACTIVE");
     setFormScope(v.scope || "ALL_PRODUCTS");
     setSelectedProductIds(v.applicableProductIds || []);
+    setSelectedVariantKeys(v.applicableVariantKeys || []);
     setProductSearch("");
     setIsModalOpen(true);
   };
@@ -429,6 +436,7 @@ export default function MerchantVouchersPage() {
         scope: formScope,
         applicableProductIds: formScope === "SPECIFIC_PRODUCTS" ? selectedProductIds : [],
         applicableProductNames: formScope === "SPECIFIC_PRODUCTS" ? selectedProductNames : [],
+        applicableVariantKeys: formScope === "SPECIFIC_PRODUCTS" ? selectedVariantKeys : [],
         createdAt: editingVoucher?.createdAt || new Date().toISOString(),
       };
 
@@ -465,6 +473,7 @@ export default function MerchantVouchersPage() {
           scope: formScope,
           applicableProductIds: formScope === "SPECIFIC_PRODUCTS" ? selectedProductIds : [],
           applicableProductNames: formScope === "SPECIFIC_PRODUCTS" ? selectedProductNames : [],
+          applicableVariantKeys: formScope === "SPECIFIC_PRODUCTS" ? selectedVariantKeys : [],
           updatedAt: serverTimestamp(),
         };
 
@@ -1371,7 +1380,10 @@ export default function MerchantVouchersPage() {
                         <span className="text-slate-300">•</span>
                         <button
                           type="button"
-                          onClick={() => setSelectedProductIds([])}
+                          onClick={() => {
+                            setSelectedProductIds([]);
+                            setSelectedVariantKeys([]);
+                          }}
                           className="text-[10px] font-bold text-rose-500 hover:underline px-1 py-0.5"
                         >
                           Reset
@@ -1396,45 +1408,113 @@ export default function MerchantVouchersPage() {
                           </p>
                         ) : (
                           filteredShopProducts.map((p) => {
-                            const isChecked = selectedProductIds.includes(String(p.id));
+                            const idStr = String(p.id);
+                            const isChecked = selectedProductIds.includes(idStr);
+                            const variants: Array<{ name: string; price?: number | string }> = Array.isArray(
+                              p.attributes?.variants
+                            )
+                              ? p.attributes.variants.filter((v: any) => v?.name)
+                              : [];
+                            const hasVariants = variants.length > 0;
+                            const productVarKeys = selectedVariantKeys.filter((k) =>
+                              k.startsWith(`${idStr}::`)
+                            );
                             const imgUrl = p.images?.[0]?.imageUrl || "/assets/img/logo.png";
+
                             return (
                               <div
                                 key={p.id}
-                                onClick={() => {
-                                  const idStr = String(p.id);
-                                  setSelectedProductIds((prev) =>
-                                    prev.includes(idStr) ? prev.filter((id) => id !== idStr) : [...prev, idStr]
-                                  );
-                                }}
                                 className={cn(
-                                  "flex items-center gap-2.5 p-2 rounded-lg border transition-all cursor-pointer select-none",
+                                  "rounded-lg border transition-all select-none overflow-hidden",
                                   isChecked
                                     ? "bg-white border-[#00AA5B] shadow-2xs"
                                     : "bg-white/60 border-border/60 hover:bg-white"
                                 )}
                               >
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={() => { }}
-                                  className="w-3.5 h-3.5 rounded text-[#00AA5B] accent-[#00AA5B] shrink-0 pointer-events-none"
-                                />
-                                <div className="w-8 h-8 rounded-md bg-slate-100 overflow-hidden shrink-0 relative border border-border/50">
-                                  <img
-                                    src={imgUrl}
-                                    alt={p.title}
-                                    className="w-full h-full object-cover"
+                                <div
+                                  onClick={() => {
+                                    if (isChecked) {
+                                      setSelectedProductIds((prev) => prev.filter((id) => id !== idStr));
+                                      setSelectedVariantKeys((prev) =>
+                                        prev.filter((k) => !k.startsWith(`${idStr}::`))
+                                      );
+                                    } else {
+                                      setSelectedProductIds((prev) => [...prev, idStr]);
+                                    }
+                                  }}
+                                  className="flex items-center gap-2.5 p-2 cursor-pointer"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => {}}
+                                    className="w-3.5 h-3.5 rounded text-[#00AA5B] accent-[#00AA5B] shrink-0 pointer-events-none"
                                   />
+                                  <div className="w-8 h-8 rounded-md bg-slate-100 overflow-hidden shrink-0 relative border border-border/50">
+                                    <img
+                                      src={imgUrl}
+                                      alt={p.title}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-xs font-bold text-[#212121] truncate leading-tight">
+                                      {p.title}
+                                    </p>
+                                    <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+                                      {hasVariants
+                                        ? productVarKeys.length > 0
+                                          ? `${productVarKeys.length} dari ${variants.length} varian dipilih`
+                                          : isChecked
+                                          ? `Semua varian (${variants.length}) · klik varian untuk batasi`
+                                          : `${variants.length} varian`
+                                        : `Rp ${Number(p.price || 0).toLocaleString("id-ID")}`}
+                                    </p>
+                                  </div>
                                 </div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-xs font-bold text-[#212121] truncate leading-tight">
-                                    {p.title}
-                                  </p>
-                                  <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
-                                    Rp {Number(p.price || 0).toLocaleString("id-ID")}
-                                  </p>
-                                </div>
+
+                                {hasVariants && (
+                                  <div className="px-2 pb-2 pt-1 border-t border-border/40 bg-slate-50/60 flex flex-wrap gap-1.5">
+                                    {variants.map((v) => {
+                                      const vKey = makeVariantKey(idStr, v.name);
+                                      const vChecked = selectedVariantKeys.includes(vKey);
+                                      return (
+                                        <button
+                                          key={v.name}
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            if (vChecked) {
+                                              const nextKeys = selectedVariantKeys.filter((k) => k !== vKey);
+                                              setSelectedVariantKeys(nextKeys);
+                                              const remainingForProd = nextKeys.some((k) =>
+                                                k.startsWith(`${idStr}::`)
+                                              );
+                                              if (!remainingForProd) {
+                                                setSelectedProductIds((prev) =>
+                                                  prev.filter((id) => id !== idStr)
+                                                );
+                                              }
+                                            } else {
+                                              setSelectedVariantKeys((prev) => [...prev, vKey]);
+                                              if (!selectedProductIds.includes(idStr)) {
+                                                setSelectedProductIds((prev) => [...prev, idStr]);
+                                              }
+                                            }
+                                          }}
+                                          className={cn(
+                                            "inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold border transition-all cursor-pointer",
+                                            vChecked
+                                              ? "bg-[#00AA5B] text-white border-[#00AA5B]"
+                                              : "bg-white text-slate-700 border-slate-200 hover:border-[#00AA5B]/50"
+                                          )}
+                                        >
+                                          <span>{v.name}</span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
                               </div>
                             );
                           })
