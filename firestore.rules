@@ -31,6 +31,12 @@ service cloud.firestore {
       allow update: if isAdmin() || (
         isOwner(userId)
         && (!('admin' in request.resource.data) || request.resource.data.admin == resource.data.admin)
+      ) || (
+        // Allow shop transfer to update recipient's shop ownership flags only
+        isAuthenticated()
+        && exists(/databases/$(database)/documents/shops/$(userId))
+        && get(/databases/$(database)/documents/shops/$(userId)).data.transferredFrom == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hasShop', 'hasOwnShop', 'activeShopId', 'shopId', 'shopSlug'])
       );
       allow delete: if isAdmin();
 
@@ -64,6 +70,10 @@ service cloud.firestore {
         allow read, write: if isOwner(userId) || isAdmin();
       }
 
+      match /cart/{itemId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+
       match /followedShops/{shopId} {
         allow read, write: if isOwner(userId) || isAdmin();
       }
@@ -79,17 +89,35 @@ service cloud.firestore {
       match /flashSaleReminders/{reminderId} {
         allow read, write: if isOwner(userId) || isAdmin();
       }
+
+      match /notifications/{notifId} {
+        allow read, update, delete: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) || isAdmin() || (
+          isAuthenticated()
+          && request.resource.data.type == 'SHOP_TRANSFER'
+          && exists(/databases/$(database)/documents/shops/$(userId))
+          && get(/databases/$(database)/documents/shops/$(userId)).data.transferredFrom == request.auth.uid
+        );
+      }
     }
     
     // Shop root document & subcollections
     match /shops/{shopId} {
       allow read: if true;
       // Normal sellers cannot mark their own shop as official/verified; only admin can
-      allow create: if isOwner(shopId)
+      allow create: if isAdmin() || (
+        isOwner(shopId)
         && (!('isOfficial' in request.resource.data) || request.resource.data.isOfficial == false)
         && (!('isOfficialStore' in request.resource.data) || request.resource.data.isOfficialStore == false)
         && (!('isVerified' in request.resource.data) || request.resource.data.isVerified == false)
-        && (!('verified' in request.resource.data) || request.resource.data.verified == false);
+        && (!('verified' in request.resource.data) || request.resource.data.verified == false)
+      ) || (
+        // Allow shop owner to transfer their existing shop to target user (shopId)
+        isAuthenticated()
+        && request.resource.data.transferredFrom == request.auth.uid
+        && request.resource.data.ownerId == shopId
+        && exists(/databases/$(database)/documents/shops/$(request.auth.uid))
+      );
       allow update: if isAdmin() || (
         isOwner(shopId)
         && (!('isOfficial' in request.resource.data) || request.resource.data.isOfficial == resource.data.isOfficial)
@@ -125,7 +153,13 @@ service cloud.firestore {
             resource.data.userId == request.auth.uid
           )
         );
-        allow create, delete: if isOwner(shopId) || isAdmin();
+        allow create: if isOwner(shopId) || isAdmin() || (
+          isAuthenticated()
+          && exists(/databases/$(database)/documents/shops/$(shopId))
+          && get(/databases/$(database)/documents/shops/$(shopId)).data.transferredFrom == request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+        );
+        allow delete: if isOwner(shopId) || isAdmin();
         allow update: if isOwner(shopId) || isAdmin() || (
           isAuthenticated() && (
             resource.data.email == request.auth.token.email ||

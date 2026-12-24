@@ -7,7 +7,7 @@ import { firebaseConfig } from "@/firebase/config";
 export const dynamic = "force-dynamic";
 
 const PROTECTED_SHARED_ASSETS = [
-  "marketpoint.png",
+  "marketpointid.png",
   "marketpoint-logo",
   "/assets/",
 ];

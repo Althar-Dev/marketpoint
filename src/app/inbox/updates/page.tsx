@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Icon } from "@iconify/react";
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from "@/firebase";
 import { doc, collection, onSnapshot, setDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
 import { MarketHeader } from "@/components/market-header";
@@ -122,10 +123,10 @@ function formatRelativeTime(timestampMs: number): string {
 // SKELETON LENGKAP SAAT REFRESH / PERTAMA MASUK (F5)
 function UpdatesFullSkeleton() {
   return (
-    <div className="min-h-screen bg-[#F8FAFC] font-body text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0A0A0A] font-body text-slate-900 dark:text-neutral-100 flex flex-col">
       {/* MOBILE FULL SKELETON */}
       <div className="md:hidden flex flex-col flex-1">
-        <div className="sticky top-0 z-40 bg-white border-b border-slate-200/80 shadow-2xs">
+        <div className="sticky top-0 z-40 bg-white border-b border-slate-200/80 dark:border-neutral-800 shadow-2xs">
           <div className="px-3.5 h-12 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <Skeleton className="w-8 h-8 rounded-full" />
@@ -136,7 +137,7 @@ function UpdatesFullSkeleton() {
             </div>
             <Skeleton className="w-16 h-4 rounded-md" />
           </div>
-          <div className="flex gap-4 px-3.5 border-t border-slate-100 overflow-x-auto pb-2 pt-2">
+          <div className="flex gap-4 px-3.5 border-t border-slate-100 dark:border-neutral-800/80 overflow-x-auto pb-2 pt-2">
             <Skeleton className="h-4 w-16 rounded" />
             <Skeleton className="h-4 w-20 rounded" />
             <Skeleton className="h-4 w-24 rounded" />
@@ -148,7 +149,7 @@ function UpdatesFullSkeleton() {
           {Array.from({ length: 3 }).map((_, idx) => (
             <div
               key={idx}
-              className="p-4 rounded-xl border border-slate-200/80 bg-white shadow-2xs space-y-3.5"
+              className="p-4 rounded-xl border border-slate-200/80 dark:border-neutral-800 bg-white shadow-2xs space-y-3.5"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -204,8 +205,8 @@ function UpdatesFullSkeleton() {
 
               {/* Main Content Skeleton */}
               <div className="flex-1 min-w-0 space-y-4">
-                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
-                  <div className="flex items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-100">
+                <div className="bg-white rounded-2xl border border-slate-200/80 dark:border-neutral-800 shadow-xs p-5">
+                  <div className="flex items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-100 dark:border-neutral-800/80">
                     <div className="space-y-1.5">
                       <Skeleton className="h-5 w-40 rounded-md" />
                       <Skeleton className="h-3.5 w-72 rounded" />
@@ -216,7 +217,7 @@ function UpdatesFullSkeleton() {
                     {Array.from({ length: 3 }).map((_, idx) => (
                       <div
                         key={idx}
-                        className="p-4 rounded-xl border border-slate-200/80 bg-white space-y-3.5"
+                        className="p-4 rounded-xl border border-slate-200/80 dark:border-neutral-800 bg-white space-y-3.5"
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
@@ -257,6 +258,7 @@ export default function UpdatesPage() {
   // REAL DATA STATES DARI FIRESTORE MURNI
   const [rawShops, setRawShops] = useState<any[]>([]);
   const [rawAnnouncements, setRawAnnouncements] = useState<any[]>([]);
+  const [rawUserNotifications, setRawUserNotifications] = useState<any[]>([]);
   const [claimedCodes, setClaimedCodes] = useState<Set<string>>(new Set());
   const [readUpdateIds, setReadUpdateIds] = useState<Set<string>>(new Set());
   const [activeReminders, setActiveReminders] = useState<Set<string>>(new Set());
@@ -302,6 +304,11 @@ export default function UpdatesPage() {
     setMounted(true);
     if (typeof window !== "undefined") {
       (window as any).__MP_APP_INITIALIZED__ = true;
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      if (tabParam === "flash_sale" || tabParam === "voucher" || tabParam === "system" || tabParam === "all") {
+        setActiveTab(tabParam);
+      }
     }
     if (!authLoading && !user) {
       router.push("/login?redirect=/inbox/updates");
@@ -410,11 +417,21 @@ export default function UpdatesPage() {
       (err) => console.warn("Followed shops listener notice:", err)
     );
 
+    // E. Notifikasi akun pribadi (termasuk transfer toko, keamanan, dll.)
+    const unsubUserNotifs = onSnapshot(
+      collection(db, "users", user.uid, "notifications"),
+      (snapshot) => {
+        setRawUserNotifications(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      () => {}
+    );
+
     return () => {
       unsubClaimed();
       unsubRead();
       unsubReminders();
       unsubFollowed();
+      unsubUserNotifs();
     };
   }, [db, user?.uid]);
 
@@ -643,6 +660,64 @@ export default function UpdatesPage() {
       });
     });
 
+    // C. Ekstrak Notifikasi Pribadi User (Transfer Toko, Sistem, dll.)
+    let hasTransferNotifInList = false;
+    rawUserNotifications.forEach((n: any) => {
+      if (n.type === "SHOP_TRANSFER") hasTransferNotifInList = true;
+      const updateId = `notif-${n.id}`;
+      const isUnread = !Boolean(n.read) && !readUpdateIds.has(updateId);
+      const nTime = n.createdAt?.toMillis
+        ? n.createdAt.toMillis()
+        : n.createdAt
+          ? new Date(n.createdAt).getTime()
+          : Date.now() - 60000;
+
+      list.push({
+        id: updateId,
+        type: "system",
+        title: n.title || "Info Sistem MarketPointID",
+        message: n.message || "",
+        time: formatRelativeTime(isNaN(nTime) ? Date.now() : nTime),
+        timestamp: isNaN(nTime) ? Date.now() : nTime,
+        isUnread,
+        author: {
+          name: "MarketPointID",
+          avatar: "/assets/img/icon.png",
+          isOfficial: true,
+        },
+        actionUrl: n.href || "/my-shop",
+        actionText: n.type === "SHOP_TRANSFER" ? "Buka Dashboard Toko" : "Lihat Detail",
+      });
+    });
+
+    // D. Fallback deteksi Transfer Toko langsung dari dokumen shops/{uid}
+    if (!hasTransferNotifInList && shop?.transferredFrom && shop?.transferredAt) {
+      const tsMs =
+        typeof shop.transferredAt?.toMillis === "function"
+          ? shop.transferredAt.toMillis()
+          : new Date(shop.transferredAt).getTime();
+      const safeTs = isNaN(tsMs) ? Date.now() : tsMs;
+      const fallbackId = `shop-transfer-${user?.uid || "me"}-${safeTs}`;
+      const isUnread = !readUpdateIds.has(fallbackId);
+
+      list.push({
+        id: fallbackId,
+        type: "system",
+        title: "Anda Menerima Kepemilikan Toko!",
+        message: `Toko "${shop.name || shop.shopName || "Toko"}" telah dialihkan kepemilikannya kepada Anda. Klik untuk membuka dashboard toko.`,
+        time: formatRelativeTime(safeTs),
+        timestamp: safeTs,
+        isUnread,
+        author: {
+          name: "MarketPointID",
+          avatar: "/assets/img/icon.png",
+          isOfficial: true,
+        },
+        actionUrl: "/my-shop",
+        actionText: "Buka Dashboard Toko",
+      });
+    }
+
     // Urutkan feed: Toko Favorit di paling atas, kemudian timestamp terbaru
     list.sort((a, b) => {
       if (a.isFromFollowedShop && !b.isFromFollowedShop) return -1;
@@ -651,7 +726,7 @@ export default function UpdatesPage() {
     });
 
     return list;
-  }, [rawShops, rawAnnouncements, claimedCodes, readUpdateIds, activeReminders, followedShopIds, nowMs]);
+  }, [rawShops, rawAnnouncements, rawUserNotifications, shop, user?.uid, claimedCodes, readUpdateIds, activeReminders, followedShopIds, nowMs]);
 
   const hasShop = userData?.hasShop === true || !!shop;
   const unreadCount = liveUpdates.filter((u) => u.isUnread).length;
@@ -852,14 +927,14 @@ export default function UpdatesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] font-body text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0A0A0A] font-body text-slate-900 dark:text-neutral-100 flex flex-col">
       {/* HEADER DESKTOP */}
       <div className="hidden md:block">
         <MarketHeader />
       </div>
 
       {/* MOBILE APP BAR (STICKY HEADER + UNDERLINE TABS DI BAWAH HEADER) */}
-      <div className="sticky top-0 z-40 md:hidden bg-white border-b border-slate-200/80 shadow-2xs">
+      <div className="sticky top-0 z-40 md:hidden bg-white border-b border-slate-200/80 dark:border-neutral-800 shadow-2xs">
         {isMobileSearchOpen ? (
           <header className="px-3.5 h-12 flex items-center gap-2">
             <button
@@ -880,7 +955,7 @@ export default function UpdatesPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari promo, voucher, toko..."
-                className="h-8.5 pl-9 pr-8 text-xs rounded-lg border-slate-200 bg-slate-50 focus-visible:ring-[#00AA5B] w-full"
+                className="h-9 pl-9 pr-8 text-xs rounded-lg border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-[#141414] focus-visible:ring-[#00AA5B] w-full"
               />
               {searchQuery && (
                 <button
@@ -939,7 +1014,7 @@ export default function UpdatesPage() {
         )}
 
         {/* TABS MOBILE: Underline style menempel rapi di bawah header */}
-        <div className="flex items-center px-2 overflow-x-auto no-scrollbar border-t border-slate-100 bg-white">
+        <div className="flex items-center px-2 overflow-x-auto no-scrollbar border-t border-slate-100 dark:border-neutral-800/80 bg-white">
           {TAB_ITEMS.map((tab) => {
             const isActive = activeTab === tab.id;
             const Icon = tab.icon;
@@ -992,9 +1067,9 @@ export default function UpdatesPage() {
 
             {/* MAIN CONTENT AREA */}
             <div className="flex-1 min-w-0 space-y-4">
-              <div className="bg-transparent md:bg-white rounded-none md:rounded-2xl border-0 md:border md:border-slate-200/80 shadow-none md:shadow-xs p-0 md:p-5">
+              <div className="bg-transparent md:bg-white dark:md:bg-[#141414] rounded-none md:rounded-2xl border-0 md:border md:border-slate-200/80 dark:border-neutral-800 shadow-none md:shadow-xs p-0 md:p-5">
                 {/* Header Title & Actions (Desktop Only) */}
-                <div className="hidden md:flex items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-100">
+                <div className="hidden md:flex items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-100 dark:border-neutral-800/80">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
                       <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -1020,7 +1095,7 @@ export default function UpdatesPage() {
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Cari promo, voucher, toko..."
-                        className="h-9 pl-9 pr-8 text-xs rounded-xl border-slate-200 bg-slate-50/80 focus-visible:ring-[#00AA5B] transition-all"
+                        className="h-9 pl-9 pr-8 text-xs rounded-xl border-slate-200 dark:border-neutral-800 bg-slate-50/80 dark:bg-[#101010] focus-visible:ring-[#00AA5B] transition-all"
                       />
                       {searchQuery && (
                         <button
@@ -1038,7 +1113,7 @@ export default function UpdatesPage() {
                         variant="outline"
                         size="sm"
                         onClick={handleMarkAllRead}
-                        className="h-9 px-3 text-xs font-semibold rounded-xl border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 shrink-0 cursor-pointer shadow-2xs"
+                        className="h-9 px-3 text-xs font-semibold rounded-xl border-slate-200 dark:border-neutral-800 text-slate-700 dark:text-neutral-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-neutral-800 shrink-0 cursor-pointer shadow-2xs"
                       >
                         <CheckCheck className="w-3.5 h-3.5 mr-1.5 text-[#00AA5B]" />
                         Tandai Semua Dibaca
@@ -1048,7 +1123,7 @@ export default function UpdatesPage() {
                 </div>
 
                 {/* TABS DESKTOP (UNDERLINE STYLE) */}
-                <div className="hidden md:flex items-center gap-2 border-b border-slate-100 pb-px mb-4">
+                <div className="hidden md:flex items-center gap-2 border-b border-slate-100 dark:border-neutral-800/80 pb-px mb-4">
                   {TAB_ITEMS.map((tab) => {
                     const isActive = activeTab === tab.id;
                     const Icon = tab.icon;
@@ -1087,7 +1162,7 @@ export default function UpdatesPage() {
                 {/* FEED CONTENT (MURNI DATA DATABASE) */}
                 <div className="space-y-3">
                   {filteredUpdates.length === 0 ? (
-                    <div className="text-center py-16 px-4 space-y-3 bg-white rounded-xl border border-slate-200/80">
+                    <div className="text-center py-16 px-4 space-y-3 bg-white rounded-xl border border-slate-200/80 dark:border-neutral-800">
                       <div className="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
                         <CheckCircle2 className="w-7 h-7 text-[#00AA5B]" />
                       </div>
@@ -1141,21 +1216,26 @@ export default function UpdatesPage() {
                     filteredUpdates.map((item) => (
                       <article
                         key={item.id}
-                        onClick={() => item.isUnread && handleMarkItemRead(item.id)}
+                        onClick={() => {
+                          if (item.isUnread) handleMarkItemRead(item.id);
+                          if (!item.flashSaleData && !item.voucherData && item.actionUrl) {
+                            router.push(item.actionUrl);
+                          }
+                        }}
                         className={cn(
-                          "p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border transition-all relative overflow-hidden group cursor-pointer shadow-2xs",
+                          "p-4 sm:p-5 rounded-2xl border transition-all relative overflow-hidden group cursor-pointer",
                           item.isUnread
-                            ? "bg-white border-emerald-300 ring-1 ring-emerald-500/10 hover:border-emerald-400"
-                            : "bg-white border-slate-200/80 hover:border-slate-300 hover:shadow-xs"
+                            ? "bg-white dark:bg-[#141414] border-emerald-300/90 dark:border-[#00AA5B]/40 hover:border-emerald-400 dark:hover:border-[#00AA5B]/60"
+                            : "bg-white dark:bg-[#141414] border-slate-200/80 dark:border-neutral-800 hover:border-slate-300 dark:hover:border-neutral-700"
                         )}
                       >
                         {/* Unread Accent Indicator */}
                         {item.isUnread && (
-                          <div className="absolute left-0 top-0 bottom-0 w-1 bg-[#00AA5B]" />
+                          <div className="absolute left-0 top-3 bottom-3 w-1 rounded-r-full bg-[#00AA5B]" />
                         )}
 
                         {/* Author Header & Timestamp */}
-                        <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                        <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-neutral-800/80">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <Avatar className="h-9 w-9 ring-1 ring-slate-200/80 shrink-0">
                               <AvatarImage src={item.author.avatar} alt={item.author.name} />
@@ -1195,7 +1275,7 @@ export default function UpdatesPage() {
                                   />
                                 )}
                                 {item.isFromFollowedShop && (
-                                  <span className="hidden sm:inline-flex items-center gap-1 text-[9px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.2 rounded border border-rose-200">
+                                  <span className="hidden sm:inline-flex items-center gap-1 text-[9px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 dark:border-rose-500/30">
                                     <Heart className="w-2.5 h-2.5 fill-rose-500 text-rose-500" /> Toko Favoritmu
                                   </span>
                                 )}
@@ -1216,25 +1296,25 @@ export default function UpdatesPage() {
                             )}
                             <span
                               className={cn(
-                                "text-[10px] font-bold px-2 py-0.5 rounded-lg border flex items-center gap-1",
+                                "text-[10.5px] font-bold px-2.5 py-0.5 rounded-full border flex items-center gap-1",
                                 item.type === "flash_sale"
-                                  ? "bg-rose-50 text-rose-700 border-rose-200/80"
+                                  ? "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/25"
                                   : item.type === "voucher"
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
-                                    : "bg-blue-50 text-blue-700 border-blue-200/80"
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/25"
+                                    : "bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/25"
                               )}
                             >
                               {item.type === "flash_sale" ? (
                                 <>
-                                  <Flame className="w-3 h-3 fill-rose-500 text-rose-500" /> Flash Sale
+                                  <Icon icon="solar:fire-bold-duotone" className="w-3.5 h-3.5 text-rose-500" /> Flash Sale
                                 </>
                               ) : item.type === "voucher" ? (
                                 <>
-                                  <Ticket className="w-3 h-3 text-emerald-600" /> Voucher Toko
+                                  <Icon icon="solar:ticket-sale-bold-duotone" className="w-3.5 h-3.5 text-emerald-500" /> Voucher Toko
                                 </>
                               ) : (
                                 <>
-                                  <Megaphone className="w-3 h-3 text-blue-500" /> Info
+                                  <Icon icon="solar:info-circle-bold-duotone" className="w-3.5 h-3.5 text-blue-500" /> Info
                                 </>
                               )}
                             </span>
@@ -1255,11 +1335,11 @@ export default function UpdatesPage() {
                           {/* ============================================================ */}
                           {item.flashSaleData && (
                             <div
-                              className="mt-3 p-3 sm:p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-3"
+                              className="mt-3 p-3 sm:p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 dark:border-neutral-800 space-y-3"
                               onClick={(e) => e.stopPropagation()}
                             >
                               {/* Header Countdown */}
-                              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/60">
+                              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/60 dark:border-neutral-800">
                                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                                   <Flame className="w-4 h-4 text-rose-600 fill-rose-600" />
                                   <span>
@@ -1456,13 +1536,16 @@ export default function UpdatesPage() {
 
                           {/* Tombol aksi pengumuman */}
                           {!item.flashSaleData && !item.voucherData && item.actionUrl && (
-                            <div className="pt-2 flex justify-end" onClick={(e) => e.stopPropagation()}>
+                            <div className="pt-2.5 flex justify-end" onClick={(e) => e.stopPropagation()}>
                               <Button
                                 asChild
                                 size="sm"
-                                className="h-9 px-4 rounded-xl text-xs font-bold bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white gap-1.5 shadow-2xs cursor-pointer"
+                                className="w-full sm:w-auto h-9 px-4 rounded-xl text-xs font-bold bg-[#00AA5B] hover:bg-[#00944F] text-white gap-1.5 shadow-2xs cursor-pointer"
                               >
-                                <Link href={item.actionUrl}>
+                                <Link
+                                  href={item.actionUrl}
+                                  onClick={() => item.isUnread && handleMarkItemRead(item.id)}
+                                >
                                   {item.actionText || "Lihat Selengkapnya"}
                                   <ArrowRight className="w-3.5 h-3.5" />
                                 </Link>

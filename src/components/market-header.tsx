@@ -19,7 +19,8 @@ import {
   Heart,
   ChevronRight,
   Sun,
-  Moon
+  Moon,
+  HelpCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +43,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { NotificationBell } from "@/components/notification-bell";
+import { HeaderCartMenu, HeaderChatMenu } from "@/components/header-action-menus";
+import { LocaleCurrencyPicker } from "@/components/locale-currency-picker";
+import { LiveOrderTicker } from "@/components/live-order-ticker";
+import { useCart } from "@/lib/cart";
 
 const SEARCH_PLACEHOLDER_SUFFIXES = [
   "di MarketPointID",
@@ -194,6 +200,7 @@ export function MarketHeader() {
   const auth = useAuth();
   const db = useFirestore();
   const { balance: pgBalance } = useUserBalance();
+  const { itemCount: cartCount } = useCart();
 
   const userDocRef = useMemoFirebase(() => {
     if (!user) return null;
@@ -231,6 +238,8 @@ export function MarketHeader() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const [isMobileOverlayOpen, setIsMobileOverlayOpen] = useState(false);
+  const [hoverMenuState, setHoverMenuState] = useState({ cart: false, notif: false, chat: false });
+  const isAnyHoverMenuOpen = hoverMenuState.cart || hoverMenuState.notif || hoverMenuState.chat;
 
   useEffect(() => {
     if (isMobileOverlayOpen) {
@@ -409,7 +418,7 @@ export function MarketHeader() {
   return (
     <>
       <header className={cn(
-        "fixed top-0 left-0 right-0 z-50 transition-all duration-300 flex flex-col justify-center",
+        "fixed top-0 left-0 right-0 z-40 transition-all duration-300 flex flex-col justify-center",
         "bg-background border-b border-slate-200/70"
       )}>
         <div className="max-w-screen-2xl mx-auto px-4 md:px-6 h-16 flex items-center gap-4 md:gap-8 w-full">
@@ -801,23 +810,19 @@ export function MarketHeader() {
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {user && (
               <div className="hidden md:flex items-center gap-1">
-                <Button
-                  asChild
-                  size="icon"
-                  variant="ghost"
-                  className="rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5"
-                >
-                  <Link href="/checkout" aria-label="Keranjang">
-                    <ShoppingCart className="w-5 h-5" />
-                  </Link>
-                </Button>
-                <Button size="icon" variant="ghost" className="rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5" aria-label="Notifikasi">
-                  <Bell className="w-5 h-5" />
-                </Button>
-                <Button size="icon" variant="ghost" className="rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5" aria-label="Chat">
-                  <MessageCircleMore className="w-5 h-5" />
-                </Button>
-                <span className="h-5 w-px bg-slate-200 ml-1.5 mr-0.5" aria-hidden="true" />
+                <HeaderCartMenu
+                  openOnHover
+                  onOpenChangeExternal={(v) => setHoverMenuState((prev) => ({ ...prev, cart: v }))}
+                />
+                <NotificationBell
+                  openOnHover
+                  onOpenChangeExternal={(v) => setHoverMenuState((prev) => ({ ...prev, notif: v }))}
+                />
+                <HeaderChatMenu
+                  openOnHover
+                  onOpenChangeExternal={(v) => setHoverMenuState((prev) => ({ ...prev, chat: v }))}
+                />
+                <span className="h-5 w-px bg-slate-200 dark:bg-zinc-800 ml-1.5 mr-0.5" aria-hidden="true" />
               </div>
             )}
 
@@ -859,12 +864,18 @@ export function MarketHeader() {
                       asChild
                       size="icon"
                       variant="ghost"
-                      className="rounded-xl h-9 w-9 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5"
+                      className="relative rounded-xl h-9 w-9 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5"
                     >
-                      <Link href="/checkout" aria-label="Keranjang">
+                      <Link href="/cart" aria-label="Keranjang">
                         <ShoppingCart className="w-5 h-5" />
+                        {cartCount > 0 && (
+                          <span className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[#FF385C] text-white text-[9.5px] font-extrabold leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#0A0A0A] tabular-nums">
+                            {cartCount > 99 ? "99+" : cartCount}
+                          </span>
+                        )}
                       </Link>
                     </Button>
+                    <NotificationBell className="h-9 w-9" />
                     <Button
                       size="icon"
                       variant="ghost"
@@ -1032,10 +1043,15 @@ export function MarketHeader() {
                     asChild
                     size="icon"
                     variant="ghost"
-                    className="hidden md:inline-flex rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5"
+                    className="relative hidden md:inline-flex rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5"
                   >
-                    <Link href="/checkout" aria-label="Keranjang">
+                    <Link href="/cart" aria-label="Keranjang">
                       <ShoppingCart className="w-5 h-5" />
+                      {cartCount > 0 && (
+                        <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#FF385C] text-white text-[10px] font-extrabold leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#0A0A0A] tabular-nums">
+                          {cartCount > 99 ? "99+" : cartCount}
+                        </span>
+                      )}
                     </Link>
                   </Button>
                   <span className="hidden md:block h-5 w-px bg-slate-200 mx-0.5" aria-hidden="true" />
@@ -1069,12 +1085,15 @@ export function MarketHeader() {
           <div className="max-w-screen-2xl mx-auto px-6 w-full flex items-center justify-between gap-4">
             <nav className="flex items-center gap-6" aria-label="Navigasi cepat">
               {[
+                { label: "Beranda", href: "/" },
                 { label: "Deals", href: "/deals" },
                 { label: "Official", href: "/official" },
                 { label: "Transaksi", href: "/transactions" },
-                { label: "Bantuan", href: "/support" },
               ].map((item) => {
-                const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`);
+                const isActive =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname === item.href || pathname?.startsWith(`${item.href}/`);
                 return (
                   <Link
                     key={item.href}
@@ -1092,43 +1111,76 @@ export function MarketHeader() {
               })}
             </nav>
 
-            {/* Theme Toggle (Terang / Gelap) */}
-            <div
-              role="group"
-              aria-label="Pilih tema"
-              className="inline-flex items-center rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => handleSetTheme("light")}
+            {/* Center: Live Order Ticker (Mock Preview) */}
+            <LiveOrderTicker />
+
+            {/* Right Controls: Theme Toggle + Language & Currency */}
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Theme Toggle (Icon Only) */}
+              <div
+                role="group"
+                aria-label="Pilih tema"
+                className="inline-flex items-center rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSetTheme("light")}
+                  title="Mode Terang"
+                  aria-label="Mode Terang"
+                  className={cn(
+                    "inline-flex items-center justify-center w-7 h-7 rounded-[9px] transition-all cursor-pointer",
+                    theme === "light"
+                      ? "bg-[#00AA5B]/[0.08] text-[#00AA5B] border !border-[#00AA5B]"
+                      : "text-slate-600 dark:text-zinc-400 border border-transparent hover:text-slate-900 dark:hover:text-zinc-200"
+                  )}
+                >
+                  <Sun className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetTheme("dark")}
+                  title="Mode Gelap"
+                  aria-label="Mode Gelap"
+                  className={cn(
+                    "inline-flex items-center justify-center w-7 h-7 rounded-[9px] transition-all cursor-pointer",
+                    theme === "dark"
+                      ? "bg-[#00AA5B]/[0.12] text-[#00AA5B] border !border-[#00AA5B]"
+                      : "text-slate-600 dark:text-zinc-400 border border-transparent hover:text-slate-900 dark:hover:text-zinc-200"
+                  )}
+                >
+                  <Moon className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <LocaleCurrencyPicker />
+
+              <span className="h-4 w-px bg-slate-200 dark:bg-zinc-800 mx-0.5" aria-hidden="true" />
+
+              <Link
+                href="/support"
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[9px] text-xs transition-all cursor-pointer",
-                  theme === "light"
-                    ? "bg-[#00AA5B]/[0.08] text-[#00AA5B] border !border-[#00AA5B] font-semibold"
-                    : "text-slate-600 dark:text-zinc-400 border border-transparent hover:text-slate-900 dark:hover:text-zinc-200 font-medium"
+                  "inline-flex items-center gap-1.5 text-[13px] transition-colors whitespace-nowrap",
+                  pathname === "/support" || pathname?.startsWith("/support/")
+                    ? "font-semibold text-[#00AA5B]"
+                    : "font-medium text-slate-600 hover:text-[#00AA5B] dark:text-zinc-400 dark:hover:text-[#00AA5B]"
                 )}
               >
-                <Sun className="w-3.5 h-3.5" />
-                <span>Terang</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetTheme("dark")}
-                className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[9px] text-xs transition-all cursor-pointer",
-                  theme === "dark"
-                    ? "bg-[#00AA5B]/[0.12] text-[#00AA5B] border !border-[#00AA5B] font-semibold"
-                    : "text-slate-600 dark:text-zinc-400 border border-transparent hover:text-slate-900 dark:hover:text-zinc-200 font-medium"
-                )}
-              >
-                <Moon className="w-3.5 h-3.5" />
-                <span>Gelap</span>
-              </button>
+                <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>Pusat Bantuan</span>
+              </Link>
             </div>
           </div>
         </div>
       </header>
       <div className="hidden md:block h-10 shrink-0" aria-hidden="true" />
+      {/* Smooth page + sub-header mask/backdrop when hovering Cart, Notification, or Chat */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "hidden md:block fixed inset-x-0 top-16 bottom-0 z-[45] bg-black/45 transition-opacity duration-200 pointer-events-none",
+          isAnyHoverMenuOpen ? "opacity-100" : "opacity-0"
+        )}
+      />
     </>
   );
 }

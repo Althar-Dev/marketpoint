@@ -3,11 +3,11 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { 
+import {
   ArrowLeft,
-  ChevronLeft, 
-  Search, 
-  ShoppingBag, 
+  ChevronLeft,
+  Search,
+  ShoppingBag,
   Share2,
   XCircle,
   Store,
@@ -108,7 +108,7 @@ export function ShopHeader({ shopName, shopSlug, isVerified, isOfficial }: ShopH
             setAllProducts(data.products);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [showSearchOverlay, allProducts.length]);
 
@@ -262,9 +262,9 @@ export function ShopHeader({ shopName, shopSlug, isVerified, isOfficial }: ShopH
         <div className="max-w-screen-xl mx-auto px-3 sm:px-4 flex items-center justify-between gap-3 w-full">
           {/* Back Button */}
           <div className="flex items-center gap-1 md:gap-3 shrink-0">
-            <Button 
-              variant="ghost" 
-              size="icon" 
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => router.back()}
               className="h-9 w-9 rounded-full hover:bg-muted"
             >
@@ -306,9 +306,9 @@ export function ShopHeader({ shopName, shopSlug, isVerified, isOfficial }: ShopH
 
           {/* Actions: Search Icon (Left of Cart) | Cart | Share */}
           <div className="flex items-center gap-1 md:gap-2 shrink-0">
-            <Button 
-              size="icon" 
-              variant="ghost" 
+            <Button
+              size="icon"
+              variant="ghost"
               onClick={() => {
                 setShowSearchOverlay(true);
                 setIsSubmitted(false);
@@ -320,21 +320,21 @@ export function ShopHeader({ shopName, shopSlug, isVerified, isOfficial }: ShopH
             </Button>
 
             {/* Keranjang belanja - di-hidden sementara */}
-            <Button 
-              size="icon" 
-              variant="ghost" 
-              onClick={() => router.push("/checkout")}
-              title="Keranjang" 
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => router.push("/cart")}
+              title="Keranjang"
               className="hidden rounded-xl h-9 w-9 text-muted-foreground hover:text-foreground hover:bg-muted/50 cursor-pointer"
             >
               <ShoppingBag className="w-4.5 h-4.5" />
             </Button>
 
-            <Button 
-              size="icon" 
-              variant="ghost" 
+            <Button
+              size="icon"
+              variant="ghost"
               onClick={handleShare}
-              title="Bagikan" 
+              title="Bagikan"
               className="rounded-xl h-9 w-9 text-muted-foreground hover:text-foreground hover:bg-muted/50 cursor-pointer"
             >
               <Share2 className="w-4.5 h-4.5" />
@@ -527,7 +527,7 @@ export function ShopHeader({ shopName, shopSlug, isVerified, isOfficial }: ShopH
                 {productResults.length > 0 ? (
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                     {productResults.map((product: any) => {
-                      const imageUrl = product.images && product.images.length > 0 ? product.images[0].imageUrl : "https://cdn.marketpoint.id/marketpoint.png";
+                      const imageUrl = product.images && product.images.length > 0 ? product.images[0].imageUrl : "https://cdn.marketpoint.id/marketpointid.png";
                       const price = Number(product.price || 0);
                       const discountPrice = product.discountPrice ? Number(product.discountPrice) : null;
                       const discountPercent = discountPrice && discountPrice > price

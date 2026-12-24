@@ -8,6 +8,7 @@ import { MarketBottomNav } from "@/components/market-bottom-nav";
 import { MaintenanceGuard } from "@/components/maintenance-guard";
 import { DeviceSessionTracker } from "@/components/device-session-tracker";
 import { ThemeSync } from "@/components/theme-sync";
+import { GoogleTranslateSync } from "@/components/google-translate-sync";
 import {
   SITE_URL,
   SITE_NAME,
@@ -239,6 +240,7 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased bg-background text-foreground overflow-x-hidden">
         <ThemeSync />
+        <GoogleTranslateSync />
         <FirebaseClientProvider>
           <DeviceSessionTracker />
           <MaintenanceGuard>

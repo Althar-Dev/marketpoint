@@ -1,5 +1,8 @@
+"use client";
+
 import React from "react";
 import { cn } from "@/lib/utils";
+import { useCurrency } from "@/lib/locale-currency";
 
 interface PromoPriceBadgeProps {
   price: number;
@@ -41,6 +44,7 @@ export function PromoPriceBadge({
   className,
   size = "md",
 }: PromoPriceBadgeProps) {
+  const { formatPrice } = useCurrency();
   return (
     <div
       className={cn(
@@ -60,8 +64,8 @@ export function PromoPriceBadge({
           size === "lg" && "w-5 h-5 sm:w-6 sm:h-6"
         )}
       />
-      <span className="leading-none select-none font-bold">
-        Rp{Math.round(price).toLocaleString("id-ID")}
+      <span className="leading-none select-none font-bold notranslate">
+        {formatPrice(price)}
       </span>
     </div>
   );

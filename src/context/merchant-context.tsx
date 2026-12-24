@@ -291,12 +291,15 @@ export function MerchantProvider({ children }: { children: React.ReactNode }) {
             const sData = sDoc.data();
 
             // 3a. Check if this shop is owned by the user
+            const explicitOwnerId = sData.ownerId || sData.userId || sDoc.id;
             const isOwnerOfThisShop =
               sDoc.id === user.uid ||
-              sData.ownerId === user.uid ||
-              sData.userId === user.uid ||
-              (userData?.shopId && sDoc.id === userData.shopId) ||
-              (userData?.shopSlug && sData.slug === userData.shopSlug);
+              explicitOwnerId === user.uid ||
+              (!sData.ownerId &&
+                userData?.isStaff !== true &&
+                userData?.hasOwnShop !== false &&
+                ((userData?.shopId && sDoc.id === userData.shopId) ||
+                  (userData?.shopSlug && sData.slug === userData.shopSlug)));
 
             if (isOwnerOfThisShop) {
               if (!foundShops.some((s) => s.shopId === sDoc.id)) {

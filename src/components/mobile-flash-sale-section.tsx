@@ -135,7 +135,7 @@ export function MobileFlashSaleSection({
             const thumb =
               product.images && product.images.length > 0
                 ? product.images[0].imageUrl
-                : "https://cdn.marketpoint.id/marketpoint.png";
+                : "https://cdn.marketpoint.id/marketpointid.png";
             const href = `/${product.shopSlug || "marketpoint"}/${product.slug || product.id}`;
 
             return (

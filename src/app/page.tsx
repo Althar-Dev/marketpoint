@@ -66,12 +66,13 @@ import { ProductCard } from "@/components/product-card";
 import { ProductGrid } from "@/components/product-grid";
 import { MobileHomeQuickBar } from "@/components/mobile-home-quick-bar";
 import { MobileFlashSaleSection } from "@/components/mobile-flash-sale-section";
+import { DesktopHeroBanner } from "@/components/desktop-hero-banner";
 
 const BANNERS = [
-  { id: "banner-main", imageUrl: "/assets/banner/banner.png", title: "Main Promo" },
-  { id: "banner-1", imageUrl: "/assets/banner/banner1.png", title: "Promo 1" },
-  { id: "banner-2", imageUrl: "/assets/banner/banner2.png", title: "Promo 2" },
-  { id: "banner-3", imageUrl: "/assets/banner/banner3.png", title: "Promo 3" }
+  { id: "banner-main", imageUrl: "/assets/banner/banner.png", desktopImageUrl: "/assets/banner/desktop-banner.png", title: "Main Promo" },
+  { id: "banner-1", imageUrl: "/assets/banner/banner1.png", desktopImageUrl: "/assets/banner/desktop-banner1.png", title: "Promo 1" },
+  { id: "banner-2", imageUrl: "/assets/banner/banner2.png", desktopImageUrl: "/assets/banner/desktop-banner2.png", title: "Promo 2" },
+  { id: "banner-3", imageUrl: "/assets/banner/banner3.png", desktopImageUrl: "/assets/banner/desktop-banner3.png", title: "Promo 3" }
 ];
 
 const QUICK_CHIPS = [
@@ -300,44 +301,50 @@ export default function MarketPage() {
       <MarketHeader />
 
       <main className="flex-1 w-full pt-16 pb-20 lg:pb-0">
-        {/* Banner Carousel */}
-        <section className="py-0 md:py-4 md:px-12 lg:px-20 max-w-screen-2xl mx-auto w-full bg-white">
-          <div className="relative w-full md:rounded-2xl overflow-hidden">
+        {/* Banner Carousel (Mobile) & Interactive Desktop Hero Banner */}
+        <section className="py-0 md:py-4 md:px-12 lg:px-20 max-w-screen-2xl mx-auto w-full bg-white dark:bg-[#0A0A0A]">
+          {/* Desktop Interactive Hero Banner (1196x182 aligned with Kategori card) */}
+          <DesktopHeroBanner
+            products={products}
+            flashSaleProducts={activeFlashSales.map((fs) => ({
+              ...fs.product,
+              flashSalePrice: fs.flashSale?.discountPrice,
+            }))}
+          />
+
+          {/* Mobile Banner Carousel (Original 3:1) */}
+          <div className="md:hidden relative w-full overflow-hidden">
             <Carousel
               setApi={setApi}
               plugins={autoplayPlugins}
               opts={carouselOpts}
               className="w-full"
             >
-              <CarouselContent className="ml-0 md:-ml-4">
+              <CarouselContent className="ml-0">
                 {BANNERS.map((banner, index) => (
-                  <CarouselItem key={banner.id} className="pl-0 md:pl-4 basis-full md:basis-[70%] lg:basis-[65%]">
-                    <div className={cn(
-                      "relative aspect-[3/1] w-full rounded-none md:rounded-[1.5rem] overflow-hidden bg-muted shadow-none md:shadow-sm border-0 md:border md:border-border group transition-all duration-500",
-                      current === index ? "opacity-100 scale-100" : "opacity-100 md:opacity-40 scale-100 md:scale-[0.97]"
-                    )}>
+                  <CarouselItem key={banner.id} className="pl-0 basis-full">
+                    <div className="relative aspect-[3/1] w-full overflow-hidden bg-muted">
                       <Image
                         src={banner.imageUrl}
                         alt={banner.title}
                         fill
-                        className="object-cover transition-transform duration-700 group-hover:scale-105"
+                        className="object-cover"
                         priority={index === 0}
                       />
-                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors cursor-pointer"></div>
                     </div>
                   </CarouselItem>
                 ))}
               </CarouselContent>
             </Carousel>
 
-            <div className="absolute bottom-2.5 md:bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2 py-1 rounded-full bg-black/20 backdrop-blur-[2px]">
+            <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2 py-1 rounded-full bg-black/20 backdrop-blur-[2px]">
               {BANNERS.map((_, i) => (
                 <button
                   key={i}
                   onClick={() => api?.scrollTo(i)}
                   aria-label={`Banner ${i + 1}`}
                   className={cn(
-                    "h-1.5 transition-all duration-300 rounded-full",
+                    "h-1.5 transition-all duration-300 rounded-full cursor-pointer",
                     current === i ? "w-5 bg-white shadow-sm" : "w-1.5 bg-white/55 hover:bg-white/80"
                   )}
                 />

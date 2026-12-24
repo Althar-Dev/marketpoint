@@ -295,7 +295,7 @@ export default function MerchantDashboard() {
           salesCount: orderSalesCount[title].count,
           price: Math.round(orderSalesCount[title].revenue / Math.max(1, orderSalesCount[title].count)),
           categoryName: "Digital",
-          images: [{ imageUrl: "https://cdn.marketpoint.id/marketpoint.png" }],
+          images: [{ imageUrl: "https://cdn.marketpoint.id/marketpointid.png" }],
         }))
         .sort((a, b) => b.salesCount - a.salesCount)
         .slice(0, 5);
@@ -330,7 +330,7 @@ export default function MerchantDashboard() {
           lastReconciledAt: serverTimestamp(),
         },
         { merge: true }
-      ).catch(() => {});
+      ).catch(() => { });
     }
   }, [db, activeShopTargetId, statsData]);
 
@@ -619,7 +619,7 @@ export default function MerchantDashboard() {
                 {(() => {
                   const maxSales = Math.max(1, ...topProducts.map((p) => Number(p.salesCount || 0)));
                   return topProducts.map((product, idx) => {
-                    const img = product.images?.[0]?.imageUrl || "https://cdn.marketpoint.id/marketpoint.png";
+                    const img = product.images?.[0]?.imageUrl || "https://cdn.marketpoint.id/marketpointid.png";
                     const sales = Number(product.salesCount || 0);
                     const pct = sales > 0 ? Math.max(12, Math.round((sales / maxSales) * 100)) : 0;
                     const activeFs = getProductActiveFlashSale(product.id, shop?.flashSales);
@@ -627,10 +627,10 @@ export default function MerchantDashboard() {
                       idx === 0
                         ? "bg-amber-500 text-white"
                         : idx === 1
-                        ? "bg-slate-400 text-white"
-                        : idx === 2
-                        ? "bg-orange-500 text-white"
-                        : "bg-zinc-700 text-zinc-200";
+                          ? "bg-slate-400 text-white"
+                          : idx === 2
+                            ? "bg-orange-500 text-white"
+                            : "bg-zinc-700 text-zinc-200";
 
                     return (
                       <Link

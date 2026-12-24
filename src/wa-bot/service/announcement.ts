@@ -29,7 +29,7 @@ export async function sendShopAnnouncementMessage(data: {
       ? `• *Deskripsi Toko:* ${description.trim()}\n`
       : "";
 
-    const bannerImageUrl = "https://cdn.marketpoint.id/marketpoint.png";
+    const bannerImageUrl = "https://cdn.marketpoint.id/marketpointid.png";
 
     const targetJids: string[] = [];
     let communityParentId = WA_CONFIG.COMMUNITY_JID
@@ -60,7 +60,7 @@ export async function sendShopAnnouncementMessage(data: {
                   `Community JID (${communityParentId}) berhasil disimpan otomatis ke config.json`,
                   "success"
                 );
-              } catch (_) {}
+              } catch (_) { }
             }
           } catch (invErr: any) {
             appendBotLog(

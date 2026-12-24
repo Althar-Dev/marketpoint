@@ -4,12 +4,12 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { 
-  ChevronLeft, 
+import {
+  ChevronLeft,
   ChevronDown,
   ArrowLeft,
-  Search, 
-  ShoppingBag, 
+  Search,
+  ShoppingBag,
   Menu,
   XCircle,
   Store,
@@ -236,7 +236,7 @@ function SearchContent() {
   useEffect(() => {
     if (isOverlayOpen && searchQuery.trim().length > 0) {
       const query = searchQuery.toLowerCase().trim();
-      
+
       const matchedShops = firestoreShops
         .filter((s: any) =>
           s.name?.toLowerCase().includes(query) ||
@@ -285,19 +285,19 @@ function SearchContent() {
   const queryLower = (searchParams.get("q") || "").toLowerCase().trim();
   const productResults = queryLower
     ? allProducts.filter((p: any) =>
-        p.title?.toLowerCase().includes(queryLower) ||
-        p.description?.toLowerCase().includes(queryLower) ||
-        p.categoryName?.toLowerCase().includes(queryLower)
-      )
+      p.title?.toLowerCase().includes(queryLower) ||
+      p.description?.toLowerCase().includes(queryLower) ||
+      p.categoryName?.toLowerCase().includes(queryLower)
+    )
     : [];
 
   // Filter real Firestore shops by current query
   const shopResults = queryLower
     ? firestoreShops.filter((s: any) =>
-        s.name?.toLowerCase().includes(queryLower) ||
-        s.slug?.toLowerCase().includes(queryLower) ||
-        s.city?.toLowerCase().includes(queryLower)
-      )
+      s.name?.toLowerCase().includes(queryLower) ||
+      s.slug?.toLowerCase().includes(queryLower) ||
+      s.city?.toLowerCase().includes(queryLower)
+    )
     : [];
 
   // Sorting logic
@@ -331,8 +331,8 @@ function SearchContent() {
         </Button>
 
         {/* Search Input Box */}
-        <form 
-          onSubmit={handleSearchSubmit} 
+        <form
+          onSubmit={handleSearchSubmit}
           onClick={() => setIsOverlayOpen(true)}
           className="flex-1 flex items-center gap-2 border border-foreground/30 focus-within:border-foreground rounded-xl px-3 py-1.5 bg-white transition-all cursor-pointer"
         >
@@ -446,7 +446,7 @@ function SearchContent() {
             ) : sortedProducts.length > 0 ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-3.5 md:gap-4">
                 {sortedProducts.map((product: any) => {
-                  const imageUrl = product.images && product.images.length > 0 ? product.images[0].imageUrl : "https://cdn.marketpoint.id/marketpoint.png";
+                  const imageUrl = product.images && product.images.length > 0 ? product.images[0].imageUrl : "https://cdn.marketpoint.id/marketpointid.png";
                   const price = Number(product.price || 0);
                   const discountPrice = product.discountPrice ? Number(product.discountPrice) : null;
                   const discountPercent = discountPrice && discountPrice > price
@@ -663,7 +663,7 @@ function SearchContent() {
                       {shopProducts.length > 0 ? (
                         <div className="grid grid-cols-3 gap-2 sm:gap-2.5 pt-0.5 sm:pt-1 w-full max-w-full overflow-hidden">
                           {shopProducts.map((p: any) => {
-                            const pImg = p.images && p.images.length > 0 ? p.images[0].imageUrl : "https://cdn.marketpoint.id/marketpoint.png";
+                            const pImg = p.images && p.images.length > 0 ? p.images[0].imageUrl : "https://cdn.marketpoint.id/marketpointid.png";
                             const pPrice = Number(p.price || 0);
 
                             return (

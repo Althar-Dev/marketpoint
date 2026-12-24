@@ -233,7 +233,47 @@ export async function POST(req: Request) {
       console.warn("[CHECK PENDING TRX WARN]", txErr);
     }
 
-    // 6. Migrate PostgreSQL Data to new shop ID (targetUid)
+    // 6. Create new shop document in Firestore FIRST and verify it succeeds before mutating DB or deleting old shop
+    const nowIso = new Date().toISOString();
+    const existingFields = rawShopDoc?.fields || {};
+      const newShopFields = {
+      ...existingFields,
+      ownerId: { stringValue: targetUid },
+      userId: { stringValue: targetUid },
+      transferredFrom: { stringValue: auth.uid },
+      transferredFromEmail: { stringValue: callerEmail || auth.uid },
+      transferredAt: { timestampValue: nowIso },
+      updatedAt: { timestampValue: nowIso },
+    };
+
+    const createShopRes = await fetch(
+      `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/shops?documentId=${targetUid}&key=${apiKey}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ fields: newShopFields }),
+      }
+    );
+
+    if (!createShopRes.ok) {
+      const errText = await createShopRes.text().catch(() => "");
+      console.error("[SHOP TRANSFER CREATE FIRESTORE SHOP FAILED]", createShopRes.status, errText);
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            createShopRes.status === 403
+              ? "Izin Firestore ditolak saat membuat dokumen toko penerima. Pastikan firestore.rules terbaru sudah di-deploy."
+              : "Gagal memindahkan dokumen toko ke akun penerima di Firestore.",
+        },
+        { status: 500 }
+      );
+    }
+
+    // 7. Migrate PostgreSQL Data to new shop ID (targetUid)
     const client = await getClient();
     try {
       await client.query("BEGIN");
@@ -248,6 +288,14 @@ export async function POST(req: Request) {
     } catch (dbErr: any) {
       await client.query("ROLLBACK");
       console.error("[SHOP TRANSFER DB ERROR]", dbErr);
+      // Rollback newly created Firestore shop doc if PostgreSQL migration failed
+      await fetch(
+        `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/shops/${targetUid}?key=${apiKey}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      ).catch(() => {});
       return NextResponse.json(
         { success: false, error: "Gagal memigrasi data produk dan transaksi di basis data." },
         { status: 500 }
@@ -256,37 +304,13 @@ export async function POST(req: Request) {
       client.release();
     }
 
-    // 7. Migrate Firestore Documents
+    // 8. Finalize remaining Firestore updates (staff, audit log, recipient user, old shop cleanup, former owner user)
     try {
-      const nowIso = new Date().toISOString();
-
-      // Create new shop document at shops/{targetUid}
-      const existingFields = rawShopDoc?.fields || {};
-      const newShopFields = {
-        ...existingFields,
-        ownerId: { stringValue: targetUid },
-        transferredFrom: { stringValue: auth.uid },
-        transferredAt: { timestampValue: nowIso },
-        updatedAt: { timestampValue: nowIso },
-      };
-
-      await fetch(
-        `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/shops?documentId=${targetUid}&key=${apiKey}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ fields: newShopFields }),
-        }
-      );
-
       // If keepAsStaff is requested, add old owner as CO_OWNER in shops/{targetUid}/admins
       if (keepAsStaff) {
         const adminId = `admin-${auth.uid}`;
         const adminDocUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/shops/${targetUid}/admins?documentId=${adminId}&key=${apiKey}`;
-        await fetch(adminDocUrl, {
+        const staffRes = await fetch(adminDocUrl, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -311,14 +335,20 @@ export async function POST(req: Request) {
               },
             },
           }),
-        }).catch((err) => console.warn("[ADD CO-OWNER WARN]", err));
+        });
+        if (!staffRes.ok) {
+          console.warn("[ADD CO-OWNER WARN]", staffRes.status, await staffRes.text().catch(() => ""));
+        }
       }
 
       // Record audit log entry in new shop
       const logDocUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/shops/${targetUid}/audit_logs?key=${apiKey}`;
       await fetch(logDocUrl, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           fields: {
             action: { stringValue: "TRANSFER_OWNERSHIP" },
@@ -334,17 +364,69 @@ export async function POST(req: Request) {
         }),
       }).catch((err) => console.warn("[AUDIT LOG WARN]", err));
 
+      // Update new owner user document BEFORE deleting old shop (rules check transferredFrom on shops/{targetUid})
+      const newOwnerPatchUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${targetUid}?updateMask.fieldPaths=hasShop&updateMask.fieldPaths=hasOwnShop&updateMask.fieldPaths=activeShopId&updateMask.fieldPaths=shopId&updateMask.fieldPaths=shopSlug&key=${apiKey}`;
+      const newOwnerRes = await fetch(newOwnerPatchUrl, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          fields: {
+            hasShop: { booleanValue: true },
+            hasOwnShop: { booleanValue: true },
+            activeShopId: { stringValue: targetUid },
+            shopId: { stringValue: targetUid },
+            shopSlug: { stringValue: shopData.slug },
+          },
+        }),
+      });
+      if (!newOwnerRes.ok) {
+        console.warn("[UPDATE NEW OWNER USER WARN]", newOwnerRes.status, await newOwnerRes.text().catch(() => ""));
+      }
+
+      // Send real-time in-app notification to the recipient
+      const notifUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${targetUid}/notifications?key=${apiKey}`;
+      const notifRes = await fetch(notifUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          fields: {
+            type: { stringValue: "SHOP_TRANSFER" },
+            title: { stringValue: "Anda Menerima Kepemilikan Toko!" },
+            message: {
+              stringValue: `Toko "${shopData.name}" telah dialihkan kepemilikannya kepada Anda oleh ${callerEmail || "pemilik sebelumnya"}. Klik untuk membuka dashboard toko.`,
+            },
+            href: { stringValue: "/my-shop" },
+            shopId: { stringValue: targetUid },
+            shopName: { stringValue: shopData.name || "Toko" },
+            read: { booleanValue: false },
+            createdAt: { timestampValue: nowIso },
+          },
+        }),
+      });
+      if (!notifRes.ok) {
+        console.warn("[RECIPIENT NOTIF WARN]", notifRes.status, await notifRes.text().catch(() => ""));
+      }
+
       // Delete old shop document
-      await fetch(
+      const delOldShopRes = await fetch(
         `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/shops/${shopId}?key=${apiKey}`,
         {
           method: "DELETE",
           headers: { Authorization: `Bearer ${token}` },
         }
       );
+      if (!delOldShopRes.ok) {
+        console.warn("[DELETE OLD SHOP WARN]", delOldShopRes.status, await delOldShopRes.text().catch(() => ""));
+      }
 
       // Update former owner user document
-      const oldOwnerPatchUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${auth.uid}?updateMask.fieldPaths=hasShop&updateMask.fieldPaths=hasOwnShop&updateMask.fieldPaths=activeShopId&updateMask.fieldPaths=isStaff&updateMask.fieldPaths=staffShopId&updateMask.fieldPaths=shopSlug&key=${apiKey}`;
+      const oldOwnerPatchUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${auth.uid}?updateMask.fieldPaths=hasShop&updateMask.fieldPaths=hasOwnShop&updateMask.fieldPaths=activeShopId&updateMask.fieldPaths=shopId&updateMask.fieldPaths=isStaff&updateMask.fieldPaths=staffShopId&updateMask.fieldPaths=shopSlug&key=${apiKey}`;
       await fetch(oldOwnerPatchUrl, {
         method: "PATCH",
         headers: {
@@ -358,25 +440,8 @@ export async function POST(req: Request) {
             isStaff: { booleanValue: Boolean(keepAsStaff) },
             staffShopId: keepAsStaff ? { stringValue: targetUid } : { nullValue: null },
             activeShopId: keepAsStaff ? { stringValue: targetUid } : { nullValue: null },
-            shopSlug: keepAsStaff ? { stringValue: shopData.slug } : { nullValue: null },
-          },
-        }),
-      });
-
-      // Update new owner user document
-      const newOwnerPatchUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${targetUid}?updateMask.fieldPaths=hasShop&updateMask.fieldPaths=hasOwnShop&updateMask.fieldPaths=activeShopId&updateMask.fieldPaths=shopSlug&key=${apiKey}`;
-      await fetch(newOwnerPatchUrl, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          fields: {
-            hasShop: { booleanValue: true },
-            hasOwnShop: { booleanValue: true },
-            activeShopId: { stringValue: targetUid },
-            shopSlug: { stringValue: shopData.slug },
+            shopId: { nullValue: null },
+            shopSlug: { nullValue: null },
           },
         }),
       });

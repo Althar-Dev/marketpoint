@@ -383,7 +383,7 @@ export default function MerchantSetupPage() {
       const shopRef = doc(db, "shops", user.uid);
       const userRef = doc(db, "users", user.uid);
 
-      const defaultImageUrl = "https://cdn.marketpoint.id/marketpoint.png";
+      const defaultImageUrl = "https://cdn.marketpoint.id/marketpointid.png";
       const finalLogoUrl = logoUrl.trim() || defaultImageUrl;
       const finalBannerUrl = bannerUrl.trim() || defaultImageUrl;
 

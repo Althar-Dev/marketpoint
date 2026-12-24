@@ -334,8 +334,8 @@ export default function MerchantProductsPage() {
           licenseKeysText: Array.isArray(v.licenseKeys)
             ? v.licenseKeys.join("\n")
             : (!hasPerVariantKeys && idx === 0 && Array.isArray(prod.licenseKeys)
-                ? prod.licenseKeys.join("\n")
-                : ""),
+              ? prod.licenseKeys.join("\n")
+              : ""),
         }))
       );
     } else {
@@ -544,7 +544,7 @@ export default function MerchantProductsPage() {
         stockType: formStockType,
         stockCount: formStockType === "SINGLE_USE" ? (singleUseLines.length || Number(formStockCount) || 0) : (Number(formStockCount) || 9999),
         demoUrl: formDemoUrl.trim(),
-        images: uploadedUrls.length > 0 ? uploadedUrls : ["https://cdn.marketpoint.id/marketpoint.png"],
+        images: uploadedUrls.length > 0 ? uploadedUrls : ["https://cdn.marketpoint.id/marketpointid.png"],
         files: formStockType === "REUSABLE" ? variantFiles : [],
         licenseKeys: formStockType === "SINGLE_USE" && singleUseLines.length > 0 ? singleUseLines : undefined,
         attributes: {
@@ -1060,7 +1060,7 @@ export default function MerchantProductsPage() {
                 </TableHeader>
                 <TableBody>
                   {filteredProducts.map((product) => {
-                    const primaryImg = product.images?.[0]?.imageUrl || "https://cdn.marketpoint.id/marketpoint.png";
+                    const primaryImg = product.images?.[0]?.imageUrl || "https://cdn.marketpoint.id/marketpointid.png";
                     return (
                       <TableRow key={product.id} className="border-b border-border/50 dark:border-white/[0.05] hover:bg-neutral-50/70 dark:hover:bg-white/[0.03] transition-colors">
                         <TableCell className="px-5 py-3.5">

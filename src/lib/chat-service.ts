@@ -263,14 +263,27 @@ export function subscribeToBuyerChats(
   return onSnapshot(
     q,
     (snapshot) => {
-      const list: ChatThread[] = [];
+      const rawList: ChatThread[] = [];
       snapshot.forEach((d) => {
         const thread = { id: d.id, ...d.data() } as ChatThread;
         if (thread.hiddenByBuyer) return;
-        list.push(thread);
+        rawList.push(thread);
       });
-      list.sort((a, b) => getTimestampMs(b.lastMessageAt) - getTimestampMs(a.lastMessageAt));
-      onUpdate(list);
+      rawList.sort((a, b) => getTimestampMs(b.lastMessageAt) - getTimestampMs(a.lastMessageAt));
+
+      // Deduplicate by shopSlug (or shopId) so transferred/legacy shop chats never appear twice
+      const seenShops = new Set<string>();
+      const deduped: ChatThread[] = [];
+      for (const thread of rawList) {
+        const shopKey = String(thread.shopSlug || thread.shopId || thread.id)
+          .trim()
+          .toLowerCase();
+        if (seenShops.has(shopKey)) continue;
+        seenShops.add(shopKey);
+        deduped.push(thread);
+      }
+
+      onUpdate(deduped);
     },
     (err) => {
       console.warn("subscribeToBuyerChats error:", err);

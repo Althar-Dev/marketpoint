@@ -406,16 +406,15 @@ function ShopChatContent() {
   );
 
   const defaultChatId = user && shopId ? getChatId(shopId, user.uid) : "";
-  const activeThread = useMemo(
-    () =>
-      buyerThreads.find(
-        (t) =>
-          t.shopSlug === slugParam ||
-          t.shopId === shopId ||
-          (defaultChatId && t.id === defaultChatId)
-      ) || null,
-    [buyerThreads, slugParam, shopId, defaultChatId]
-  );
+  const activeThread = useMemo(() => {
+    if (defaultChatId) {
+      const exact = buyerThreads.find((t) => t.id === defaultChatId);
+      if (exact) return exact;
+    }
+    const byShopId = buyerThreads.find((t) => t.shopId === shopId);
+    if (byShopId) return byShopId;
+    return buyerThreads.find((t) => t.shopSlug === slugParam) || null;
+  }, [buyerThreads, slugParam, shopId, defaultChatId]);
   const chatId = activeThread?.id || defaultChatId;
 
   // 4. Mark chat read by buyer when opening active chat OR when new seller messages arrive while viewing
@@ -767,8 +766,7 @@ function ShopChatContent() {
             </div>
           ) : (
             filteredThreads.map((thread) => {
-              const isSelected =
-                thread.shopSlug === slugParam || thread.shopId === shopId;
+              const isSelected = Boolean(chatId && thread.id === chatId);
               const unread = thread.unreadByBuyer || 0;
               const timeDisplay = formatThreadTime(thread.lastMessageAt);
 

@@ -62,6 +62,7 @@ export function MarketBottomNav() {
     '/topup',
     '/admin',
     '/checkout',
+    '/cart',
     '/email',
     '/settings',
     '/wallet',

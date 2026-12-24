@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { MarketHeader } from "@/components/market-header";
 import { MarketFooter } from "@/components/market-footer";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -401,8 +402,13 @@ export default function DealsPage() {
 
   return (
     <div className="min-h-screen bg-white flex flex-col font-body text-slate-900">
-      {/* Custom Header Khusus MarketPoint Deals */}
-      <header className="sticky top-0 z-40 h-14 sm:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+      {/* Desktop: MarketHeader */}
+      <div className="hidden md:block">
+        <MarketHeader />
+      </div>
+
+      {/* Mobile: Custom Header Khusus MarketPoint Deals */}
+      <header className="md:hidden sticky top-0 z-40 h-14 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800">
         <div className="max-w-screen-xl mx-auto h-full px-4 md:px-8 flex items-center justify-between gap-3">
           {searchOpen ? (
             <form
@@ -444,29 +450,13 @@ export default function DealsPage() {
             </form>
           ) : (
             <>
-              {/* Kiri: Tombol Back + Brand MarketPoint Deals */}
+              {/* Kiri: Brand MarketPoint Deals */}
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => {
-                    if (typeof window !== "undefined" && window.history.length > 1) {
-                      router.back();
-                    } else {
-                      router.push("/");
-                    }
-                  }}
-                  aria-label="Kembali"
-                  className="h-9 w-9 -ml-2 rounded-xl text-slate-700 hover:text-[#00AA5B] hover:bg-[#00AA5B]/10 shrink-0"
-                >
-                  <ArrowLeft className="w-5 h-5" />
-                </Button>
                 <Link href="/deals" className="flex items-center gap-1.5 min-w-0 group">
                   <span className="text-base sm:text-lg font-semibold tracking-tight text-[#00AA5B]">
                     MarketPoint
                   </span>
-                  <span className="text-base sm:text-lg font-semibold tracking-tight text-slate-800">
+                  <span className="text-base sm:text-lg font-semibold tracking-tight text-slate-800 dark:text-white">
                     Deals
                   </span>
                 </Link>
@@ -492,7 +482,7 @@ export default function DealsPage() {
                   aria-label="Keranjang"
                   className="h-9 w-9 rounded-xl text-slate-700 hover:text-[#00AA5B] hover:bg-[#00AA5B]/10"
                 >
-                  <Link href="/checkout">
+                  <Link href="/cart">
                     <ShoppingCart className="w-5 h-5" />
                   </Link>
                 </Button>
@@ -502,7 +492,7 @@ export default function DealsPage() {
         </div>
       </header>
 
-      <main className="flex-1 pb-24 lg:pb-14">
+      <main className="flex-1 md:pt-16 pb-24 lg:pb-14">
         {/* 1. Flash Sale Rose-Orange Gradient Hero Banner Card */}
         <section className="max-w-screen-xl mx-auto px-4 md:px-8 pt-4 sm:pt-5">
           <div className="relative overflow-hidden rounded-t-2xl sm:rounded-t-3xl rounded-b-none bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] text-white shadow-[0_8px_24px_-8px_rgba(255,56,92,0.4)]">

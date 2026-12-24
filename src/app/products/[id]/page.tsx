@@ -49,7 +49,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { getProductActiveFlashSale, formatCountdown } from "@/lib/flash-sale";
+import { addCartItem } from "@/lib/cart";
 import {
   Select,
   SelectContent,
@@ -395,9 +397,94 @@ export default function ProductDetailPage() {
   }, [user, product?.id, db]);
 
   const handleAddToCart = () => {
+    if (!product) return;
+
+    const pOwn = Boolean(
+      user?.uid &&
+        (user.uid === product.sellerId ||
+          user.uid === product.shopId ||
+          user.uid === shop?.ownerId ||
+          user.uid === shop?.id)
+    );
+    if (pOwn) {
+      toast({
+        variant: "destructive",
+        title: "Tidak Dapat Ditambahkan",
+        description: "Anda tidak dapat memasukkan produk milik toko sendiri ke keranjang.",
+      });
+      return;
+    }
+
+    const vStock =
+      selectedVariant &&
+      (selectedVariant.stockCount !== undefined || selectedVariant.stock !== undefined)
+        ? Number(selectedVariant.stockCount ?? selectedVariant.stock ?? 0)
+        : null;
+    const effStock = vStock !== null ? vStock : Number(product.stockCount || 0);
+    const effStockType: "REUSABLE" | "SINGLE_USE" =
+      product.stockType === "REUSABLE" ? "REUSABLE" : "SINGLE_USE";
+
+    if (effStockType !== "REUSABLE" && effStock <= 0) {
+      toast({
+        variant: "destructive",
+        title: "Stok Habis",
+        description: "Varian produk ini sedang habis stok.",
+      });
+      return;
+    }
+
+    const vBasePrice = selectedVariant
+      ? Number(selectedVariant.price || product.price || 0)
+      : Number(product.price || 0);
+    const effOrigPrice = activeFlashSale
+      ? selectedVariant
+        ? vBasePrice
+        : activeFlashSale.originalPrice
+      : product.discountPrice
+      ? Number(product.discountPrice)
+      : null;
+    const effCurrentPrice = activeFlashSale
+      ? selectedVariant
+        ? Math.max(100, Math.round(vBasePrice * (1 - activeFlashSale.discountPercentage / 100)))
+        : activeFlashSale.discountPrice
+      : vBasePrice;
+
+    const thumbUrl =
+      product.images?.[0]?.imageUrl || "/assets/img/icon.png";
+
+    addCartItem(
+      {
+        productId: String(product.id),
+        title: product.title || "Produk Digital",
+        slug: product.slug || String(product.id),
+        imageUrl: thumbUrl,
+        price: effCurrentPrice,
+        originalPrice: effOrigPrice && effOrigPrice > effCurrentPrice ? effOrigPrice : null,
+        quantity,
+        variantName: selectedVariant?.name || "",
+        stockType: effStockType,
+        stockCount: effStockType === "REUSABLE" ? 9999 : effStock,
+        shopId: String(product.shopId || shop?.id || ""),
+        shopName:
+          typeof product.shopName === "string"
+            ? product.shopName
+            : shop?.name || shop?.shopName || "MarketPointID",
+        shopSlug: shop?.slug || product.shopSlug || "marketpoint",
+        shopLogoUrl: typeof shop?.logoUrl === "string" ? shop.logoUrl : "",
+        shopIsVerified: Boolean(isVerified),
+        shopIsOfficial: Boolean(isOfficial),
+      },
+      { userId: user?.uid, db }
+    );
+
     toast({
       title: "Ditambahkan ke Keranjang",
-      description: `${quantity}x "${product?.title || "Produk"}" berhasil masuk ke keranjang belanja Anda.`,
+      description: `${quantity}x "${product.title || "Produk"}"${selectedVariant?.name ? ` (${selectedVariant.name})` : ""} berhasil masuk ke keranjang.`,
+      action: (
+        <ToastAction altText="Lihat Keranjang" onClick={() => router.push("/cart")}>
+          Lihat
+        </ToastAction>
+      ),
     });
   };
 

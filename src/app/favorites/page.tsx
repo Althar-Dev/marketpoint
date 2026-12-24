@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, useAuth } from "@/firebase";
-import { doc, collection, deleteDoc } from "firebase/firestore";
+import { doc, collection, deleteDoc, getDocs } from "firebase/firestore";
 import { MarketHeader } from "@/components/market-header";
 import { MarketFooter } from "@/components/market-footer";
 import { DesktopAccountSidebar } from "@/components/desktop-account-sidebar";
@@ -198,6 +198,42 @@ export default function FavoritesPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const [liveShopsMap, setLiveShopsMap] = useState<Record<string, any>>({});
+  const [shopRatingsMap, setShopRatingsMap] = useState<Record<string, { ratingAvg: number; totalReviews: number }>>({});
+
+  useEffect(() => {
+    if (!db) return;
+    getDocs(collection(db, "shops"))
+      .then((snap) => {
+        const map: Record<string, any> = {};
+        snap.docs.forEach((d) => {
+          const data = { id: d.id, ...d.data() } as any;
+          map[d.id] = data;
+          if (data.slug) map[String(data.slug).toLowerCase()] = data;
+        });
+        setLiveShopsMap(map);
+      })
+      .catch(() => {});
+
+    fetch("/api/reviews?shopSummary=true")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.shops)) {
+          const rMap: Record<string, { ratingAvg: number; totalReviews: number }> = {};
+          data.shops.forEach((s: any) => {
+            if (!s.shopId) return;
+            const entry = {
+              ratingAvg: Number(s.ratingAvg || 0),
+              totalReviews: Number(s.totalReviews || 0),
+            };
+            rMap[s.shopId] = entry;
+            rMap[String(s.shopId).toLowerCase()] = entry;
+          });
+          setShopRatingsMap(rMap);
+        }
+      })
+      .catch(() => {});
+  }, [db]);
 
   const userRef = useMemoFirebase(() => {
     if (!user) return null;
@@ -255,8 +291,12 @@ export default function FavoritesPage() {
   const handleUnfollow = async (shopItem: any) => {
     if (!user || !db) return;
     try {
-      const docId = shopItem.id || shopItem.shopId;
-      await deleteDoc(doc(db, "users", user.uid, "followedShops", docId));
+      const idsToDelete: string[] = Array.isArray(shopItem._docIds) && shopItem._docIds.length > 0
+        ? shopItem._docIds
+        : [shopItem.id || shopItem.shopId].filter(Boolean);
+      await Promise.all(
+        idsToDelete.map((docId) => deleteDoc(doc(db, "users", user.uid, "followedShops", docId)))
+      );
       toast({
         title: "Berhenti Mengikuti",
         description: `Anda telah berhenti mengikuti ${shopItem.shopName || shopItem.name || "toko ini"}.`,
@@ -276,7 +316,67 @@ export default function FavoritesPage() {
   };
 
   const hasShop = userData?.hasShop === true || !!shop;
-  const shopsList = followedDocs || [];
+
+  // Deduplicate followed shops by slug/shopId & enrich with live shop metadata + real review ratings
+  const shopsList = useMemo(() => {
+    const raw = followedDocs || [];
+    const grouped = new Map<string, any>();
+
+    for (const item of raw as any[]) {
+      const rawSlug = String(item.shopSlug || item.slug || "").trim().toLowerCase();
+      const rawId = String(item.shopId || item.id || "").trim();
+      const liveShop = liveShopsMap[rawId] || (rawSlug ? liveShopsMap[rawSlug] : null);
+      const resolvedId = liveShop?.id || rawId;
+      const resolvedSlug = String(liveShop?.slug || rawSlug || resolvedId).toLowerCase();
+      const dedupeKey = resolvedSlug || resolvedId;
+
+      const existing = grouped.get(dedupeKey);
+      if (existing) {
+        if (item.id && !existing._docIds.includes(item.id)) {
+          existing._docIds.push(item.id);
+        }
+        continue;
+      }
+
+      const planId = liveShop?.subscription?.planId;
+      const isVerified = Boolean(
+        liveShop
+          ? liveShop.verified || liveShop.isVerified || liveShop.is_verified || planId === "pro" || planId === "prime" || planId === "admin"
+          : item.isVerified || item.verified
+      );
+      const isOfficial = Boolean(
+        liveShop
+          ? liveShop.official || liveShop.isOfficial || liveShop.is_official || liveShop.isOfficialStore || planId === "prime" || planId === "admin"
+          : item.isOfficial || item.official
+      );
+
+      const ratingStats =
+        shopRatingsMap[resolvedId] ||
+        shopRatingsMap[resolvedSlug] ||
+        (liveShop?.ownerId ? shopRatingsMap[liveShop.ownerId] : undefined);
+      const realRating =
+        ratingStats && ratingStats.totalReviews > 0
+          ? ratingStats.ratingAvg
+          : Number(liveShop?.ratingAvg || liveShop?.rating || item.ratingAvg || 0);
+
+      grouped.set(dedupeKey, {
+        ...item,
+        id: resolvedId,
+        shopId: resolvedId,
+        shopName: liveShop?.name || liveShop?.shopName || item.shopName || item.name || "Toko Penjual",
+        shopSlug: liveShop?.slug || item.shopSlug || item.slug || resolvedId,
+        logoUrl: liveShop?.logoUrl || liveShop?.logo || item.logoUrl || "",
+        city: liveShop?.city || liveShop?.province || item.city || "Indonesia",
+        isVerified,
+        isOfficial,
+        ratingAvg: realRating,
+        totalReviews: ratingStats?.totalReviews || 0,
+        _docIds: [item.id].filter(Boolean),
+      });
+    }
+
+    return Array.from(grouped.values());
+  }, [followedDocs, liveShopsMap, shopRatingsMap]);
 
   const filteredShops = shopsList.filter((item: any) => {
     const query = searchQuery.toLowerCase().trim();
@@ -520,20 +620,20 @@ export default function FavoritesPage() {
                                     >
                                       {shopName}
                                     </Link>
+                                    {isVerified && (
+                                      <img
+                                        src="/assets/badge/verified.png?v=3"
+                                        alt="Verified Store"
+                                        className="w-3.5 h-3.5 object-contain shrink-0"
+                                        title="Verified Store"
+                                      />
+                                    )}
                                     {isOfficial && (
                                       <img
                                         src="/assets/badge/officials.png"
                                         alt="Official Store"
                                         className="w-3.5 h-3.5 object-contain shrink-0"
                                         title="Official Store"
-                                      />
-                                    )}
-                                    {isVerified && !isOfficial && (
-                                      <img
-                                        src="/assets/badge/verified.png?v=3"
-                                        alt="Verified Store"
-                                        className="w-3.5 h-3.5 object-contain shrink-0"
-                                        title="Verified Store"
                                       />
                                     )}
                                   </div>
@@ -554,9 +654,17 @@ export default function FavoritesPage() {
 
                             {/* Store Meta Row (Rating & Location) */}
                             <div className="flex items-center gap-2.5 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500">
-                              <div className="flex items-center gap-1 font-semibold text-slate-700">
-                                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
-                                <span>4.9</span>
+                              <div className="flex items-center gap-1 font-semibold text-slate-700 tabular-nums">
+                                <Star
+                                  className={
+                                    Number(item.ratingAvg || 0) > 0
+                                      ? "w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0"
+                                      : "w-3.5 h-3.5 fill-slate-200 text-slate-300 dark:fill-neutral-700 dark:text-neutral-600 shrink-0"
+                                  }
+                                />
+                                <span>
+                                  {Number(item.ratingAvg || 0) > 0 ? Number(item.ratingAvg).toFixed(1) : "0.0"}
+                                </span>
                               </div>
                               <span className="text-slate-300">•</span>
                               <div className="flex items-center gap-1 min-w-0">

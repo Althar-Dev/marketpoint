@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PromoPriceBadge, CouponPriceIcon } from "@/components/promo-price-badge";
+import { useCurrency } from "@/lib/locale-currency";
 import { getProductActiveFlashSale, getProductUpcomingFlashSale } from "@/lib/flash-sale";
 import { Star, Store, Clock, MoreVertical, MoreHorizontal, Heart, Loader2, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,7 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [checkedWishlist, setCheckedWishlist] = useState(false);
   const [savingWishlist, setSavingWishlist] = useState(false);
+  const { currency, formatPrice } = useCurrency();
 
   const flashSaleInfo = getProductActiveFlashSale(
     String(product.id),
@@ -75,7 +77,7 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
   const imageUrl =
     product.images && product.images.length > 0
       ? product.images[0].imageUrl
-      : "https://cdn.marketpoint.id/marketpoint.png";
+      : "https://cdn.marketpoint.id/marketpointid.png";
 
   const price = isFlashSale
     ? flashSaleInfo.discountPrice
@@ -338,17 +340,25 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
                 {isFlashSale ? (
                   <>
                     {/* Mobile: Inline coral ticket icon + compact price + strikethrough + % */}
-                    <span className="sm:hidden inline-flex items-baseline gap-0.5 text-[#FF385C]">
+                    <span className="sm:hidden inline-flex items-baseline gap-0.5 text-[#FF385C] notranslate">
                       <CouponPriceIcon className="w-3 h-3 shrink-0 self-center mr-0.5" />
-                      <span className="text-[10px] font-extrabold leading-none">Rp</span>
-                      <span className="text-[12.5px] font-extrabold leading-tight tabular-nums">
-                        {price.toLocaleString("id-ID")}
-                      </span>
+                      {currency.code === "IDR" ? (
+                        <>
+                          <span className="text-[10px] font-extrabold leading-none">Rp</span>
+                          <span className="text-[12.5px] font-extrabold leading-tight tabular-nums">
+                            {price.toLocaleString("id-ID")}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-[12.5px] font-extrabold leading-tight tabular-nums">
+                          {formatPrice(price)}
+                        </span>
+                      )}
                     </span>
                     {originalPrice && originalPrice > price && (
                       <>
-                        <span className="sm:hidden text-[9.5px] font-medium text-muted-foreground line-through tabular-nums leading-none">
-                          Rp{originalPrice.toLocaleString("id-ID")}
+                        <span className="sm:hidden text-[9.5px] font-medium text-muted-foreground line-through tabular-nums leading-none notranslate">
+                          {formatPrice(originalPrice)}
                         </span>
                         <span className="sm:hidden text-[9.5px] font-extrabold text-[#FF385C] tabular-nums leading-none">
                           {Math.round(((originalPrice - price) / originalPrice) * 100)}%
@@ -361,14 +371,14 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
                     </div>
                   </>
                 ) : (
-                  <span className="text-[12px] sm:text-[13.5px] font-bold text-[#000000] leading-tight tabular-nums">
-                    Rp {price.toLocaleString("id-ID")}
+                  <span className="text-[12px] sm:text-[13.5px] font-bold text-[#000000] leading-tight tabular-nums notranslate">
+                    {formatPrice(price)}
                   </span>
                 )}
               </div>
               {!isFlashSale && originalPrice && originalPrice > price && (
-                <p className="text-[9px] sm:text-[10px] text-muted-foreground line-through opacity-60 leading-none tabular-nums">
-                  Rp {originalPrice.toLocaleString("id-ID")}
+                <p className="text-[9px] sm:text-[10px] text-muted-foreground line-through opacity-60 leading-none tabular-nums notranslate">
+                  {formatPrice(originalPrice)}
                 </p>
               )}
               {/* Fast Delivery badge: Mobile Only */}
