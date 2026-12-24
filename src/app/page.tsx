@@ -278,27 +278,46 @@ export default function MarketPage() {
   }, [dbCategories]);
 
   const filteredProducts = useMemo(() => {
+    let list: any[] = products;
     if (activeTab === "deals") {
       if (activeFlashSales.length > 0) {
-        return activeFlashSales.map((x: any) => x.product);
+        list = activeFlashSales.map((x: any) => x.product);
+      } else {
+        list = products.filter((p: any) => p.discountPrice && Number(p.discountPrice) > Number(p.price));
       }
-      return products.filter((p: any) => p.discountPrice && Number(p.discountPrice) > Number(p.price));
-    }
-    if (activeTab === "official") {
-      return products.filter((p: any) => Boolean(p.shopIsOfficial));
-    }
-    if (activeTab.startsWith("cat-")) {
+    } else if (activeTab === "official") {
+      list = products.filter((p: any) => Boolean(p.shopIsOfficial));
+    } else if (activeTab.startsWith("cat-")) {
       const catId = Number(activeTab.replace("cat-", ""));
       const selectedCat = dbCategories.find((c) => c.id === catId);
-      return products.filter((p: any) => {
+      list = products.filter((p: any) => {
         if (p.categoryId && Number(p.categoryId) === catId) return true;
         if (selectedCat && p.categoryName && p.categoryName.toLowerCase() === selectedCat.name.toLowerCase()) return true;
         if (selectedCat && p.categorySlug && p.categorySlug.toLowerCase() === selectedCat.slug.toLowerCase()) return true;
         return false;
       });
     }
-    return products;
+
+    // Prioritize active Sponsored products at the top of the grid
+    const sponsored = list.filter((p: any) => Boolean(p.isSponsored));
+    const organic = list.filter((p: any) => !p.isSponsored);
+    return [...sponsored, ...organic];
   }, [products, activeTab, activeFlashSales, dbCategories]);
+
+  // Track impressions once per sponsored campaign per page visit
+  const trackedImpressionsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const newIds = filteredProducts
+      .filter((p: any) => p.isSponsored && p.sponsoredCampaignId && !trackedImpressionsRef.current.has(String(p.sponsoredCampaignId)))
+      .map((p: any) => String(p.sponsoredCampaignId));
+    if (newIds.length === 0) return;
+    newIds.forEach((id) => trackedImpressionsRef.current.add(id));
+    fetch("/api/sponsored/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "impression", campaignIds: newIds }),
+    }).catch(() => {});
+  }, [filteredProducts]);
 
   useEffect(() => {
     if (!api) return;

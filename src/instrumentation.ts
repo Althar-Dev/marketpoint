@@ -4,20 +4,24 @@
  * whenever a saved session (creds.json) exists, without requiring a manual admin refresh.
  */
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  if (process.env.NEXT_PHASE === "phase-production-build") return;
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    if (process.env.NEXT_PHASE === "phase-production-build") return;
 
-  // Delay slightly so Next.js finishes binding the HTTP server first
-  setTimeout(async () => {
-    try {
-      const { getBotStatus, initWASocket } = await import("@/wa-bot");
-      const status = getBotStatus();
-      if (status.hasSession && status.status === "DISCONNECTED") {
-        console.log("[INSTRUMENTATION] Sesi WA Bot terdeteksi, menghubungkan ulang otomatis...");
-        await initWASocket();
+    const { getBotStatus, initWASocket } = await import("@/wa-bot/client");
+
+    // Delay slightly so Next.js finishes binding the HTTP server first
+    setTimeout(() => {
+      try {
+        const status = getBotStatus();
+        if (status.hasSession && status.status === "DISCONNECTED") {
+          console.log("[INSTRUMENTATION] Sesi WA Bot terdeteksi, menghubungkan ulang otomatis...");
+          initWASocket().catch((err) => {
+            console.error("[INSTRUMENTATION] Gagal auto-start WA Bot:", err);
+          });
+        }
+      } catch (err) {
+        console.error("[INSTRUMENTATION] Gagal cek status WA Bot:", err);
       }
-    } catch (err) {
-      console.error("[INSTRUMENTATION] Gagal auto-start WA Bot:", err);
-    }
-  }, 2000);
+    }, 2000);
+  }
 }

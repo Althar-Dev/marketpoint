@@ -26,7 +26,8 @@ import {
   Check,
   Lock,
   Bot,
-  Crown
+  Crown,
+  Megaphone
 } from "lucide-react";
 import {
   Dialog,
@@ -95,6 +96,7 @@ export function MerchantSidebar() {
       case "/my-shop/products":
       case "/my-shop/vouchers":
       case "/my-shop/flash-sale":
+      case "/my-shop/ads":
         return !!staffPermissions?.products;
       case "/my-shop/chat":
       case "/my-shop/disputes":
@@ -187,6 +189,7 @@ export function MerchantSidebar() {
     {
       label: "Promosi",
       items: [
+        { label: "Iklan Bersponsor", icon: Megaphone, href: "/my-shop/ads" },
         { label: "Voucher Toko", icon: Ticket, href: "/my-shop/vouchers" },
         { label: "Flash Sale", icon: Zap, href: "/my-shop/flash-sale" },
       ]

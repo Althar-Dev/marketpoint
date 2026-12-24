@@ -10,6 +10,7 @@ import {
   getAllActiveProducts,
 } from "@/lib/database/product";
 import { query } from "@/lib/database/db";
+import { getActiveSponsoredMap } from "@/lib/database/sponsored-db";
 import { extractBearerToken, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
 import { deleteR2ObjectsByUrls } from "@/lib/r2-cleanup";
 
@@ -22,19 +23,22 @@ async function attachRealSoldCounts(products: any[], includeSingleTxTimestamps =
     const ids = products.map((p) => String(p.id)).filter(Boolean);
     if (ids.length === 0) return products;
 
-    const soldRes = await query(
-      `
-      SELECT
-        product_id AS "productId",
-        COALESCE(SUM(COALESCE(quantity, 1)), 0)::int AS "soldCount"
-      FROM transactions
-      WHERE product_id = ANY($1::varchar[])
-        AND UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED')
-        AND UPPER(COALESCE(payment_category, '')) <> 'MANUAL_TRANSFER'
-      GROUP BY product_id
-      `,
-      [ids]
-    );
+    const [soldRes, sponsoredMap] = await Promise.all([
+      query(
+        `
+        SELECT
+          product_id AS "productId",
+          COALESCE(SUM(COALESCE(quantity, 1)), 0)::int AS "soldCount"
+        FROM transactions
+        WHERE product_id = ANY($1::varchar[])
+          AND UPPER(status) IN ('PAID', 'SETTLED', 'COMPLETED', 'SUCCESS', 'DELIVERED')
+          AND UPPER(COALESCE(payment_category, '')) <> 'MANUAL_TRANSFER'
+        GROUP BY product_id
+        `,
+        [ids]
+      ),
+      getActiveSponsoredMap(),
+    ]);
 
     const soldMap = new Map<string, number>();
     for (const row of soldRes.rows || []) {
@@ -73,11 +77,16 @@ async function attachRealSoldCounts(products: any[], includeSingleTxTimestamps =
         Number(p.sold || 0),
         dbSold
       );
+      const sponsoredInfo = sponsoredMap.get(pid);
       return {
         ...p,
         salesCount: mergedSold,
         soldCount: mergedSold,
         sold: mergedSold,
+        isSponsored: Boolean(sponsoredInfo),
+        sponsoredCampaignId: sponsoredInfo?.campaignId || null,
+        sponsoredEndsAt: sponsoredInfo?.endsAt || null,
+        sponsoredVariantName: sponsoredInfo?.variantName || null,
         ...(includeSingleTxTimestamps ? { soldTransactions: txMap.get(pid) || [] } : {}),
       };
     });

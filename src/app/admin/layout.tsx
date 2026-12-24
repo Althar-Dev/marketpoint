@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 const VALID_ADMIN_PATHS = new Set([
   "/admin",
+  "/admin/ads",
   "/admin/analytics",
   "/admin/commissions",
   "/admin/subscription",

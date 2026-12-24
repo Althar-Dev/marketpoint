@@ -310,6 +310,9 @@ function SearchContent() {
     sortedProducts.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
   } else if (sortBy === "ulasan") {
     sortedProducts.sort((a, b) => Number(b.salesCount || 0) - Number(a.salesCount || 0));
+  } else {
+    // Default ("paling-sesuai"): prioritize matching Sponsored products first
+    sortedProducts.sort((a, b) => Number(Boolean(b.isSponsored)) - Number(Boolean(a.isSponsored)));
   }
 
   return (

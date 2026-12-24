@@ -40,6 +40,10 @@ export interface ProductCardProps {
     shopIsOfficial?: boolean;
     shopFlashSales?: any[];
     shopVouchers?: any[];
+    isSponsored?: boolean;
+    sponsoredCampaignId?: string | null;
+    sponsoredEndsAt?: string | null;
+    sponsoredVariantName?: string | null;
   };
   /** Current unix timestamp in ms — needed for flash sale countdown logic */
   nowTime: number;
@@ -174,11 +178,25 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
 
   const isVerified = Boolean(product.shopIsVerified);
   const isOfficial = Boolean(product.shopIsOfficial);
+  const isSponsored = Boolean(product.isSponsored);
+  const sponsoredCampaignId = product.sponsoredCampaignId ? String(product.sponsoredCampaignId) : null;
+  const sponsoredVariantName = isSponsored && product.sponsoredVariantName ? String(product.sponsoredVariantName) : null;
+
+  const handleSponsoredClick = () => {
+    if (!isSponsored || !sponsoredCampaignId) return;
+    fetch("/api/sponsored/track", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "click", campaignId: sponsoredCampaignId }),
+      keepalive: true,
+    }).catch(() => {});
+  };
 
   const flashSaleVariantName = isFlashSale ? flashSaleInfo?.variantName || null : null;
+  const displayVariantPill = flashSaleVariantName || sponsoredVariantName;
   const baseHref = `/${product.shopSlug || "marketpoint"}/${product.slug || product.id}`;
-  const href = flashSaleVariantName
-    ? `${baseHref}?variant=${encodeURIComponent(flashSaleVariantName)}`
+  const href = displayVariantPill
+    ? `${baseHref}?variant=${encodeURIComponent(displayVariantPill)}`
     : baseHref;
 
   const handleMenuOpenChange = async (open: boolean) => {
@@ -308,6 +326,7 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
         {/* ── Thumbnail ─────────────────────────────────────────── */}
         <Link
           href={href}
+          onClick={handleSponsoredClick}
           className="relative aspect-square w-full bg-muted/20 overflow-hidden rounded-t-xl block"
         >
           <Image
@@ -329,11 +348,11 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
             </div>
           )}
 
-          {/* Flash Sale specific variant pill overlay */}
-          {flashSaleVariantName && (
+          {/* Specific variant pill overlay (Flash Sale or Sponsored variant) */}
+          {displayVariantPill && (
             <div className="absolute inset-x-1.5 bottom-1.5 z-10 pointer-events-none flex">
               <span className="inline-block max-w-full truncate rounded-md bg-black/70 backdrop-blur-[3px] px-1.5 py-[3px] text-[9.5px] font-semibold text-white leading-none shadow-xs border border-white/15">
-                {flashSaleVariantName}
+                {displayVariantPill}
               </span>
             </div>
           )}
@@ -341,7 +360,7 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
 
         {/* ── Info ──────────────────────────────────────────────── */}
         <div className="p-2 sm:p-2.5 md:p-3 gap-1 flex flex-col sm:flex-1">
-          <Link href={href} className="space-y-1 block">
+          <Link href={href} onClick={handleSponsoredClick} className="space-y-1 block">
             {/* Title */}
             <h3 className="text-xs sm:text-[13px] font-medium text-foreground line-clamp-2 sm:line-clamp-1 break-words [overflow-wrap:anywhere] leading-snug group-hover:text-[#00AA5B] transition-colors">
               {product.title}
@@ -510,10 +529,24 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
                 </DropdownMenu>
               </div>
             </div>
+
+            {/* Mobile subtle "Bersponsor" label */}
+            {isSponsored && (
+              <span className="sm:hidden text-[9.5px] font-medium text-slate-400 dark:text-neutral-500 leading-none pt-0.5">
+                Bersponsor
+              </span>
+            )}
           </div>
 
-          {/* Desktop bottom-right 3-dots pinned to card bottom so all cards in a row align evenly */}
-          <div className="hidden sm:flex items-center justify-end mt-auto pt-1">
+          {/* Desktop bottom bar: subtle "Bersponsor" on left + 3-dots pinned to bottom-right */}
+          <div className="hidden sm:flex items-center justify-between mt-auto pt-1">
+            {isSponsored ? (
+              <span className="text-[10px] font-medium text-slate-400 dark:text-neutral-500 leading-none">
+                Bersponsor
+              </span>
+            ) : (
+              <span />
+            )}
             <DropdownMenu onOpenChange={handleMenuOpenChange}>
               <DropdownMenuTrigger asChild>
                 <button

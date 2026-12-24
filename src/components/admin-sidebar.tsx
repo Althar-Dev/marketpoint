@@ -32,7 +32,8 @@ import {
   Crown,
   Wallet,
   HardDrive,
-  Headset
+  Headset,
+  Megaphone
 } from "lucide-react";
 import {
   Sidebar,
@@ -69,6 +70,7 @@ export function AdminSidebar() {
         { label: "Manajemen User", icon: Users, href: "/admin/users" },
         { label: "Daftar Toko", icon: Store, href: "/admin/shops" },
         { label: "Katalog Produk", icon: Database, href: "/admin/products" },
+        { label: "Iklan Bersponsor", icon: Megaphone, href: "/admin/ads" },
         { label: "Resolusi Dispute", icon: ShieldAlert, href: "/admin/disputes" },
         { label: "Live Chat Support", icon: Headset, href: "/admin/support" },
       ]
