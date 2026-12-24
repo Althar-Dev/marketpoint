@@ -73,7 +73,7 @@ export const CURRENCIES: CurrencyOption[] = [
 
 export const LOCALE_STORAGE_KEY = "mp_locale";
 export const CURRENCY_STORAGE_KEY = "mp_currency";
-export const RATES_CACHE_KEY = "mp_exchange_rates_v1";
+export const RATES_CACHE_KEY = "mp_exchange_rates_v2";
 export const CURRENCY_EVENT_NAME = "mp-currency-change";
 export const LOCALE_EVENT_NAME = "mp-locale-change";
 
@@ -153,13 +153,26 @@ export async function getExchangeRatesFromIdr(): Promise<Record<string, number>>
   }
 
   if (!inFlightRatesPromise) {
-    inFlightRatesPromise = fetch("https://open.er-api.com/v6/latest/IDR")
+    // Fetch base USD instead of base IDR because open.er-api.com rounds rates to 6 decimals.
+    // Base IDR gives USD=0.000054 (only 2 significant digits), whereas base USD gives
+    // IDR=18433.156969 (10 significant digits) so (rates[code] / rates.IDR) stays exact.
+    inFlightRatesPromise = fetch("https://open.er-api.com/v6/latest/USD")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.rates && typeof data.rates === "object") {
-          const merged = { ...fallback, ...data.rates };
+        const usdRates = data?.rates;
+        const idrPerUsd = Number(usdRates?.IDR);
+        if (usdRates && typeof usdRates === "object" && idrPerUsd > 0) {
+          const fromIdr: Record<string, number> = {};
+          for (const [code, perUsd] of Object.entries(usdRates)) {
+            const num = Number(perUsd);
+            if (Number.isFinite(num) && num > 0) {
+              fromIdr[code] = num / idrPerUsd;
+            }
+          }
+          fromIdr.IDR = 1;
+          const merged = { ...fallback, ...fromIdr };
           try {
-            sessionStorage.setItem(RATES_CACHE_KEY, JSON.stringify({ ts: Date.now(), rates: data.rates }));
+            sessionStorage.setItem(RATES_CACHE_KEY, JSON.stringify({ ts: Date.now(), rates: fromIdr }));
           } catch {
             // ignore
           }
@@ -189,14 +202,24 @@ export function formatCurrencyPrice(
   }
 
   const rate = rates?.[opt.code] || opt.fallbackRateFromIdr;
-  const converted = safeAmount * rate;
+  const sign = safeAmount < 0 ? "-" : "";
+  const absConverted = Math.abs(safeAmount) * rate;
 
-  if (opt.decimals === 0) {
-    const rounded = Math.max(1, Math.round(converted));
-    return `${opt.symbol}${rounded.toLocaleString("en-US")}`;
+  if (safeAmount === 0) {
+    return `${opt.symbol}${(0).toLocaleString("en-US", {
+      minimumFractionDigits: opt.decimals,
+      maximumFractionDigits: opt.decimals,
+    })}`;
   }
 
-  return `${opt.symbol}${converted.toLocaleString("en-US", {
+  if (opt.decimals === 0) {
+    const ceiled = Math.max(1, Math.ceil(absConverted - 1e-9));
+    return `${sign}${opt.symbol}${ceiled.toLocaleString("en-US")}`;
+  }
+
+  const factor = Math.pow(10, opt.decimals);
+  const ceiled = Math.max(1 / factor, Math.ceil(absConverted * factor - 1e-9) / factor);
+  return `${sign}${opt.symbol}${ceiled.toLocaleString("en-US", {
     minimumFractionDigits: opt.decimals,
     maximumFractionDigits: opt.decimals,
   })}`;

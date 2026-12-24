@@ -416,8 +416,8 @@ export default function CartPage() {
                       const discountPct =
                         hasDiscount && item.originalPrice
                           ? Math.round(
-                              ((item.originalPrice - item.price) / item.originalPrice) * 100
-                            )
+                            ((item.originalPrice - item.price) / item.originalPrice) * 100
+                          )
                           : 0;
                       const maxQty =
                         item.stockType === "REUSABLE"
@@ -618,7 +618,7 @@ export default function CartPage() {
                   disabled={selectedItems.length === 0}
                   className="w-full h-11 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white font-bold text-sm shadow-none disabled:opacity-50 cursor-pointer"
                 >
-                  Beli ({selectedItems.length})
+                  Checkout ({selectedItems.length})
                 </Button>
 
                 <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-neutral-400 pt-1">

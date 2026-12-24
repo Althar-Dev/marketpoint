@@ -83,6 +83,7 @@ export function AdminHeader() {
       case "/admin/topup": return "Verifikasi Top Up";
       case "/admin/products": return "Katalog Produk Global";
       case "/admin/disputes": return "Pusat Resolusi Dispute";
+      case "/admin/support": return "Live Chat Support";
       case "/admin/subscription":
       case "/admin/subscribtion": return "Paket & Komisi";
       case "/admin/commissions": return "Komisi Platform";

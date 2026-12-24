@@ -24,6 +24,8 @@ import {
   Info,
   ChevronRight,
   ChevronLeft,
+  ChevronDown,
+  ChevronUp,
   Key,
   Repeat,
   ExternalLink,
@@ -52,6 +54,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { getProductActiveFlashSale, formatCountdown } from "@/lib/flash-sale";
 import { addCartItem } from "@/lib/cart";
+import { useCurrency } from "@/lib/locale-currency";
 import {
   Select,
   SelectContent,
@@ -87,6 +90,7 @@ export default function ProductDetailPage() {
   const db = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
+  const { currency, formatPrice } = useCurrency();
 
   // Current user's Firestore profile
   const userDocRef = useMemoFirebase(() => (!user ? null : doc(db, "users", user.uid)), [db, user]);
@@ -107,7 +111,24 @@ export default function ProductDetailPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [showReplyMap, setShowReplyMap] = useState<Record<string, boolean>>({});
   const [showMobileSheet, setShowMobileSheet] = useState(false);
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
+  const [isDescOverflowing, setIsDescOverflowing] = useState(false);
+  const descContentRef = useRef<HTMLDivElement>(null);
   const [otherShopProducts, setOtherShopProducts] = useState<any[]>([]);
+
+  useEffect(() => {
+    setIsDescExpanded(false);
+    const checkOverflow = () => {
+      if (!descContentRef.current) return;
+      setIsDescOverflowing(descContentRef.current.scrollHeight > 200);
+    };
+    const timer = setTimeout(checkOverflow, 50);
+    window.addEventListener("resize", checkOverflow);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", checkOverflow);
+    };
+  }, [product?.id, product?.description, product?.shortDescription]);
 
   // Real PostgreSQL Reviews & Rating stats
   const [realReviews, setRealReviews] = useState<any[]>([]);
@@ -1028,15 +1049,23 @@ export default function ProductDetailPage() {
                     >
                       <path d="M21 5H3a1 1 0 0 0-1 1v4a2 2 0 0 1 0 4v4a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-4a2 2 0 0 1 0-4V6a1 1 0 0 0-1-1ZM9.5 9a1.25 1.25 0 1 1 0 2.5A1.25 1.25 0 0 1 9.5 9Zm5 6a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm.53-5.97-5 6a.75.75 0 1 1-1.15-.96l5-6a.75.75 0 1 1 1.15.96Z" />
                     </svg>
-                    <span className="text-[13px] font-extrabold leading-none">Rp</span>
-                    <span className="text-[20px] font-extrabold tracking-tight leading-none tabular-nums">
-                      {currentPrice.toLocaleString("id-ID")}
-                    </span>
+                    {currency.code === "IDR" ? (
+                      <>
+                        <span className="text-[13px] font-extrabold leading-none">Rp</span>
+                        <span className="text-[20px] font-extrabold tracking-tight leading-none tabular-nums">
+                          {currentPrice.toLocaleString("id-ID")}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[20px] font-extrabold tracking-tight leading-none tabular-nums notranslate">
+                        {formatPrice(currentPrice)}
+                      </span>
+                    )}
                   </span>
                   {hasDiscount && (
                     <>
-                      <span className="text-[12px] font-medium text-slate-500 dark:text-neutral-400 line-through tabular-nums">
-                        Rp{originalPrice.toLocaleString("id-ID")}
+                      <span className="text-[12px] font-medium text-slate-500 dark:text-neutral-400 line-through tabular-nums notranslate">
+                        {formatPrice(originalPrice)}
                       </span>
                       <span className="text-[12px] font-extrabold text-[#FF385C] tabular-nums">
                         {discountPercent}%
@@ -1046,13 +1075,13 @@ export default function ProductDetailPage() {
                 </div>
               ) : (
                 <div className="flex items-baseline gap-2 flex-wrap">
-                  <span className="text-[20px] font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
-                    Rp{currentPrice.toLocaleString("id-ID")}
+                  <span className="text-[20px] font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums notranslate">
+                    {formatPrice(currentPrice)}
                   </span>
                   {hasDiscount && (
                     <>
-                      <span className="text-xs text-slate-400 line-through tabular-nums">
-                        Rp{originalPrice.toLocaleString("id-ID")}
+                      <span className="text-xs text-slate-400 line-through tabular-nums notranslate">
+                        {formatPrice(originalPrice)}
                       </span>
                       <span className="text-xs font-extrabold text-[#FF385C] tabular-nums">
                         {discountPercent}%
@@ -1108,8 +1137,8 @@ export default function ProductDetailPage() {
             {/* Desktop Pricing (Classic 2-row style) */}
             <div className="hidden sm:block pt-1 space-y-1">
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
-                  Rp{currentPrice.toLocaleString("id-ID")}
+                <span className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums notranslate">
+                  {formatPrice(currentPrice)}
                 </span>
               </div>
               {hasDiscount && (
@@ -1117,8 +1146,8 @@ export default function ProductDetailPage() {
                   <span className="bg-[#FFEAEF] dark:bg-[#FF385C]/15 text-[#FF385C] font-bold text-xs px-1.5 py-0.5 rounded">
                     {discountPercent}%
                   </span>
-                  <span className="text-sm text-slate-400 line-through tabular-nums">
-                    Rp{originalPrice.toLocaleString("id-ID")}
+                  <span className="text-sm text-slate-400 line-through tabular-nums notranslate">
+                    {formatPrice(originalPrice)}
                   </span>
                 </div>
               )}
@@ -1357,15 +1386,48 @@ export default function ProductDetailPage() {
                 Deskripsi Produk
               </h3>
               <div className="prose max-w-none text-slate-700 text-sm sm:text-[15px] font-normal leading-relaxed">
-                {product.description ? (
+                <div className="relative">
                   <div
-                    className="whitespace-pre-line break-words leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: product.description }}
-                  />
-                ) : product.shortDescription ? (
-                  <p className="whitespace-pre-line break-words leading-relaxed">{product.shortDescription}</p>
-                ) : (
-                  <p className="text-slate-400 italic text-sm">Tidak ada deskripsi rinci untuk produk ini.</p>
+                    ref={descContentRef}
+                    className={cn(
+                      "transition-[max-height] duration-300 ease-out overflow-hidden",
+                      !isDescExpanded && isDescOverflowing ? "max-h-[196px]" : "max-h-none"
+                    )}
+                  >
+                    {product.description ? (
+                      <div
+                        className="whitespace-pre-line break-words leading-relaxed"
+                        dangerouslySetInnerHTML={{ __html: product.description }}
+                      />
+                    ) : product.shortDescription ? (
+                      <p className="whitespace-pre-line break-words leading-relaxed">{product.shortDescription}</p>
+                    ) : (
+                      <p className="text-slate-400 italic text-sm">Tidak ada deskripsi rinci untuk produk ini.</p>
+                    )}
+                  </div>
+
+                  {/* Subtle bottom fade when collapsed */}
+                  {!isDescExpanded && isDescOverflowing && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-white via-white/85 to-transparent dark:from-[#0A0A0A] dark:via-[#0A0A0A]/85"
+                    />
+                  )}
+                </div>
+
+                {isDescOverflowing && (
+                  <button
+                    type="button"
+                    onClick={() => setIsDescExpanded((prev) => !prev)}
+                    className="mt-2 inline-flex items-center gap-1 text-xs sm:text-[13px] font-bold text-[#00AA5B] hover:text-[#00944F] transition-colors cursor-pointer"
+                  >
+                    <span>{isDescExpanded ? "Lihat Lebih Sedikit" : "Lihat Selengkapnya"}</span>
+                    {isDescExpanded ? (
+                      <ChevronUp className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 shrink-0" />
+                    )}
+                  </button>
                 )}
 
                 {product.demoUrl && (
@@ -1896,12 +1958,12 @@ export default function ProductDetailPage() {
                 <span className="text-xs font-medium text-slate-500 pb-0.5">Subtotal</span>
                 <div className="text-right">
                   {hasDiscount && (
-                    <p className="text-[11px] text-slate-400 line-through tabular-nums">
-                      Rp{(originalPrice * quantity).toLocaleString("id-ID")}
+                    <p className="text-[11px] text-slate-400 line-through tabular-nums notranslate">
+                      {formatPrice(originalPrice * quantity)}
                     </p>
                   )}
-                  <span className="text-lg font-extrabold tracking-tight text-slate-900 tabular-nums">
-                    Rp{(currentPrice * quantity).toLocaleString("id-ID")}
+                  <span className="text-lg font-extrabold tracking-tight text-slate-900 tabular-nums notranslate">
+                    {formatPrice(currentPrice * quantity)}
                   </span>
                 </div>
               </div>
@@ -2096,8 +2158,8 @@ export default function ProductDetailPage() {
                   />
                 </div>
                 <div className="min-w-0">
-                  <SheetTitle className="text-base font-extrabold text-slate-900 tabular-nums">
-                    Rp{currentPrice.toLocaleString("id-ID")}
+                  <SheetTitle className="text-base font-extrabold text-slate-900 tabular-nums notranslate">
+                    {formatPrice(currentPrice)}
                   </SheetTitle>
                   <p className="text-xs text-slate-500 truncate mt-0.5">
                     {selectedVariant?.name ? `Varian: ${selectedVariant.name}` : product.title}
@@ -2180,15 +2242,23 @@ export default function ProductDetailPage() {
               <span className="text-xs font-medium text-muted-foreground pb-0.5">Subtotal</span>
               <div className="text-right">
                 {hasDiscount && (
-                  <p className="text-[10px] text-muted-foreground line-through opacity-60">
-                    Rp {(originalPrice * quantity).toLocaleString('id-ID')}
+                  <p className="text-[10px] text-muted-foreground line-through opacity-60 notranslate">
+                    {formatPrice(originalPrice * quantity)}
                   </p>
                 )}
-                <div className="flex items-baseline justify-end gap-1">
-                  <span className="text-xs font-bold text-[#00AA5B]">Rp</span>
-                  <span className="text-xl font-extrabold tracking-tight text-[#212121]">
-                    {(currentPrice * quantity).toLocaleString('id-ID')}
-                  </span>
+                <div className="flex items-baseline justify-end gap-1 notranslate">
+                  {currency.code === "IDR" ? (
+                    <>
+                      <span className="text-xs font-bold text-[#00AA5B]">Rp</span>
+                      <span className="text-xl font-extrabold tracking-tight text-[#212121]">
+                        {(currentPrice * quantity).toLocaleString("id-ID")}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-xl font-extrabold tracking-tight text-[#212121]">
+                      {formatPrice(currentPrice * quantity)}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

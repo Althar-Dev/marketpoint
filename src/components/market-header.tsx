@@ -877,12 +877,14 @@ export function MarketHeader() {
                     </Button>
                     <NotificationBell className="h-9 w-9" />
                     <Button
+                      asChild
                       size="icon"
                       variant="ghost"
                       className="rounded-xl h-9 w-9 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors [&_svg]:size-5"
-                      aria-label="Chat"
                     >
-                      <MessageCircleMore className="w-5 h-5" />
+                      <Link href="/chat" aria-label="Chat">
+                        <MessageCircleMore className="w-5 h-5" />
+                      </Link>
                     </Button>
                   </div>
 

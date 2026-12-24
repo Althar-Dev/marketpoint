@@ -136,6 +136,9 @@ export async function generateMetadata({
       images: [
         {
           url: absoluteImageUrl,
+          secureUrl: absoluteImageUrl,
+          width: 1200,
+          height: 1200,
           alt: product.title,
         },
       ],
@@ -179,6 +182,9 @@ export default async function ShopProductLayout({
       product.images?.find((img) => img.isPrimary)?.imageUrl ||
       product.images?.[0]?.imageUrl ||
       DEFAULT_OG_IMAGE_URL;
+    const absolutePrimaryImage = primaryImage.startsWith("http")
+      ? primaryImage
+      : `${SITE_URL}${primaryImage.startsWith("/") ? "" : "/"}${primaryImage}`;
     const isAvailable =
       product.stockType === "REUSABLE" || Number(product.stockCount || 0) > 0;
 
@@ -192,7 +198,7 @@ export default async function ShopProductLayout({
             product.shortDescription || product.description || product.title,
             300
           ),
-          image: [primaryImage],
+          image: [absolutePrimaryImage],
           sku: product.id,
           category: product.categoryName || "Produk Digital",
           brand: {

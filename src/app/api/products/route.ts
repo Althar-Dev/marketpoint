@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   getProductsByShop,
+  countProductsByShop,
   createProduct,
   deleteProduct,
   updateProduct,
@@ -321,7 +322,7 @@ export async function POST(req: Request) {
         );
       }
 
-      const shopAuth = await verifyShopAuthorization(auth.uid, shopId, "products");
+      const shopAuth = await verifyShopAuthorization(auth.uid, shopId, "products", token);
       if (!shopAuth.authorized) {
         return NextResponse.json(
           { success: false, error: shopAuth.reason || "Akses ditolak: Anda tidak memiliki izin untuk mengelola produk toko ini." },
@@ -332,25 +333,26 @@ export async function POST(req: Request) {
       isVerifiedAdmin = shopAuth.isAdmin;
     }
 
-    // 2. Subscription limit enforcement (Verified Admin bypass only, client isAdmin is ignored!)
-    const existingProducts = await getProductsByShop(shopId);
+    // 2. Subscription limit enforcement (fast COUNT query + parallel subscription lookup)
     let maxProducts = 5;
+    let existingProductCount = 0;
 
     if (isVerifiedAdmin) {
       maxProducts = -1;
     } else {
-      try {
-        const { getShopSubscription } = await import("@/lib/database/subscription");
-        const sub = await getShopSubscription(shopId);
-        if (sub?.maxProducts !== undefined) {
-          maxProducts = sub.maxProducts;
-        }
-      } catch (e) {
-        // Fallback to default free quota
+      const [countRes, subRes] = await Promise.all([
+        countProductsByShop(shopId),
+        import("@/lib/database/subscription")
+          .then(({ getShopSubscription }) => getShopSubscription(shopId))
+          .catch(() => null),
+      ]);
+      existingProductCount = countRes;
+      if (subRes?.maxProducts !== undefined) {
+        maxProducts = subRes.maxProducts;
       }
     }
 
-    if (maxProducts !== -1 && existingProducts.length >= maxProducts) {
+    if (maxProducts !== -1 && existingProductCount >= maxProducts) {
       return NextResponse.json(
         {
           success: false,

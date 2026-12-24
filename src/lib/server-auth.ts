@@ -25,6 +25,10 @@ interface ShopAuthResult {
 // In-memory token cache (token -> { result, expiresAt })
 const tokenCache = new Map<string, { result: TokenVerificationResult; expiresAt: number }>();
 
+// In-memory shop authorization cache (`uid::shopId::perm` -> { result, expiresAt })
+const shopAuthCache = new Map<string, { result: ShopAuthResult; expiresAt: number }>();
+const SHOP_AUTH_CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+
 /**
  * Verify Firebase Auth ID Token using Google Identity Toolkit REST API
  * Works server-side in Next.js without requiring a service account file
@@ -136,45 +140,70 @@ export async function verifyShopAuthorization(
     };
   }
 
+  // 1b. Check in-memory cache to avoid redundant Firestore REST round-trips on every request
+  const cacheKey = `${uid}::${shopId}::${requiredPermission || "*"}`;
+  const cachedAuth = shopAuthCache.get(cacheKey);
+  if (cachedAuth && cachedAuth.expiresAt > Date.now()) {
+    return cachedAuth.result;
+  }
+
   const projectId = firebaseConfig.projectId || "marketpointid";
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
 
-  // 2. Platform Admin Check via Firestore REST
-  try {
-    const headers: Record<string, string> = {};
-    if (token) headers.Authorization = `Bearer ${token}`;
+  // 2 & 3. Run Platform Admin check and Shop Staff check IN PARALLEL with short timeout
+  const fetchWithTimeout = async (url: string, opts: RequestInit = {}, timeoutMs = 4500) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...opts, signal: controller.signal, cache: "no-store" });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
-    const userRes = await fetch(
+  const [userResResult, adminsResResult] = await Promise.allSettled([
+    fetchWithTimeout(
       `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${uid}`,
-      { headers, cache: "no-store" }
-    );
-    if (userRes.ok) {
-      const userData = await userRes.json();
+      { headers }
+    ),
+    fetchWithTimeout(
+      `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/shops/${shopId}/admins`,
+      { headers }
+    ),
+  ]);
+
+  // 2. Evaluate Platform Admin Check
+  if (userResResult.status === "fulfilled" && userResResult.value.ok) {
+    try {
+      const userData = await userResResult.value.json();
       const isAdmin =
         userData.fields?.admin?.booleanValue === true ||
         userData.fields?.admin?.stringValue === "true" ||
         userData.fields?.role?.stringValue === "admin" ||
         userData.fields?.isAdmin?.booleanValue === true;
       if (isAdmin) {
-        return {
+        const result: ShopAuthResult = {
           authorized: true,
           isOwner: false,
           isAdmin: true,
           isStaff: false,
           permissions: { products: true, finance: true, chat: true },
         };
+        shopAuthCache.set(cacheKey, { result, expiresAt: Date.now() + SHOP_AUTH_CACHE_TTL_MS });
+        return result;
       }
+    } catch (userErr) {
+      console.warn("[CHECK ADMIN REST WARN]", userErr);
     }
-  } catch (userErr) {
-    console.warn("[CHECK ADMIN REST WARN]", userErr);
+  } else if (userResResult.status === "rejected") {
+    console.warn("[CHECK ADMIN REST WARN]", userResResult.reason);
   }
 
-  // 3. Shop Staff / Co-Owner Check
-  try {
-    const adminsUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/shops/${shopId}/admins`;
-    const adminsRes = await fetch(adminsUrl, { cache: "no-store" });
-
-    if (adminsRes.ok) {
-      const data = await adminsRes.json();
+  // 3. Evaluate Shop Staff / Co-Owner Check
+  if (adminsResResult.status === "fulfilled" && adminsResResult.value.ok) {
+    try {
+      const data = await adminsResResult.value.json();
       const docs = data.documents || [];
 
       for (const doc of docs) {
@@ -206,7 +235,7 @@ export async function verifyShopAuthorization(
             };
           }
 
-          return {
+          const result: ShopAuthResult = {
             authorized: true,
             isOwner: false,
             isAdmin: false,
@@ -214,11 +243,15 @@ export async function verifyShopAuthorization(
             role,
             permissions,
           };
+          shopAuthCache.set(cacheKey, { result, expiresAt: Date.now() + SHOP_AUTH_CACHE_TTL_MS });
+          return result;
         }
       }
+    } catch (staffErr) {
+      console.warn("[CHECK STAFF REST WARN]", staffErr);
     }
-  } catch (staffErr) {
-    console.warn("[CHECK STAFF REST WARN]", staffErr);
+  } else if (adminsResResult.status === "rejected") {
+    console.warn("[CHECK STAFF REST WARN]", adminsResResult.reason);
   }
 
   return {

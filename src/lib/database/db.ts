@@ -46,11 +46,12 @@ function getPool(): Pool {
   }
 
   const isProd = process.env.NODE_ENV === "production";
+  const maxPool = Number(process.env.PG_POOL_MAX) || (isProd ? 20 : 15);
   const newPool = new Pool({
     connectionString,
     ssl: useSsl ? { rejectUnauthorized: false } : false,
-    max: isProd ? 5 : 15,
-    idleTimeoutMillis: 15000,
+    max: maxPool,
+    idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
   });
 

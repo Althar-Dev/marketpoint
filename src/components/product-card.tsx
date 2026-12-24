@@ -462,7 +462,7 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
                       type="button"
                       onClick={(e) => e.stopPropagation()}
                       aria-label="Opsi produk"
-                      className="h-6 w-6 -mr-1 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+                      className="h-6 w-6 -mr-3 rounded-md flex items-center justify-end text-slate-400 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-slate-100 dark:hover:bg-neutral-800 transition-colors shrink-0"
                     >
                       <MoreVertical className="w-3.5 h-3.5" />
                     </button>
@@ -507,7 +507,7 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
                   type="button"
                   onClick={(e) => e.stopPropagation()}
                   aria-label="Opsi produk"
-                  className="h-6 w-6 -mr-1 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+                  className="h-6 w-6 -mr-2 md:-mr-2.5 rounded-md flex items-center justify-end text-slate-400 hover:text-slate-700 dark:hover:text-neutral-200 hover:bg-slate-100 dark:hover:bg-neutral-800 transition-colors shrink-0"
                 >
                   <MoreHorizontal className="w-4 h-4" />
                 </button>

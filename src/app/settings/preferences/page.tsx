@@ -118,14 +118,6 @@ export default function PreferencesPage() {
         console.error("Gagal menyimpan tema:", err);
       }
     }
-
-    const themeName =
-      theme === "system" ? "Pengaturan HP-mu" : theme === "light" ? "Light Mode" : "Dark Mode";
-
-    toast({
-      title: "Tema Diperbarui",
-      description: `Tampilan aplikasi berhasil diubah ke ${themeName}.`,
-    });
   };
 
   if (!mounted || authLoading || (user && (userLoading || walletLoading || shopLoading))) {

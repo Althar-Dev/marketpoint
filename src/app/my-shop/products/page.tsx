@@ -508,10 +508,10 @@ export default function MerchantProductsPage() {
 
     setIsSubmitting(true);
     try {
-      // Upload new image files to R2 if any File object exists
-      const uploadedUrls: string[] = [];
-      for (const imgItem of formImages) {
-        if (imgItem.file) {
+      // Upload all new image files to R2 in parallel
+      const uploadedUrls: string[] = await Promise.all(
+        formImages.map(async (imgItem) => {
+          if (!imgItem.file) return imgItem.previewUrl;
           const formData = new FormData();
           formData.append("file", imgItem.file);
           formData.append("type", "products");
@@ -521,11 +521,9 @@ export default function MerchantProductsPage() {
           if (!uploadRes.ok || !uploadData.url) {
             throw new Error(uploadData.error || "Gagal mengunggah foto produk.");
           }
-          uploadedUrls.push(uploadData.url);
-        } else {
-          uploadedUrls.push(imgItem.previewUrl);
-        }
-      }
+          return uploadData.url as string;
+        })
+      );
 
       const url = "/api/products";
       const method = isEditMode ? "PUT" : "POST";

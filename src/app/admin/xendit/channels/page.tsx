@@ -380,14 +380,24 @@ export default function AdminXenditChannelsPage() {
     setChannels(updatedChannels);
 
     try {
-      await setDoc(
-        xenditDocRef,
-        {
-          paymentChannels: updatedChannels,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+      await Promise.all([
+        setDoc(
+          xenditDocRef,
+          {
+            paymentChannels: updatedChannels,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ),
+        setDoc(
+          doc(db, "settings", "payment_channels"),
+          {
+            paymentChannels: updatedChannels,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ),
+      ]);
       toast({
         title: "Pengaturan Tersimpan!",
         description: `Pengaturan ${editName.trim() || editingChannel.name} berhasil diperbarui.`,
@@ -425,14 +435,24 @@ export default function AdminXenditChannelsPage() {
     if (!mounted) return;
     setSaving(true);
     try {
-      await setDoc(
-        xenditDocRef,
-        {
-          paymentChannels: channels,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+      await Promise.all([
+        setDoc(
+          xenditDocRef,
+          {
+            paymentChannels: channels,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ),
+        setDoc(
+          doc(db, "settings", "payment_channels"),
+          {
+            paymentChannels: channels,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ),
+      ]);
       toast({
         title: "Tersimpan!",
         description: "Pengaturan Payment Channels Xendit berhasil disimpan ke database.",

@@ -230,7 +230,7 @@ export default function ShopProfilePage() {
                   finalCount = Math.max(Number(syncData.followersCount || 0), firestoreBaseCount);
                 }
               }
-            } catch {}
+            } catch { }
           }
 
           if (!cancelled) {
@@ -1171,7 +1171,7 @@ export default function ShopProfilePage() {
                         : "bg-white hover:bg-[#00AA5B]/5"
                     )}
                   >
-                    <span>{isFollowing ? "Mengikuti" : "Follow"}</span>
+                    <span>{isFollowing ? "Mengikuti" : "Ikuti"}</span>
                   </Button>
 
                   <Button

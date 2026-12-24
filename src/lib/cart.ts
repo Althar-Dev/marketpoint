@@ -5,7 +5,7 @@ import { useUser, useFirestore } from "@/firebase";
 import {
   collection,
   doc,
-  onSnapshot,
+  getDocs,
   setDoc,
   deleteDoc,
   writeBatch,
@@ -170,15 +170,15 @@ export function useCart() {
     };
   }, []);
 
-  // Optional real-time Firestore sync when logged in (falls back seamlessly to localStorage if rules deny)
+  // Optional Firestore sync when logged in (gracefully ignored if firestore.rules not yet published)
   useEffect(() => {
     if (!user?.uid || !db) return;
+    let cancelled = false;
 
-    const unsub = onSnapshot(
-      collection(db, "users", user.uid, "cart"),
-      (snap) => {
+    getDocs(collection(db, "users", user.uid, "cart"))
+      .then((snap) => {
+        if (cancelled) return;
         if (snap.empty) {
-          // If Firestore is empty but localStorage has items, push local items up (guest -> login merge)
           const local = loadCartItems();
           if (local.length > 0) {
             const batch = writeBatch(db);
@@ -213,13 +213,14 @@ export function useCart() {
 
         setItems(remoteItems);
         saveCartItems(remoteItems);
-      },
-      () => {
-        // Silently ignore permission errors before firestore.rules is published
-      }
-    );
+      })
+      .catch(() => {
+        // Silently fall back to localStorage if rules not yet published
+      });
 
-    return () => unsub();
+    return () => {
+      cancelled = true;
+    };
   }, [user?.uid, db]);
 
   const syncUpsert = useCallback(

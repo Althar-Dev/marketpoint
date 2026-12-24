@@ -62,14 +62,8 @@ export default function MerchantDashboard() {
     return doc(db, "users", activeShopTargetId, "wallet", "info");
   }, [db, activeShopTargetId]);
 
-  const ordersQuery = useMemoFirebase(() => {
-    if (!activeShopTargetId || !db) return null;
-    return query(collection(db, "shops", activeShopTargetId, "orders"));
-  }, [db, activeShopTargetId]);
-
   const { data: userData, loading: userLoading } = useDoc(userRef);
   const { data: wallet } = useDoc(walletRef);
-  const { data: rawOrders } = useCollection<any>(ordersQuery);
   const [pgOrders, setPgOrders] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
 
@@ -94,40 +88,33 @@ export default function MerchantDashboard() {
       .catch((err) => console.warn("[DASHBOARD PRODUCTS FETCH ERROR]", err));
   }, [activeShopTargetId]);
 
-  const orders = useMemo(() => {
-    const combined: any[] = [...(rawOrders || [])];
-    const seen = new Set(combined.map((o) => o.invoiceNumber || o.id));
+  const orders = useMemo<any[]>(() => {
+    return pgOrders.map((po) => {
+      const grossVal = Number(po.itemsSubtotal || po.totalAmount || 0);
+      const discVal = Number(po.discount || 0);
+      const feeVal = Number(po.platformFee || 0);
+      const parsedNet = Number(po.netAmount);
+      const safeNet = (!isNaN(parsedNet) && parsedNet > 0) ? parsedNet : Math.max(0, grossVal - discVal - feeVal);
 
-    for (const po of pgOrders) {
-      const key = po.invoiceNumber || po.id;
-      if (!seen.has(key)) {
-        seen.add(key);
-        const grossVal = Number(po.itemsSubtotal || po.totalAmount || 0);
-        const discVal = Number(po.discount || 0);
-        const feeVal = Number(po.platformFee || 0);
-        const parsedNet = Number(po.netAmount);
-        const safeNet = (!isNaN(parsedNet) && parsedNet > 0) ? parsedNet : Math.max(0, grossVal - discVal - feeVal);
-
-        combined.push({
-          id: po.id,
-          invoiceNumber: po.invoiceNumber,
-          productTitle: po.productTitle,
-          totalAmount: Number(po.totalAmount),
-          itemsSubtotal: Number(po.itemsSubtotal || po.totalAmount),
-          discount: discVal,
-          platformFee: feeVal,
-          platformFeeRate: Number(po.platformFeeRate || 0),
-          shopTier: po.shopTier || "free",
-          netAmount: safeNet,
-          amount: safeNet,
-          status: po.status,
-          createdAt: po.createdAt,
-          updatedAt: po.updatedAt,
-        });
-      }
-    }
-    return combined;
-  }, [rawOrders, pgOrders]);
+      return {
+        ...po,
+        id: po.id,
+        invoiceNumber: po.invoiceNumber,
+        productTitle: po.productTitle,
+        totalAmount: Number(po.totalAmount),
+        itemsSubtotal: Number(po.itemsSubtotal || po.totalAmount),
+        discount: discVal,
+        platformFee: feeVal,
+        platformFeeRate: Number(po.platformFeeRate || 0),
+        shopTier: po.shopTier || "free",
+        netAmount: safeNet,
+        amount: safeNet,
+        status: po.status,
+        createdAt: po.createdAt,
+        updatedAt: po.updatedAt,
+      };
+    });
+  }, [pgOrders]);
 
   // Durasi settlement dinamis berdasarkan Level Settlement toko (H+7 s/d H+2)
   const settlementProfile = useMemo(() => {

@@ -31,7 +31,8 @@ import {
   Mail,
   Crown,
   Wallet,
-  HardDrive
+  HardDrive,
+  Headset
 } from "lucide-react";
 import {
   Sidebar,
@@ -69,6 +70,7 @@ export function AdminSidebar() {
         { label: "Daftar Toko", icon: Store, href: "/admin/shops" },
         { label: "Katalog Produk", icon: Database, href: "/admin/products" },
         { label: "Resolusi Dispute", icon: ShieldAlert, href: "/admin/disputes" },
+        { label: "Live Chat Support", icon: Headset, href: "/admin/support" },
       ]
     },
     {

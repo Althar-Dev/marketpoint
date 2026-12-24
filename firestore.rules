@@ -18,7 +18,7 @@ service cloud.firestore {
     // Platform settings: Only safe public settings are publicly readable;
     // sensitive integration configs (digiflazz, xendit, smtp, etc.) are Admin-only
     match /settings/{settingId} {
-      allow read: if settingId in ['maintenance', 'auth_methods', 'public', 'announcements'] || isAdmin();
+      allow read: if settingId in ['maintenance', 'auth_methods', 'public', 'announcements', 'payment_channels'] || isAdmin();
       allow write: if isAdmin();
     }
     

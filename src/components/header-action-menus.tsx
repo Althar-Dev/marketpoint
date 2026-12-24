@@ -220,7 +220,7 @@ export function HeaderCartMenu({
                   asChild
                   size="sm"
                   onClick={() => setOpen(false)}
-                  className="h-8.5 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white text-xs font-bold shrink-0"
+                  className="h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white text-xs font-bold shrink-0"
                 >
                   <Link href="/cart">Lihat Keranjang</Link>
                 </Button>

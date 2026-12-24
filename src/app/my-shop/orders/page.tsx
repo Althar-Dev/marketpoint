@@ -76,17 +76,13 @@ export default function MerchantOrdersPage() {
 
   const { data: shop, loading: shopLoading } = useDoc(shopRef);
 
-  // Query order nyata toko dari Firestore
-  const ordersQuery = useMemoFirebase(() => {
-    if (!activeShopTargetId || !db) return null;
-    return query(collection(db, "shops", activeShopTargetId, "orders"));
-  }, [db, activeShopTargetId]);
-
-  const { data: rawOrders, loading: ordersLoading } = useCollection<any>(ordersQuery);
+  // Order toko 100% dari PostgreSQL (/api/transactions)
   const [pgOrders, setPgOrders] = useState<any[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
 
   useEffect(() => {
     if (!activeShopTargetId) return;
+    setOrdersLoading(true);
     fetch(`/api/transactions?shopId=${activeShopTargetId}`)
       .then((res) => res.json())
       .then((data) => {
@@ -94,37 +90,28 @@ export default function MerchantOrdersPage() {
           setPgOrders(data.transactions);
         }
       })
-      .catch((err) => console.warn("[MERCHANT ORDERS PG FETCH ERROR]", err));
+      .catch((err) => console.warn("[MERCHANT ORDERS PG FETCH ERROR]", err))
+      .finally(() => setOrdersLoading(false));
   }, [activeShopTargetId]);
 
   const orders: OrderItem[] = useMemo(() => {
-    const combined: any[] = [...(rawOrders || [])];
-    const seen = new Set(combined.map((o) => o.invoiceNumber || o.id));
-
-    for (const po of pgOrders) {
-      const key = po.invoiceNumber || po.id;
-      if (!seen.has(key)) {
-        seen.add(key);
-        combined.push({
-          id: po.id,
-          invoiceNumber: po.invoiceNumber,
-          productTitle: po.productTitle,
-          product: po.productTitle,
-          productImage: po.productImage,
-          buyer: po.buyerName || po.buyerEmail?.split("@")[0] || "Pelanggan",
-          buyerName: po.buyerName || po.buyerEmail?.split("@")[0] || "Pelanggan",
-          amount: Number(po.totalAmount),
-          totalAmount: Number(po.totalAmount),
-          status: po.status,
-          createdAt: po.createdAt,
-          date: po.createdAt ? new Date(po.createdAt).toLocaleDateString("id-ID") : undefined,
-          paymentMethod: po.paymentMethod,
-          paymentMethodName: po.paymentMethodName,
-        });
-      }
-    }
-    return combined;
-  }, [rawOrders, pgOrders]);
+    return pgOrders.map((po) => ({
+      id: po.id,
+      invoiceNumber: po.invoiceNumber,
+      productTitle: po.productTitle,
+      product: po.productTitle,
+      productImage: po.productImage,
+      buyer: po.buyerName || po.buyerEmail?.split("@")[0] || "Pelanggan",
+      buyerName: po.buyerName || po.buyerEmail?.split("@")[0] || "Pelanggan",
+      amount: Number(po.totalAmount),
+      totalAmount: Number(po.totalAmount),
+      status: po.status,
+      createdAt: po.createdAt,
+      date: po.createdAt ? new Date(po.createdAt).toLocaleDateString("id-ID") : undefined,
+      paymentMethod: po.paymentMethod,
+      paymentMethodName: po.paymentMethodName,
+    }));
+  }, [pgOrders]);
 
   const pendingCount = orders.filter(o => o.status === "PENDING").length;
   const processingCount = orders.filter(o => o.status === "PROCESSING").length;

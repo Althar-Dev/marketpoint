@@ -61,6 +61,7 @@ import { doc, collection, addDoc, updateDoc, setDoc, getDoc, getDocs, query, whe
 import { PaymentChannel as AdminPaymentChannel, DEFAULT_CHANNELS } from "@/app/admin/xendit/channels/page";
 import { CheckoutLoadingSkeleton } from "./loading";
 import { generateMPointInvoiceNumber } from "@/lib/invoice";
+import { useCurrency } from "@/lib/locale-currency";
 
 const ADMIN_CHANNEL_METADATA: Record<string, {
   logoUrl: string;
@@ -233,6 +234,7 @@ function CheckoutContent() {
   const { user } = useUser();
   const db = useFirestore();
   const { balance: pgBalance, loading: balanceLoading, refreshBalance } = useUserBalance();
+  const { currency, formatPrice } = useCurrency();
 
   const WALLET_METHOD: AdminPaymentChannel = useMemo(
     () => ({
@@ -248,9 +250,9 @@ function CheckoutContent() {
     []
   );
 
-  // Firestore Admin Channels Binding
-  const xenditDocRef = useMemoFirebase(() => doc(db, "settings", "xendit"), [db]);
-  const { data: xenditData } = useDoc(xenditDocRef);
+  // Firestore Public Payment Channels Binding (never reads secret settings/xendit on client)
+  const paymentChannelsDocRef = useMemoFirebase(() => doc(db, "settings", "payment_channels"), [db]);
+  const { data: xenditData } = useDoc(paymentChannelsDocRef);
 
   // Query Params
   const productId = searchParams.get("productId") || searchParams.get("product") || searchParams.get("id");
@@ -489,11 +491,11 @@ function CheckoutContent() {
     if (!ch) return { feeAmount: 0, feeText: "Bebas Biaya" };
     if (ch.feeType === "percentage") {
       const feeAmount = Math.round((itemsSubtotal * (ch.customFee || 0)) / 100);
-      const feeText = ch.customFee > 0 ? `+${ch.customFee}% (Rp ${feeAmount.toLocaleString("id-ID")})` : "Bebas Biaya";
+      const feeText = ch.customFee > 0 ? `+${ch.customFee}% (${formatPrice(feeAmount)})` : "Bebas Biaya";
       return { feeAmount, feeText };
     }
     const feeAmount = ch.customFee || 0;
-    const feeText = feeAmount > 0 ? `+Rp ${feeAmount.toLocaleString("id-ID")}` : "Bebas Biaya";
+    const feeText = feeAmount > 0 ? `+${formatPrice(feeAmount)}` : "Bebas Biaya";
     return { feeAmount, feeText };
   };
 
@@ -745,7 +747,6 @@ function CheckoutContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pr_id: prId,
-          secret_key: xenditData?.secretKey || undefined,
           orderId: invoiceData?.invoiceNumber,
           recipientEmail: invoiceData?.buyerEmail || buyerEmail.trim(),
           recipientName: invoiceData?.buyerName || buyerName.trim(),
@@ -777,26 +778,11 @@ function CheckoutContent() {
           }).catch((err) => console.warn("[CHECKOUT AUTO-DELIVERY CALL WARN]", err));
         }
 
-        // Sinkronisasi status di Firestore
+        // Transaksi & saldo toko dikelola 100% di PostgreSQL oleh server/webhook.
+        // Hanya catat/perbarui data CRM pelanggan toko di Firestore jika tersedia.
         if (db) {
-          const updates = { status: "PAID", deliveredBy: "delivery@marketpoint.id", updatedAt: serverTimestamp() };
-          const invNum = invoiceData?.invoiceNumber;
-          if (invNum) {
-            setDoc(doc(db, "transactions", invNum), updates, { merge: true }).catch(() => { });
-          }
-          if (user?.uid && invoiceData?.userOrderId) {
-            updateDoc(doc(db, "users", user.uid, "transactions", invoiceData.userOrderId), updates).catch(() => { });
-          }
           const sId = product?.shopId || product?.shop_id;
           if (sId) {
-            if (invoiceData?.shopOrderId) {
-              updateDoc(doc(db, "shops", sId, "orders", invoiceData.shopOrderId), updates).catch(() => { });
-            }
-
-            // Hitung pendapatan bersih toko (Net Sales):
-            // Catatan: itemsSubtotal sudah menggunakan harga Flash Sale (unitPrice),
-            // sehingga hanya dikurangi diskon voucher (bukan dikurangi flashSaleDiscount lagi),
-            // lalu dipotong biaya komisi platform sesuai tingkatan tier toko penjual.
             const rawSubtotal = Number(
               invoiceData?.itemsSubtotal ||
               (Number(invoiceData?.unitPrice || product?.price || 0) * Number(invoiceData?.quantity || quantity || 1)) ||
@@ -808,79 +794,17 @@ function CheckoutContent() {
               appliedDiscount ??
               0
             );
-
-            // Nilai dasar penjualan setelah diskon voucher
             const baseAmount = Math.max(0, rawSubtotal - totalDiscount);
-
-            // Tier toko dan persentase komisi platform
             const sTier = (invoiceData?.shopTier || sellerPlanId || "free").toLowerCase();
             const sRate = typeof invoiceData?.platformFeeRate === "number"
               ? invoiceData.platformFeeRate
               : (typeof sellerCommissionRate === "number" ? sellerCommissionRate : (DEFAULT_TIER_RATES[sTier] ?? 7.0));
-
-            // Komisi platform yang dipungut
             const platformFee = typeof invoiceData?.platformFee === "number"
               ? invoiceData.platformFee
               : Math.round(baseAmount * (sRate / 100));
-
-            // Nominal bersih setelah potongan diskon & komisi platform (Net Sales to Shop Wallet)
             const netSalesAmount = Math.max(0, baseAmount - platformFee);
 
             if (netSalesAmount > 0) {
-              const sellerWalletRef = doc(db, "users", sId, "wallet", "info");
-              // Saldo masuk ke pendingBalance (saldo tertahan masa settlement 3 hari)
-              setDoc(
-                sellerWalletRef,
-                {
-                  pendingBalance: increment(netSalesAmount),
-                  totalRevenue: increment(netSalesAmount),
-                  currency: "IDR",
-                  userId: sId,
-                  updatedAt: serverTimestamp(),
-                },
-                { merge: true }
-              ).catch((wErr) => console.warn("[SELLER WALLET UPDATE WARN]", wErr));
-
-              // Catat riwayat mutasi masuk (SALES) untuk toko penjual dengan masa settlement 3 hari
-              const settlementDays = 3;
-              const settlementDate = new Date(Date.now() + settlementDays * 24 * 60 * 60 * 1000);
-
-              addDoc(collection(db, "users", sId, "transactions"), {
-                type: "SALES",
-                amount: netSalesAmount,
-                originalPrice: rawSubtotal,
-                discount: totalDiscount,
-                platformFee: platformFee,
-                platformFeeRate: sRate,
-                shopTier: sTier,
-                netAmount: netSalesAmount,
-                description: `Hasil Penjualan #${invNum || "INV"} - ${invoiceData?.productTitle || product?.title || "Produk Digital"} (Tier: ${sTier.toUpperCase()} - Komisi: ${sRate}%)`,
-                status: "PENDING_SETTLEMENT",
-                settlementDate: settlementDate.toISOString(),
-                invoiceNumber: invNum,
-                orderId: invoiceData?.shopOrderId || null,
-                buyerName: invoiceData?.buyerName || buyerName.trim(),
-                timestamp: serverTimestamp(),
-                createdAt: serverTimestamp(),
-              }).catch((tErr) => console.warn("[SELLER TRANSACTION LOG WARN]", tErr));
-
-              // Update status transaksi di PostgreSQL
-              if (invNum) {
-                fetch("/api/transactions", {
-                  method: "PATCH",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    identifier: invNum,
-                    status: "PAID",
-                    deliveredBy: "delivery@marketpoint.id",
-                    platformFee,
-                    platformFeeRate: sRate,
-                    shopTier: sTier,
-                    netAmount: netSalesAmount,
-                  }),
-                }).catch(() => { });
-              }
-
               // Catat / update data pembeli ke koleksi pelanggan toko
               const buyerContactEmail = invoiceData?.buyerEmail || buyerEmail.trim();
               if (buyerContactEmail) {
@@ -956,12 +880,18 @@ function CheckoutContent() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             pr_id: prId,
-            secret_key: xenditData?.secretKey || undefined,
           }),
         });
       }
-      if (db && invoiceData?.invoiceNumber) {
-        await setDoc(doc(db, "transactions", invoiceData.invoiceNumber), { status: "CANCELLED", updatedAt: serverTimestamp() }, { merge: true });
+      if (invoiceData?.invoiceNumber) {
+        await fetch("/api/transactions", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            identifier: invoiceData.invoiceNumber,
+            status: "CANCELLED",
+          }),
+        }).catch(() => {});
       }
       setShowInvoiceModal(false);
       toast({
@@ -1104,93 +1034,6 @@ function CheckoutContent() {
           throw new Error(walletPayData.message || "Gagal memproses pembayaran dengan saldo.");
         }
 
-        const paidOrderPayload = {
-          invoiceNumber,
-          productId: product?.id || productId || "item-1",
-          productTitle: product?.title || "Produk Marketplace",
-          productImage: product?.images?.[0]?.imageUrl || "/assets/img/logo.png",
-          variant: selectedVariant || null,
-          unitPrice,
-          quantity,
-          itemsSubtotal,
-          paymentFee: 0,
-          discount: appliedDiscount,
-          voucherCode: appliedVoucher?.code || promoCode.trim().toUpperCase() || null,
-          voucherDiscount: appliedDiscount || 0,
-          isFlashSale: Boolean(activeFlashSale),
-          flashSaleSessionId: activeFlashSale?.session?.id || null,
-          flashSaleDiscount: orderFlashDiscount,
-          platformFee: orderPlatformFee,
-          platformFeeRate: sellerCommissionRate,
-          shopTier: sellerPlanId,
-          netAmount: orderNetAmount,
-          totalAmount: grandTotal,
-          paymentMethod: "wallet_balance",
-          paymentMethodName: "Saldo MarketPoint Pay",
-          paymentCategory: "WALLET",
-          channelCode: "WALLET_BALANCE",
-          paymentCode: invoiceNumber,
-          status: "PAID",
-          buyerName: buyerName.trim(),
-          buyerEmail: buyerEmail.trim(),
-          buyerPhone: buyerPhone.trim(),
-          notes: orderNotes.trim(),
-          userId: user.uid,
-          createdAt: serverTimestamp(),
-          paidAt: serverTimestamp(),
-        };
-
-        let userOrderId = "";
-        let shopOrderId = "";
-
-        if (db) {
-          try {
-            const userOrderRef = await addDoc(collection(db, "users", user.uid, "transactions"), {
-              ...paidOrderPayload,
-              type: "PURCHASE",
-              description: `Pembelian ${product?.title || "Produk"}`,
-              amount: grandTotal,
-              timestamp: serverTimestamp(),
-            });
-            userOrderId = userOrderRef.id;
-          } catch { }
-
-          if (sId) {
-            try {
-              const shopOrderRef = await addDoc(collection(db, "shops", sId, "orders"), {
-                ...paidOrderPayload,
-                buyer: buyerName.trim(),
-                amount: grandTotal,
-              });
-              shopOrderId = shopOrderRef.id;
-            } catch { }
-
-            try {
-              const sellerWalletRef = doc(db, "users", sId, "wallet", "info");
-              await setDoc(
-                sellerWalletRef,
-                {
-                  pendingBalance: increment(orderNetAmount),
-                  updatedAt: serverTimestamp(),
-                },
-                { merge: true }
-              );
-            } catch { }
-          }
-
-          try {
-            await setDoc(
-              doc(db, "transactions", invoiceNumber),
-              {
-                ...paidOrderPayload,
-                userOrderId,
-                shopOrderId,
-              },
-              { merge: true }
-            );
-          } catch { }
-        }
-
         // Trigger instant digital delivery if supported
         fetch("/api/payments/deliver", {
           method: "POST",
@@ -1228,7 +1071,6 @@ function CheckoutContent() {
           payer_email: buyerEmail.trim(),
           mobile_number: buyerPhone.trim(),
           description: `Pembayaran ${product?.title || "Produk"} di MarketPointID (${invoiceNumber})`,
-          secret_key: xenditData?.secretKey || undefined,
         }),
       });
 
@@ -1242,9 +1084,6 @@ function CheckoutContent() {
         payResult.payment_code ||
         payResult.qr_string ||
         "";
-
-      let userOrderId = "";
-      let shopOrderId = "";
 
       const orderPayload = {
         invoiceNumber,
@@ -1280,48 +1119,10 @@ function CheckoutContent() {
         buyerPhone: buyerPhone.trim(),
         notes: orderNotes.trim(),
         userId: user?.uid || "guest",
-        createdAt: serverTimestamp(),
       };
 
-      // Simpan riwayat transaksi pembeli di Firestore jika login
-      if (db && user?.uid) {
-        try {
-          const userOrderRef = await addDoc(collection(db, "users", user.uid, "transactions"), orderPayload);
-          userOrderId = userOrderRef.id;
-        } catch (e) {
-          console.warn("Could not write user transaction log:", e);
-        }
-      }
-
-      // Simpan riwayat pesanan ke toko penjual agar tampil di /my-shop/orders
-      if (db && sId) {
-        try {
-          const shopOrderRef = await addDoc(collection(db, "shops", sId, "orders"), {
-            ...orderPayload,
-            buyer: buyerName.trim(),
-            amount: grandTotal,
-          });
-          shopOrderId = shopOrderRef.id;
-        } catch (e) {
-          console.warn("Could not write shop order:", e);
-        }
-      }
-
-      // Simpan catatan transaksi global
-      if (db) {
-        try {
-          await setDoc(doc(db, "transactions", invoiceNumber), {
-            ...orderPayload,
-            userOrderId,
-            shopOrderId,
-          }, { merge: true });
-        } catch (e) {
-          console.warn("Could not write global transaction ledger:", e);
-        }
-      }
-
-      // Simpan transaksi ke database PostgreSQL
-      fetch("/api/transactions", {
+      // Simpan transaksi 100% di database PostgreSQL (single source of truth)
+      await fetch("/api/transactions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1418,8 +1219,6 @@ function CheckoutContent() {
 
       setInvoiceData({
         ...orderPayload,
-        userOrderId,
-        shopOrderId,
         pr_id: payResult.pr_id,
         qr_string: payResult.qr_string,
         account_number: payResult.account_number,
@@ -1544,12 +1343,12 @@ function CheckoutContent() {
                           </div>
                         )}
                         <div className="flex items-center gap-1.5 pt-0.5">
-                          <span className={cn("text-xs font-extrabold tabular-nums", activeFlashSale ? "text-red-600 dark:text-red-400" : "text-[#00AA5B]")}>
-                            Rp {unitPrice.toLocaleString("id-ID")}
+                          <span className={cn("text-xs font-extrabold tabular-nums notranslate", activeFlashSale ? "text-red-600 dark:text-red-400" : "text-[#00AA5B]")}>
+                            {formatPrice(unitPrice)}
                           </span>
                           {originalUnitPrice && originalUnitPrice > unitPrice && (
-                            <span className="text-[10px] text-slate-400 line-through">
-                              Rp {originalUnitPrice.toLocaleString("id-ID")}
+                            <span className="text-[10px] text-slate-400 line-through notranslate">
+                              {formatPrice(originalUnitPrice)}
                             </span>
                           )}
                         </div>
@@ -1763,8 +1562,8 @@ function CheckoutContent() {
                             <div className="flex items-center gap-2 flex-wrap mt-0.5">
                               <p className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold tabular-nums">
                                 Saldo tersedia:{" "}
-                                <span className={cn("font-extrabold", canAfford ? "text-[#00AA5B]" : "text-rose-500")}>
-                                  Rp {currentBalance.toLocaleString("id-ID")}
+                                <span className={cn("font-extrabold notranslate", canAfford ? "text-[#00AA5B]" : "text-rose-500")}>
+                                  {formatPrice(currentBalance)}
                                 </span>
                               </p>
                               {!canAfford && (
@@ -1966,20 +1765,20 @@ function CheckoutContent() {
                 <div className="space-y-2.5 text-xs">
                   <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                     <span>Total Harga ({quantity} Barang)</span>
-                    <span className="font-bold text-slate-900 dark:text-white tabular-nums">Rp {itemsSubtotal.toLocaleString("id-ID")}</span>
+                    <span className="font-bold text-slate-900 dark:text-white tabular-nums notranslate">{formatPrice(itemsSubtotal)}</span>
                   </div>
 
                   <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                     <span>Biaya Layanan ({selectedMethod?.name?.split(" ")[0] || "Bayar"})</span>
-                    <span className="font-bold text-slate-900 dark:text-white tabular-nums">
-                      {paymentFee > 0 ? `Rp ${paymentFee.toLocaleString("id-ID")}` : "Gratis"}
+                    <span className="font-bold text-slate-900 dark:text-white tabular-nums notranslate">
+                      {paymentFee > 0 ? formatPrice(paymentFee) : "Gratis"}
                     </span>
                   </div>
 
                   {appliedDiscount > 0 && (
                     <div className="flex items-center justify-between text-[#00AA5B] font-bold">
                       <span>Diskon Promo</span>
-                      <span className="tabular-nums">- Rp {appliedDiscount.toLocaleString("id-ID")}</span>
+                      <span className="tabular-nums notranslate">- {formatPrice(appliedDiscount)}</span>
                     </div>
                   )}
 
@@ -1988,10 +1787,15 @@ function CheckoutContent() {
                       <p className="text-xs font-bold text-slate-900 dark:text-white">Total Tagihan</p>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400">Sudah termasuk PPN</p>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right notranslate">
                       <span className="text-xl font-black text-[#00AA5B] tabular-nums">
-                        Rp {grandTotal.toLocaleString("id-ID")}
+                        {formatPrice(grandTotal)}
                       </span>
+                      {currency.code !== "IDR" && (
+                        <p className="text-[10px] font-medium text-slate-400 tabular-nums mt-0.5">
+                          Ditagihkan Rp{grandTotal.toLocaleString("id-ID")}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -2062,11 +1866,16 @@ function CheckoutContent() {
           <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto bg-white dark:bg-[#141414]">
             {/* Total Amount Box */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#1C1C1C] border border-slate-200/80 dark:border-white/[0.08] flex items-center justify-between">
-              <div>
+              <div className="notranslate">
                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Total Tagihan</p>
                 <p className="text-2xl font-black text-[#00AA5B] tabular-nums">
-                  Rp {grandTotal.toLocaleString("id-ID")}
+                  {formatPrice(grandTotal)}
                 </p>
+                {currency.code !== "IDR" && (
+                  <p className="text-[11px] font-medium text-muted-foreground tabular-nums mt-0.5">
+                    Nominal bayar Xendit: Rp{grandTotal.toLocaleString("id-ID")}
+                  </p>
+                )}
               </div>
               <Button
                 variant="outline"

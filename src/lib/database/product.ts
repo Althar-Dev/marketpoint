@@ -271,6 +271,18 @@ export function generateProductIdFromTitle(title: string): string {
 }
 
 /**
+ * Fast product count for a shop (avoids loading all product rows, images, files, and license keys)
+ */
+export async function countProductsByShop(shopId: string): Promise<number> {
+  await ensureSchema();
+  const res = await query(
+    `SELECT COUNT(*)::int as count FROM products WHERE shop_id = $1`,
+    [shopId]
+  );
+  return Number(res.rows?.[0]?.count || 0);
+}
+
+/**
  * Create new digital product
  */
 export async function createProduct(input: CreateProductInput): Promise<DigitalProduct> {
@@ -331,40 +343,46 @@ export async function createProduct(input: CreateProductInput): Promise<DigitalP
     const prodRes = await client.query(productSql, productParams);
     const newProduct = prodRes.rows[0];
 
-    // Insert Images
-    const createdImages: ProductImage[] = [];
+    // Bulk Insert Images (1 query instead of N round-trips)
+    let createdImages: ProductImage[] = [];
     if (input.images && input.images.length > 0) {
-      for (let i = 0; i < input.images.length; i++) {
-        const imgUrl = input.images[i];
-        const isPrimary = i === 0;
-        const imgRes = await client.query(
-          `INSERT INTO product_images (product_id, image_url, is_primary, sort_order) VALUES ($1, $2, $3, $4) RETURNING id, image_url as "imageUrl", is_primary as "isPrimary"`,
-          [productId, imgUrl, isPrimary, i]
-        );
-        createdImages.push(imgRes.rows[0]);
-      }
+      const imgUrls = input.images;
+      const isPrimaries = input.images.map((_, i) => i === 0);
+      const sortOrders = input.images.map((_, i) => i);
+      const imgRes = await client.query(
+        `INSERT INTO product_images (product_id, image_url, is_primary, sort_order)
+         SELECT $1, u, p, s
+         FROM UNNEST($2::text[], $3::boolean[], $4::int[]) AS t(u, p, s)
+         RETURNING id, image_url as "imageUrl", is_primary as "isPrimary"`,
+        [productId, imgUrls, isPrimaries, sortOrders]
+      );
+      createdImages = imgRes.rows;
     }
 
-    // Insert Files (for REUSABLE or digital products)
-    const createdFiles: ProductFile[] = [];
+    // Bulk Insert Files (1 query instead of N round-trips)
+    let createdFiles: ProductFile[] = [];
     if (input.files && input.files.length > 0) {
-      for (const f of input.files) {
-        const fileRes = await client.query(
-          `INSERT INTO product_files (product_id, file_name, file_url, file_size, version) VALUES ($1, $2, $3, $4, $5) RETURNING id, file_name as "fileName", file_url as "fileUrl", file_size as "fileSize", version`,
-          [productId, f.fileName, f.fileUrl, f.fileSize || 0, f.version || "v1.0.0"]
-        );
-        createdFiles.push(fileRes.rows[0]);
-      }
+      const fileNames = input.files.map((f) => f.fileName);
+      const fileUrls = input.files.map((f) => f.fileUrl);
+      const fileSizes = input.files.map((f) => f.fileSize || 0);
+      const versions = input.files.map((f) => f.version || "v1.0.0");
+      const fileRes = await client.query(
+        `INSERT INTO product_files (product_id, file_name, file_url, file_size, version)
+         SELECT $1, fn, fu, fs, fv
+         FROM UNNEST($2::text[], $3::text[], $4::bigint[], $5::text[]) AS t(fn, fu, fs, fv)
+         RETURNING id, file_name as "fileName", file_url as "fileUrl", file_size as "fileSize", version`,
+        [productId, fileNames, fileUrls, fileSizes, versions]
+      );
+      createdFiles = fileRes.rows;
     }
 
-    // Insert License Keys / Single Use Account Lines
+    // Bulk Insert License Keys (1 query instead of N round-trips)
     if (stockType === "SINGLE_USE" && licenseKeys.length > 0) {
-      for (const key of licenseKeys) {
-        await client.query(
-          `INSERT INTO product_license_keys (product_id, license_key) VALUES ($1, $2)`,
-          [productId, key]
-        );
-      }
+      await client.query(
+        `INSERT INTO product_license_keys (product_id, license_key)
+         SELECT $1, k FROM UNNEST($2::text[]) AS t(k)`,
+        [productId, licenseKeys]
+      );
     }
 
     await client.query("COMMIT");
@@ -504,22 +522,30 @@ export async function updateProduct(input: UpdateProductInput): Promise<DigitalP
 
     if (input.images !== undefined) {
       await client.query("DELETE FROM product_images WHERE product_id = $1", [id]);
-      for (let i = 0; i < input.images.length; i++) {
-        const imgUrl = input.images[i];
-        const isPrimary = i === 0;
+      if (input.images.length > 0) {
+        const isPrimaries = input.images.map((_, i) => i === 0);
+        const sortOrders = input.images.map((_, i) => i);
         await client.query(
-          "INSERT INTO product_images (product_id, image_url, is_primary, sort_order) VALUES ($1, $2, $3, $4)",
-          [id, imgUrl, isPrimary, i]
+          `INSERT INTO product_images (product_id, image_url, is_primary, sort_order)
+           SELECT $1, u, p, s
+           FROM UNNEST($2::text[], $3::boolean[], $4::int[]) AS t(u, p, s)`,
+          [id, input.images, isPrimaries, sortOrders]
         );
       }
     }
 
     if (input.files !== undefined) {
       await client.query("DELETE FROM product_files WHERE product_id = $1", [id]);
-      for (const f of input.files) {
+      if (input.files.length > 0) {
+        const fileNames = input.files.map((f) => f.fileName);
+        const fileUrls = input.files.map((f) => f.fileUrl);
+        const fileSizes = input.files.map((f) => f.fileSize || 0);
+        const versions = input.files.map(() => "v1.0.0");
         await client.query(
-          "INSERT INTO product_files (product_id, file_name, file_url, file_size, version) VALUES ($1, $2, $3, $4, $5)",
-          [id, f.fileName, f.fileUrl, f.fileSize || 0, "v1.0.0"]
+          `INSERT INTO product_files (product_id, file_name, file_url, file_size, version)
+           SELECT $1, fn, fu, fs, fv
+           FROM UNNEST($2::text[], $3::text[], $4::bigint[], $5::text[]) AS t(fn, fu, fs, fv)`,
+          [id, fileNames, fileUrls, fileSizes, versions]
         );
       }
     }
@@ -527,10 +553,11 @@ export async function updateProduct(input: UpdateProductInput): Promise<DigitalP
     if (input.stockType === "SINGLE_USE" && input.licenseKeys !== undefined) {
       await client.query("DELETE FROM product_license_keys WHERE product_id = $1 AND is_used = FALSE", [id]);
       const cleanKeys = input.licenseKeys.map((k) => k.trim()).filter(Boolean);
-      for (const key of cleanKeys) {
+      if (cleanKeys.length > 0) {
         await client.query(
-          "INSERT INTO product_license_keys (product_id, license_key) VALUES ($1, $2)",
-          [id, key]
+          `INSERT INTO product_license_keys (product_id, license_key)
+           SELECT $1, k FROM UNNEST($2::text[]) AS t(k)`,
+          [id, cleanKeys]
         );
       }
       await client.query(

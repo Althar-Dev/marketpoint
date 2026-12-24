@@ -370,11 +370,6 @@ export function DesktopSettings({
         console.error("Gagal menyimpan tema:", err);
       }
     }
-    const themeName = theme === "system" ? "Sistem" : theme === "light" ? "Light Mode" : "Dark Mode";
-    toast({
-      title: "Tema Diperbarui",
-      description: `Tampilan aplikasi berhasil diubah ke ${themeName}.`,
-    });
   };
 
   // Dialog & Temp States for Biodata
