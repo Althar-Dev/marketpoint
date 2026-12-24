@@ -4,8 +4,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function ShopProfileSkeleton() {
   return (
-    <main className="flex-1 w-full bg-white dark:bg-[#0A0A0A] pt-4 lg:pt-24 pb-20 lg:pb-16">
-      <div className="max-w-screen-xl mx-auto px-4 sm:px-6 space-y-6">
+    <main className="flex-1 w-full bg-white dark:bg-[#0A0A0A] pt-[72px] md:pt-20 lg:pt-24 pb-24 lg:pb-16">
+      <div className="max-w-screen-xl mx-auto px-4 sm:px-6 space-y-5 sm:space-y-6">
         {/* 1. Shop Identity + Action Buttons Row */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">

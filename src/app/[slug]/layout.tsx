@@ -7,6 +7,7 @@ import {
   SITE_NAME,
   DEFAULT_OG_IMAGES,
   DEFAULT_OG_IMAGE_URL,
+  buildWhatsAppSafeOgImageUrl,
 } from "@/lib/seo";
 
 const RESERVED_SLUGS = new Set([
@@ -151,7 +152,7 @@ export async function generateMetadata({
 
   const shopLabel = shop.name || formatSlugLabel(slug) || "Toko";
   const canonicalUrl = `${SITE_URL}/${slug}`;
-  const ogImageUrl = toAbsoluteUrl(shop.logoUrl);
+  const ogImageUrl = buildWhatsAppSafeOgImageUrl(shop.logoUrl);
   const seoDescription = shop.description
     ? stripHtml(shop.description, 158)
     : `Belanja produk digital original, lisensi resmi, dan layanan instan dari ${shopLabel} di ${SITE_NAME} dengan proteksi transaksi escrow.`;
@@ -161,8 +162,8 @@ export async function generateMetadata({
         {
           url: ogImageUrl,
           secureUrl: ogImageUrl,
-          width: 1200,
-          height: 1200,
+          width: 640,
+          height: 640,
           alt: `Logo ${shopLabel}`,
         },
       ]

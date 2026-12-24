@@ -87,6 +87,7 @@ export function MobileOfficialChatSheet({
   const { toast } = useToast();
 
   const [isExpanded, setIsExpanded] = useState(false);
+  const [vvMetrics, setVvMetrics] = useState<{ height: number; offsetTop: number; keyboardOffset: number } | null>(null);
   const [supportStatus, setSupportStatus] = useState<"OPEN" | "CLOSED">("OPEN");
   const [buyerClearedAt, setBuyerClearedAt] = useState<any>(null);
   const [adminTypingAt, setAdminTypingAt] = useState<number | null>(null);
@@ -251,12 +252,41 @@ export function MobileOfficialChatSheet({
     return () => unsub();
   }, [open, user?.uid, db, metaLoaded, supportStatus, buyerClearedAt]);
 
+  // Track mobile virtual keyboard via visualViewport so header stays pinned
+  // and only the message area shrinks while input sits cleanly above keyboard
+  useEffect(() => {
+    if (!open || typeof window === "undefined") {
+      setVvMetrics(null);
+      return;
+    }
+
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const updateViewport = () => {
+      const keyboardOffset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      setVvMetrics({
+        height: Math.round(vv.height),
+        offsetTop: Math.round(vv.offsetTop),
+        keyboardOffset,
+      });
+    };
+
+    updateViewport();
+    vv.addEventListener("resize", updateViewport);
+    vv.addEventListener("scroll", updateViewport);
+    return () => {
+      vv.removeEventListener("resize", updateViewport);
+      vv.removeEventListener("scroll", updateViewport);
+    };
+  }, [open]);
+
   // Auto-scroll to latest message or typing bubble
   useEffect(() => {
     if (open) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages.length, open, isExpanded, isAdminTyping]);
+  }, [messages.length, open, isExpanded, isAdminTyping, vvMetrics?.height]);
 
   const handleSend = async (customText?: string) => {
     const text = (customText ?? inputText).trim();
@@ -353,14 +383,30 @@ export function MobileOfficialChatSheet({
 
   const isLoadingView = (!metaLoaded || loadingMessages) && messages.length === 0;
 
+  const sheetStyle: React.CSSProperties | undefined =
+    open && vvMetrics
+      ? isExpanded
+        ? {
+            top: `${vvMetrics.offsetTop}px`,
+            height: `${vvMetrics.height}px`,
+            maxHeight: `${vvMetrics.height}px`,
+            bottom: "auto",
+          }
+        : {
+            bottom: `${vvMetrics.keyboardOffset}px`,
+            maxHeight: `${Math.max(220, Math.min(vvMetrics.height - 16, Math.round(window.innerHeight * 0.82)))}px`,
+          }
+      : undefined;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Live Chat MarketPointID Official"
       aria-hidden={!open}
+      style={sheetStyle}
       className={cn(
-        "lg:hidden fixed inset-x-0 bottom-0 z-[46] bg-white dark:bg-[#141414] shadow-[0_-12px_40px_rgba(15,23,42,0.2)] transition-all duration-300 ease-out will-change-transform flex flex-col",
+        "lg:hidden fixed inset-x-0 bottom-0 z-[46] bg-white dark:bg-[#141414] shadow-[0_-12px_40px_rgba(15,23,42,0.2)] transition-transform duration-300 ease-out will-change-transform flex flex-col",
         isExpanded
           ? "top-0 h-[100dvh] max-h-[100dvh] rounded-none border-t-0"
           : "max-h-[82dvh] rounded-t-3xl border-t border-slate-200/80 dark:border-neutral-800",
@@ -444,7 +490,7 @@ export function MobileOfficialChatSheet({
       </div>
 
       {/* Chat Body */}
-      <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 space-y-3 min-h-[260px]">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3.5 space-y-3">
         {/* Official Welcome Card */}
         <div className="rounded-2xl bg-slate-50 dark:bg-[#1B1B1B] border border-slate-200/70 dark:border-neutral-800 p-3.5 text-[12.5px] text-slate-700 dark:text-neutral-200 leading-relaxed">
           Halo! Tim <span className="font-semibold text-slate-900 dark:text-white">MarketPointID Official</span> siap membantu kendala pembayaran, status pesanan, garansi produk, maupun pertanyaan lainnya.

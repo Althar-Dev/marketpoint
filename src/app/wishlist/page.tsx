@@ -13,6 +13,7 @@ import { DesktopAccountSidebar } from "@/components/desktop-account-sidebar";
 import { PromoPriceBadge } from "@/components/promo-price-badge";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useToast } from "@/hooks/use-toast";
+import { useCurrency } from "@/lib/locale-currency";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -205,6 +206,7 @@ export default function WishlistPage() {
   const db = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  const { formatPrice } = useCurrency();
   const isMobile = useIsMobile();
   const [mounted, setMounted] = useState(false);
 
@@ -655,13 +657,13 @@ export default function WishlistPage() {
                                     {product.title}
                                   </h3>
 
-                                  <div>
-                                    <p className="text-xs sm:text-sm font-bold text-slate-900">
-                                      Rp {(discountPrice || price).toLocaleString("id-ID")}
+                                  <div className="notranslate">
+                                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tabular-nums">
+                                      {formatPrice(discountPrice || price)}
                                     </p>
                                     {discountPrice && discountPrice < price && (
-                                      <p className="text-[10px] text-slate-400 line-through">
-                                        Rp {price.toLocaleString("id-ID")}
+                                      <p className="text-[10px] text-slate-400 line-through tabular-nums">
+                                        {formatPrice(price)}
                                       </p>
                                     )}
                                   </div>

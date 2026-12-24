@@ -9,6 +9,7 @@ import {
   SITE_NAME,
   DEFAULT_OG_IMAGE_URL,
   DEFAULT_OG_IMAGES,
+  buildWhatsAppSafeOgImageUrl,
 } from "@/lib/seo";
 
 function stripHtmlToPlainText(html: string = "", maxLen = 158): string {
@@ -82,7 +83,7 @@ export async function generateMetadata({
     product.images?.find((img) => img.isPrimary)?.imageUrl ||
     product.images?.[0]?.imageUrl ||
     DEFAULT_OG_IMAGE_URL;
-  const absoluteImageUrl = toAbsoluteImageUrl(primaryImage);
+  const ogImageUrl = buildWhatsAppSafeOgImageUrl(primaryImage);
 
   return {
     title: {
@@ -108,10 +109,10 @@ export async function generateMetadata({
       type: "website",
       images: [
         {
-          url: absoluteImageUrl,
-          secureUrl: absoluteImageUrl,
-          width: 1200,
-          height: 1200,
+          url: ogImageUrl,
+          secureUrl: ogImageUrl,
+          width: 640,
+          height: 640,
           alt: product.title,
         },
       ],
@@ -120,7 +121,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: `${product.title} (${formattedPrice}) | ${SITE_NAME}`,
       description: pageDescription,
-      images: [absoluteImageUrl],
+      images: [ogImageUrl],
     },
   };
 }

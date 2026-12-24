@@ -228,7 +228,7 @@ body:has([data-mobile-search-overlay="true"]) nav.pb-safe {
    ========================================================================== */
 
 /* Primary & Elevated Surfaces (Neutral Black/Charcoal, no blue tint) */
-html.dark :where(.bg-white, .sm\:bg-white, .md\:bg-white, .lg\:bg-white) {
+html.dark :where(.bg-white) {
   background-color: #0A0A0A;
 }
 html.dark :where(
@@ -237,11 +237,32 @@ html.dark :where(
 ) {
   background-color: #0A0A0A;
 }
-html.dark :where(
-  .bg-white.rounded-xl, .bg-white.rounded-2xl, .bg-white.rounded-lg,
-  .md\:bg-white.md\:rounded-2xl, .sm\:bg-white.sm\:rounded-2xl
-) {
+html.dark :where(.bg-white.rounded-xl, .bg-white.rounded-2xl, .bg-white.rounded-lg) {
   background-color: #141414;
+}
+@media (min-width: 640px) {
+  html.dark :where(.sm\:bg-white) {
+    background-color: #0A0A0A;
+  }
+  html.dark :where(.sm\:bg-white.sm\:rounded-2xl, .sm\:bg-white.sm\:rounded-xl) {
+    background-color: #141414;
+  }
+}
+@media (min-width: 768px) {
+  html.dark :where(.md\:bg-white) {
+    background-color: #0A0A0A;
+  }
+  html.dark :where(.md\:bg-white.md\:rounded-2xl, .md\:bg-white.md\:rounded-xl) {
+    background-color: #141414;
+  }
+}
+@media (min-width: 1024px) {
+  html.dark :where(.lg\:bg-white) {
+    background-color: #0A0A0A;
+  }
+  html.dark :where(.lg\:bg-white.lg\:rounded-2xl, .lg\:bg-white.lg\:rounded-xl) {
+    background-color: #141414;
+  }
 }
 html.dark :where(.bg-white\/95, .bg-white\/90) {
   background-color: rgba(10, 10, 10, 0.94);

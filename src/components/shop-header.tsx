@@ -276,20 +276,20 @@ export function ShopHeader({ shopName, shopSlug, isVerified, isOfficial }: ShopH
           {shopName ? (
             <div className="flex-1 min-w-0 px-1 flex flex-col justify-center">
               <div className="flex items-center gap-1 min-w-0">
-                <h2 className="text-xs sm:text-sm font-bold text-slate-900 truncate">{shopName}</h2>
+                <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">{shopName}</h2>
+                {isVerified && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src="/assets/badge/verified.png?v=3"
+                    alt="Verified Store"
+                    className="h-3.5 sm:h-4 w-auto object-contain shrink-0"
+                  />
+                )}
                 {isOfficial && (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src="/assets/badge/officials.png"
                     alt="Official Store"
-                    className="h-3.5 sm:h-4 w-auto object-contain shrink-0"
-                  />
-                )}
-                {!isOfficial && isVerified && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src="/assets/badge/verified.png?v=3"
-                    alt="Verified Store"
                     className="h-3.5 sm:h-4 w-auto object-contain shrink-0"
                   />
                 )}
