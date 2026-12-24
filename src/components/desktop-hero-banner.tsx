@@ -19,6 +19,7 @@ interface BannerProduct {
   shopIsOfficial?: boolean;
   shopIsVerified?: boolean;
   flashSalePrice?: number;
+  flashSaleVariant?: string | null;
 }
 
 interface DesktopHeroBannerProps {
@@ -31,6 +32,7 @@ interface MiniCardItem {
   id: string;
   title: string;
   subtitle?: string;
+  variantBadge?: string;
   priceLabel: string;
   href: string;
   imageUrl?: string;
@@ -60,10 +62,14 @@ export function DesktopHeroBanner({
 
   const mapToMiniCard = (p: BannerProduct): MiniCardItem => {
     const rawPrice = Number(p.flashSalePrice || p.price || 0);
-    const href = `/${p.shopSlug || "marketpoint"}/${p.slug || p.id}`;
+    const baseHref = `/${p.shopSlug || "marketpoint"}/${p.slug || p.id}`;
+    const href = p.flashSaleVariant
+      ? `${baseHref}?variant=${encodeURIComponent(p.flashSaleVariant)}`
+      : baseHref;
     return {
-      id: String(p.id),
+      id: `${String(p.id)}${p.flashSaleVariant ? `-${p.flashSaleVariant}` : ""}`,
       title: p.title,
+      variantBadge: p.flashSaleVariant || undefined,
       priceLabel: formatPrice(rawPrice),
       href,
       imageUrl: p.images?.[0]?.imageUrl || "/assets/img/icon.png",
@@ -257,7 +263,7 @@ export function DesktopHeroBanner({
       onTouchEnd={handleTouchEnd}
     >
       {/* True Infinite Horizontal Sliding Carousel Viewport (Mobile + Desktop) */}
-      <div className="relative w-full h-[142px] md:h-[182px] rounded-none md:rounded-2xl overflow-hidden shadow-none md:shadow-sm">
+      <div className="relative w-full h-[142px] md:h-[224px] xl:h-[236px] rounded-none md:rounded-2xl overflow-hidden shadow-none md:shadow-sm">
         <div
           onTransitionEnd={handleTransitionEnd}
           className={cn(
@@ -292,18 +298,18 @@ export function DesktopHeroBanner({
                 {/* Left: Mascot + Headline + CTA (+ Mobile Compact Product Card) */}
                 <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
                   {/* Mascot (scaled up inside tight box to cancel transparent PNG padding) */}
-                  <div className="relative w-[78px] h-[98px] sm:w-[92px] sm:h-[112px] md:w-[112px] lg:w-[126px] md:h-[146px] -ml-1 -mt-4 md:mt-0 md:ml-0 shrink-0 select-none overflow-visible">
+                  <div className="relative w-[78px] h-[98px] sm:w-[92px] sm:h-[112px] md:w-[144px] md:h-[178px] lg:w-[162px] lg:h-[194px] xl:w-[172px] xl:h-[204px] -ml-1 -mt-4 md:mt-0 md:ml-0 shrink-0 select-none overflow-visible">
                     <Image
                       src={slide.mascot}
                       alt="MarketPoint Mascot"
                       fill
-                      className="object-contain scale-[1.32] md:scale-[1.12] transition-transform duration-300 group-hover/banner:scale-[1.18] drop-shadow-[0_10px_18px_rgba(0,0,0,0.28)]"
+                      className="object-contain scale-[1.32] md:scale-[1.18] transition-transform duration-300 group-hover/banner:scale-[1.24] drop-shadow-[0_10px_18px_rgba(0,0,0,0.28)]"
                       priority={slideIdx === 0 || slideIdx === 1}
                     />
                   </div>
 
                   {/* Copy + CTA */}
-                  <div className="min-w-0 flex-1 space-y-1.5 md:space-y-2.5">
+                  <div className="min-w-0 flex-1 space-y-1.5 md:space-y-2.5 md:-mt-7 lg:-mt-9">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1 space-y-0.5 md:space-y-1">
                         <h2 className="text-[12.5px] sm:text-[15px] md:text-lg lg:text-[22px] font-extrabold text-white tracking-tight leading-tight line-clamp-1">
@@ -343,15 +349,15 @@ export function DesktopHeroBanner({
                             key={`mobile-${slide.id}-${card.id}`}
                             href={card.href}
                             className={cn(
-                              "h-[64px] px-2 rounded-xl bg-white dark:bg-[#141414] border border-white/60 dark:border-white/10 shadow-sm flex items-center gap-2 overflow-hidden shrink-0 active:scale-[0.98] transition-transform",
-                              slide.cards.length === 1 ? "flex-1 min-w-0" : "w-[152px] sm:w-[174px]"
+                              "h-[64px] rounded-xl bg-white dark:bg-[#141414] border-0 dark:border dark:border-white/10 shadow-sm flex items-stretch overflow-hidden shrink-0 active:scale-[0.98] transition-transform",
+                              slide.cards.length === 1 ? "flex-1 min-w-0" : "w-[158px] sm:w-[178px]"
                             )}
                           >
                             <div
                               className={cn(
-                                "relative w-11 h-11 rounded-lg overflow-hidden shrink-0 flex items-center justify-center",
+                                "relative w-[64px] h-full overflow-hidden shrink-0 flex items-center justify-center",
                                 card.isIconImage
-                                  ? "bg-slate-50 dark:bg-neutral-800/80 p-1.5"
+                                  ? "bg-slate-50 dark:bg-neutral-800/80 p-2.5"
                                   : "bg-slate-100 dark:bg-neutral-800"
                               )}
                             >
@@ -375,7 +381,7 @@ export function DesktopHeroBanner({
                                 <Gamepad2 className="w-4 h-4 text-[#00AA5B]" />
                               )}
                             </div>
-                            <div className="min-w-0 flex-1">
+                            <div className="min-w-0 flex-1 flex flex-col justify-center px-2 py-1">
                               <p
                                 className={cn(
                                   "text-[10.5px] font-bold text-slate-900 dark:text-white leading-tight",
@@ -400,71 +406,105 @@ export function DesktopHeroBanner({
                   </div>
                 </div>
 
-                {/* Right: 3 Clickable Live Product Cards */}
+                {/* Right: 3 Clickable Live Product Cards (Horizontal for Top Up, Vertical for Products) */}
                 {slide.cards.length > 0 && (
-                  <div className="hidden lg:grid grid-cols-3 gap-2.5 shrink-0 w-[560px] xl:w-[600px]">
-                    {slide.cards.map((card) => (
-                      <Link
-                        key={`${slide.id}-${card.id}`}
-                        href={card.href}
-                        className="group/card flex items-center gap-2.5 p-2.5 h-[88px] rounded-2xl bg-white dark:bg-[#141414] border border-white/60 dark:border-white/10 shadow-[0_6px_20px_rgba(0,0,0,0.16)] hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.22)] transition-all duration-200 overflow-hidden"
-                      >
-                        <div
-                          className={cn(
-                            "relative w-14 h-14 rounded-xl overflow-hidden shrink-0 flex items-center justify-center",
-                            card.isIconImage
-                              ? "bg-slate-50 dark:bg-neutral-800/80 p-2"
-                              : "bg-slate-100 dark:bg-neutral-800"
-                          )}
+                  slide.id === "slide-topup" ? (
+                    <div className="hidden lg:grid grid-cols-3 gap-2.5 shrink-0 w-[560px] xl:w-[600px]">
+                      {slide.cards.map((card) => (
+                        <Link
+                          key={`${slide.id}-${card.id}`}
+                          href={card.href}
+                          className="group/card flex items-center gap-2.5 p-2.5 h-[88px] rounded-2xl bg-white dark:bg-[#141414] border border-white/60 dark:border-white/10 shadow-[0_6px_20px_rgba(0,0,0,0.16)] hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.22)] transition-all duration-200 overflow-hidden"
                         >
-                          {card.imageUrl ? (
-                            card.isIconImage ? (
+                          <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 flex items-center justify-center bg-slate-50 dark:bg-neutral-800/80 p-2">
+                            {card.imageUrl ? (
                               /* eslint-disable-next-line @next/next/no-img-element */
                               <img
                                 src={card.imageUrl}
                                 alt={card.title}
                                 className="w-full h-full object-contain transition-transform duration-300 group-hover/card:scale-110"
                               />
+                            ) : card.icon === "game" ? (
+                              <Gamepad2 className="w-6 h-6 text-[#00AA5B]" />
+                            ) : card.icon === "pulsa" ? (
+                              <Smartphone className="w-6 h-6 text-blue-500" />
                             ) : (
+                              <Wallet className="w-6 h-6 text-amber-500" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <p className="text-[11.5px] font-semibold text-slate-700 dark:text-neutral-200 group-hover/card:text-[#00AA5B] transition-colors leading-snug line-clamp-1">
+                              {card.title}
+                            </p>
+                            {card.subtitle && (
+                              <p className="text-[10.5px] font-medium text-slate-400 dark:text-neutral-400 leading-tight truncate">
+                                {card.subtitle}
+                              </p>
+                            )}
+                            <p className="text-[11px] text-slate-500 dark:text-neutral-400 leading-none pt-0.5 truncate notranslate">
+                              mulai{" "}
+                              <span className="font-extrabold text-slate-900 dark:text-white text-xs tabular-nums">
+                                {card.priceLabel}
+                              </span>
+                            </p>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="hidden lg:grid grid-cols-3 gap-2.5 shrink-0 w-[408px] xl:w-[444px]">
+                      {slide.cards.map((card) => (
+                        <Link
+                          key={`${slide.id}-${card.id}`}
+                          href={card.href}
+                          className="group/card flex flex-col rounded-2xl bg-white dark:bg-[#141414] border-0 dark:border dark:border-white/10 shadow-[0_6px_20px_rgba(0,0,0,0.16)] hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.22)] transition-all duration-200 overflow-hidden"
+                        >
+                          <div className="relative w-full aspect-square overflow-hidden shrink-0 flex items-center justify-center bg-slate-100 dark:bg-neutral-800">
+                            {card.imageUrl ? (
                               <Image
                                 src={card.imageUrl}
                                 alt={card.title}
                                 fill
                                 className="object-cover transition-transform duration-300 group-hover/card:scale-105"
                               />
-                            )
-                          ) : card.icon === "game" ? (
-                            <Gamepad2 className="w-6 h-6 text-[#00AA5B]" />
-                          ) : card.icon === "pulsa" ? (
-                            <Smartphone className="w-6 h-6 text-blue-500" />
-                          ) : (
-                            <Wallet className="w-6 h-6 text-amber-500" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <p
-                            className={cn(
-                              "text-[11.5px] font-semibold text-slate-700 dark:text-neutral-200 group-hover/card:text-[#00AA5B] transition-colors leading-snug",
-                              card.subtitle ? "line-clamp-1" : "line-clamp-2"
+                            ) : (
+                              <Gamepad2 className="w-7 h-7 text-[#00AA5B]" />
                             )}
-                          >
-                            {card.title}
-                          </p>
-                          {card.subtitle && (
-                            <p className="text-[10.5px] font-medium text-slate-400 dark:text-neutral-400 leading-tight truncate">
-                              {card.subtitle}
+                            {card.variantBadge && (
+                              <div className="absolute inset-x-1.5 bottom-1.5 z-10 pointer-events-none flex">
+                                <span className="inline-block max-w-full truncate rounded-md bg-black/70 backdrop-blur-[3px] px-1.5 py-[2.5px] text-[9px] font-semibold text-white leading-none shadow-xs border border-white/15">
+                                  {card.variantBadge}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1 flex flex-col justify-center px-2.5 py-1.5 space-y-0.5">
+                            <p className="text-[11px] font-semibold text-slate-800 dark:text-neutral-100 group-hover/card:text-[#00AA5B] transition-colors leading-tight truncate">
+                              {card.title}
                             </p>
-                          )}
-                          <p className="text-[11px] text-slate-500 dark:text-neutral-400 leading-none pt-0.5 truncate notranslate">
-                            mulai{" "}
-                            <span className="font-extrabold text-slate-900 dark:text-white text-xs tabular-nums">
-                              {card.priceLabel}
-                            </span>
-                          </p>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
+                            {card.subtitle && (
+                              <p className="text-[9.5px] font-medium text-slate-400 dark:text-neutral-400 leading-tight truncate">
+                                {card.subtitle}
+                              </p>
+                            )}
+                            <p className="text-[10.5px] text-slate-500 dark:text-neutral-400 leading-tight truncate notranslate">
+                              {!card.variantBadge && "mulai "}
+                              <span
+                                className={cn(
+                                  "font-extrabold text-[11.5px] tabular-nums",
+                                  card.variantBadge
+                                    ? "text-[#FF385C] dark:text-[#FF6B86]"
+                                    : "text-slate-900 dark:text-white"
+                                )}
+                              >
+                                {card.priceLabel}
+                              </span>
+                            </p>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  )
                 )}
               </div>
             </div>

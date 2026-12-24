@@ -5,10 +5,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronRight, Clock } from "lucide-react";
 import { CouponPriceIcon } from "@/components/promo-price-badge";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface FlashSaleEntry {
   product: any;
   flashSale: {
+    variantName?: string | null;
     discountPrice: number;
     originalPrice: number;
     discountPercentage: number;
@@ -39,12 +41,56 @@ function FlashSalePillTimer({ endTimeMs }: { endTimeMs: number }) {
   );
 }
 
+export function MobileFlashSaleSkeleton() {
+  return (
+    <section className="md:hidden px-3.5 pt-2 pb-1 bg-white dark:bg-[#0A0A0A]">
+      <div className="rounded-2xl overflow-hidden bg-slate-100/90 dark:bg-[#171717] border border-slate-200/70 dark:border-neutral-800 p-3 space-y-2.5">
+        {/* Header Row */}
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-4 w-24 rounded-md" />
+            <Skeleton className="h-3.5 w-14 rounded-md" />
+          </div>
+          <Skeleton className="w-7 h-7 rounded-full shrink-0" />
+        </div>
+
+        {/* Inner Ticket Sub-Banner */}
+        <div className="rounded-xl bg-white dark:bg-[#1F1F1F] px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="space-y-1.5 flex-1">
+            <Skeleton className="h-3 w-24 rounded" />
+            <Skeleton className="h-2.5 w-28 rounded" />
+          </div>
+          <Skeleton className="h-6 w-24 rounded-full shrink-0" />
+        </div>
+
+        {/* 3-Column Product Cards */}
+        <div className="grid grid-cols-3 gap-2">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="rounded-xl bg-white dark:bg-[#1F1F1F] overflow-hidden flex flex-col"
+            >
+              <Skeleton className="aspect-square w-full rounded-none" />
+              <div className="p-1.5 space-y-1">
+                <Skeleton className="h-3 w-4/5 rounded" />
+                <Skeleton className="h-2.5 w-3/5 rounded" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function MobileFlashSaleSection({
   items,
   soonestEndMs,
+  isLoading = false,
 }: {
   items: FlashSaleEntry[];
   soonestEndMs: number | null;
+  isLoading?: boolean;
 }) {
   const displayItems = useMemo(() => items.slice(0, 6), [items]);
 
@@ -63,7 +109,9 @@ export function MobileFlashSaleSection({
     return { maxDiscount: maxD, maxSaving: maxS };
   }, [items]);
 
-  if (displayItems.length === 0) return null;
+  if (displayItems.length === 0) {
+    return isLoading ? <MobileFlashSaleSkeleton /> : null;
+  }
 
   const formattedSaving =
     maxSaving >= 1000 && maxSaving % 1000 === 0
@@ -136,11 +184,14 @@ export function MobileFlashSaleSection({
               product.images && product.images.length > 0
                 ? product.images[0].imageUrl
                 : "https://cdn.marketpoint.id/marketpointid.png";
-            const href = `/${product.shopSlug || "marketpoint"}/${product.slug || product.id}`;
+            const baseHref = `/${product.shopSlug || "marketpoint"}/${product.slug || product.id}`;
+            const href = flashSale.variantName
+              ? `${baseHref}?variant=${encodeURIComponent(flashSale.variantName)}`
+              : baseHref;
 
             return (
               <Link
-                key={product.id}
+                key={`${product.id}-${flashSale.variantName || "all"}`}
                 href={href}
                 className="relative rounded-xl bg-white flex flex-col shadow-2xs active:scale-[0.98] transition-transform"
               >
@@ -168,6 +219,13 @@ export function MobileFlashSaleSection({
                     className="object-cover"
                     sizes="(max-width: 768px) 33vw, 120px"
                   />
+                  {flashSale.variantName && (
+                    <div className="absolute inset-x-1.5 bottom-1.5 z-10 pointer-events-none flex">
+                      <span className="inline-block max-w-full truncate rounded-md bg-black/70 backdrop-blur-[3px] px-1.5 py-[3px] text-[9px] font-semibold text-white leading-none shadow-xs border border-white/15">
+                        {flashSale.variantName}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="p-1.5 space-y-0.5 rounded-b-xl bg-white">

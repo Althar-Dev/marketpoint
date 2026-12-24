@@ -293,7 +293,18 @@ export default function ProductDetailPage() {
       if (res.ok && data.product) {
         setProduct(data.product);
         if (data.product.attributes?.variants && data.product.attributes.variants.length > 0) {
-          setSelectedVariant(data.product.attributes.variants[0]);
+          const urlVariant =
+            typeof window !== "undefined"
+              ? new URLSearchParams(window.location.search).get("variant")
+              : null;
+          const matchedVariant = urlVariant
+            ? data.product.attributes.variants.find(
+                (v: any) =>
+                  String(v?.name || "").trim().toLowerCase() ===
+                  urlVariant.trim().toLowerCase()
+              )
+            : null;
+          setSelectedVariant(matchedVariant || data.product.attributes.variants[0]);
         }
       } else {
         toast({
@@ -1761,9 +1772,20 @@ export default function ProductDetailPage() {
                                   Pembeli Terverifikasi
                                 </Badge>
                               </div>
-                              <p className="text-[10.5px] text-muted-foreground font-medium mt-0.5">
-                                {formatDate(review.createdAt)}
-                              </p>
+                              <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[10.5px] text-muted-foreground font-medium mt-0.5">
+                                <span>{formatDate(review.createdAt)}</span>
+                                {review.variantName && (
+                                  <>
+                                    <span aria-hidden="true">•</span>
+                                    <span>
+                                      Varian:{" "}
+                                      <span className="text-[#212121] dark:text-neutral-200 font-semibold">
+                                        {review.variantName}
+                                      </span>
+                                    </span>
+                                  </>
+                                )}
+                              </div>
                             </div>
                           </div>
 

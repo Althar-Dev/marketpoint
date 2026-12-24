@@ -65,7 +65,7 @@ import { PromoPriceBadge } from "@/components/promo-price-badge";
 import { ProductCard } from "@/components/product-card";
 import { ProductGrid } from "@/components/product-grid";
 import { MobileHomeQuickBar } from "@/components/mobile-home-quick-bar";
-import { MobileFlashSaleSection } from "@/components/mobile-flash-sale-section";
+import { MobileFlashSaleSection, MobileFlashSaleSkeleton } from "@/components/mobile-flash-sale-section";
 import { DesktopHeroBanner } from "@/components/desktop-hero-banner";
 
 const BANNERS = [
@@ -314,12 +314,49 @@ export default function MarketPage() {
     return (
       <div className="min-h-screen bg-white dark:bg-[#0A0A0A] text-foreground flex flex-col">
         <div className="sr-only">
-          <h1>MarketPointID - Marketplace Produk Digital Terpercaya di Indonesia</h1>
+          <h1>MarketPointID - Marketplace Produk Digital Indonesia</h1>
           <p>
-            Platform marketplace produk digital terpercaya di Indonesia. Beli software original,
-            lisensi lifetime, source code aplikasi, hosting VPS, akun premium, dan voucher digital
-            dengan transaksi instan, aman, dan proteksi escrow.
+            MarketPointID adalah platform marketplace produk digital terpercaya di Indonesia yang
+            menghubungkan pembeli dengan penjual terverifikasi dan Official Store. Temukan beragam
+            software original, lisensi resmi lifetime, source code aplikasi siap pakai, server
+            hosting VPS, template desain, akun premium, hingga voucher digital dengan harga
+            kompetitif dan proses transaksi yang cepat serta aman.
           </p>
+
+          <h2>Mengapa Belanja Produk Digital di MarketPointID?</h2>
+          <p>
+            Setiap transaksi di MarketPointID dilindungi sistem pembayaran escrow otomatis, sehingga
+            dana pembeli tetap aman hingga produk digital diterima dan diverifikasi sesuai deskripsi.
+            Kami mendukung berbagai metode pembayaran lokal Indonesia mulai dari QRIS, transfer bank
+            virtual account BCA, Mandiri, BRI, BNI, hingga saldo e-wallet OVO dan GoPay.
+          </p>
+          <p>
+            Seluruh pesanan produk digital dan top up diproses secara instan 24/7 oleh sistem
+            otomatis kami. Jika Anda membutuhkan bantuan, tim layanan pelanggan resmi MarketPointID
+            siap membantu melalui fitur live chat support langsung di dalam platform.
+          </p>
+
+          <h2>Kategori Produk Digital &amp; Layanan Unggulan</h2>
+          <h3>Software Original, Lisensi Resmi &amp; Source Code Aplikasi</h3>
+          <p>
+            Dapatkan lisensi software produktivitas, sistem operasi, antivirus resmi, serta berbagai
+            source code website, bot Telegram, bot WhatsApp, dan aplikasi mobile buatan developer
+            lokal berpengalaman untuk mempercepat pengembangan bisnis digital Anda.
+          </p>
+
+          <h3>Top Up Game, Pulsa, Paket Data &amp; Saldo E-Wallet Instan</h3>
+          <p>
+            Nikmati layanan top up game populer, isi ulang pulsa semua operator, paket data
+            internet, token listrik, dan saldo dompet digital dengan harga hemat langsung dari
+            server otomatis tanpa biaya tersembunyi.
+          </p>
+
+          <h3>Promo Flash Sale, Voucher Toko &amp; Official Store</h3>
+          <p>
+            Manfaatkan promo Flash Sale harian dengan diskon menarik dan klaim berbagai voucher
+            potongan harga langsung dari merchant resmi serta penjual terverifikasi di MarketPointID.
+          </p>
+
           <nav aria-label="Navigasi utama">
             <a href="/deals">Flash Sale &amp; Promo Deals</a>
             <a href="/official">Official Store MarketPointID</a>
@@ -328,6 +365,29 @@ export default function MarketPage() {
             <a href="/about">Tentang MarketPointID</a>
             <a href="/blog">Blog &amp; Panduan Produk Digital</a>
           </nav>
+
+          <div aria-label="Media sosial dan bagikan">
+            <a href="https://instagram.com/starvale.id" target="_blank" rel="noopener noreferrer">
+              Instagram Resmi MarketPointID
+            </a>
+            <a href="https://wa.me/6285658286012" target="_blank" rel="noopener noreferrer">
+              WhatsApp Resmi MarketPointID
+            </a>
+            <a
+              href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fmarketpoint.id%2F"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Bagikan MarketPointID di Facebook
+            </a>
+            <a
+              href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fmarketpoint.id%2F&text=MarketPointID%20-%20Marketplace%20Produk%20Digital%20Indonesia"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Bagikan MarketPointID di X
+            </a>
+          </div>
         </div>
 
         {/* Header Skeleton */}
@@ -388,6 +448,9 @@ export default function MarketPage() {
             ))}
           </div>
 
+          {/* 3b. Mobile Flash Sale Promo Card Skeleton */}
+          <MobileFlashSaleSkeleton />
+
           {/* 4. Tokopedia-style Section Divider */}
           <div className="w-full pt-2 pb-3">
             <div className="w-full h-[6px] bg-[#F2F4F7] dark:bg-white/[0.06]" />
@@ -425,9 +488,9 @@ export default function MarketPage() {
 
         {/* Desktop Skeleton Layout (Matches Desktop Home 1:1) */}
         <main className="hidden md:block flex-1 w-full pt-[104px] pb-16">
-          {/* 1. Desktop 182px Hero Banner */}
+          {/* 1. Desktop Hero Banner */}
           <div className="py-4 px-12 lg:px-20 max-w-screen-2xl mx-auto w-full">
-            <Skeleton className="h-[182px] w-full rounded-2xl" />
+            <Skeleton className="h-[224px] xl:h-[236px] w-full rounded-2xl" />
           </div>
 
           {/* 2. Kategori Populer & Top Up Card */}
@@ -496,7 +559,7 @@ export default function MarketPage() {
   return (
     <div className="min-h-screen bg-white text-foreground selection:bg-primary/10 selection:text-primary flex flex-col">
       <h1 className="sr-only">
-        MarketPointID - Marketplace Produk Digital Terpercaya di Indonesia
+        MarketPointID - Marketplace Produk Digital Indonesia
       </h1>
       <MarketHeader />
 
@@ -508,6 +571,7 @@ export default function MarketPage() {
             flashSaleProducts={activeFlashSales.map((fs) => ({
               ...fs.product,
               flashSalePrice: fs.flashSale?.discountPrice,
+              flashSaleVariant: fs.flashSale?.variantName || null,
             }))}
             enabledSlides={desktopBannerConfig}
           />
@@ -547,6 +611,7 @@ export default function MarketPage() {
         <MobileFlashSaleSection
           items={activeFlashSales}
           soonestEndMs={soonestFlashSaleEnd}
+          isLoading={isLoadingProducts}
         />
 
         {/* Section: Popular Category & Top Up Widget */}

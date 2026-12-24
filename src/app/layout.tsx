@@ -28,10 +28,10 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'MarketPointID - Marketplace Produk Digital Terpercaya di Indonesia',
+    default: 'MarketPointID - Marketplace Produk Digital Indonesia',
     template: '%s | MarketPointID',
   },
-  description: 'Platform marketplace produk digital terpercaya di Indonesia. Beli software original, lisensi lifetime, source code aplikasi, hosting VPS, dan voucher digital dengan transaksi instan dan aman.',
+  description: 'Marketplace produk digital terpercaya di Indonesia. Beli software original, source code, VPS, dan top up instan dengan garansi escrow aman.',
   applicationName: SITE_NAME,
   appleWebApp: {
     capable: true,

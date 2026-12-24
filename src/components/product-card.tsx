@@ -175,7 +175,11 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
   const isVerified = Boolean(product.shopIsVerified);
   const isOfficial = Boolean(product.shopIsOfficial);
 
-  const href = `/${product.shopSlug || "marketpoint"}/${product.slug || product.id}`;
+  const flashSaleVariantName = isFlashSale ? flashSaleInfo?.variantName || null : null;
+  const baseHref = `/${product.shopSlug || "marketpoint"}/${product.slug || product.id}`;
+  const href = flashSaleVariantName
+    ? `${baseHref}?variant=${encodeURIComponent(flashSaleVariantName)}`
+    : baseHref;
 
   const handleMenuOpenChange = async (open: boolean) => {
     if (!open || checkedWishlist || !user || !db) return;
@@ -324,15 +328,24 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
               />
             </div>
           )}
+
+          {/* Flash Sale specific variant pill overlay */}
+          {flashSaleVariantName && (
+            <div className="absolute inset-x-1.5 bottom-1.5 z-10 pointer-events-none flex">
+              <span className="inline-block max-w-full truncate rounded-md bg-black/70 backdrop-blur-[3px] px-1.5 py-[3px] text-[9.5px] font-semibold text-white leading-none shadow-xs border border-white/15">
+                {flashSaleVariantName}
+              </span>
+            </div>
+          )}
         </Link>
 
         {/* ── Info ──────────────────────────────────────────────── */}
         <div className="p-2 sm:p-2.5 md:p-3 gap-1 flex flex-col sm:flex-1">
           <Link href={href} className="space-y-1 block">
             {/* Title */}
-            <h4 className="text-xs sm:text-[13px] font-medium text-foreground line-clamp-2 sm:line-clamp-1 break-words [overflow-wrap:anywhere] leading-snug group-hover:text-[#00AA5B] transition-colors">
+            <h3 className="text-xs sm:text-[13px] font-medium text-foreground line-clamp-2 sm:line-clamp-1 break-words [overflow-wrap:anywhere] leading-snug group-hover:text-[#00AA5B] transition-colors">
               {product.title}
-            </h4>
+            </h3>
 
             {/* Price */}
             <div className="flex flex-col gap-1">

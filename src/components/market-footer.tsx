@@ -31,10 +31,26 @@ export function MarketFooter() {
   };
 
   const socials = [
-    { icon: "mdi:facebook", href: "#" },
-    { icon: "mdi:twitter", href: "#" },
-    { icon: "mdi:instagram", href: "https://instagram.com/starvale.id" },
-    { icon: "mdi:linkedin", href: "#" },
+    {
+      icon: "mdi:instagram",
+      label: "Instagram MarketPointID",
+      href: "https://instagram.com/starvale.id",
+    },
+    {
+      icon: "mdi:whatsapp",
+      label: "WhatsApp MarketPointID",
+      href: "https://wa.me/6285658286012",
+    },
+    {
+      icon: "mdi:facebook",
+      label: "Bagikan di Facebook",
+      href: "https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fmarketpoint.id%2F",
+    },
+    {
+      icon: "mdi:twitter",
+      label: "Bagikan di X",
+      href: "https://twitter.com/intent/tweet?url=https%3A%2F%2Fmarketpoint.id%2F&text=MarketPointID%20-%20Marketplace%20Produk%20Digital%20Indonesia",
+    },
   ];
 
   const paymentMethods = [
@@ -60,7 +76,7 @@ export function MarketFooter() {
         <nav aria-label="Navigasi Utama MarketPointID" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-10 mb-16">
           {/* Column 1: Beli */}
           <div className="space-y-4">
-            <h4 className="font-bold text-sm text-foreground">Beli</h4>
+            <p className="font-bold text-sm text-foreground">Beli</p>
             <ul className="space-y-2">
               {footerLinks.beli.map((link) => (
                 <li key={link.label}>
@@ -72,7 +88,7 @@ export function MarketFooter() {
 
           {/* Column 2: Jual */}
           <div className="space-y-4">
-            <h4 className="font-bold text-sm text-foreground">Jual</h4>
+            <p className="font-bold text-sm text-foreground">Jual</p>
             <ul className="space-y-2">
               {footerLinks.jual.map((link) => (
                 <li key={link.label}>
@@ -84,7 +100,7 @@ export function MarketFooter() {
 
           {/* Column 3: Bantuan */}
           <div className="space-y-4">
-            <h4 className="font-bold text-sm text-foreground">Bantuan & Panduan</h4>
+            <p className="font-bold text-sm text-foreground">Bantuan & Panduan</p>
             <ul className="space-y-2">
               {footerLinks.bantuan.map((link) => (
                 <li key={link.label}>
@@ -96,7 +112,7 @@ export function MarketFooter() {
 
           {/* Column 4: Market Info */}
           <div className="space-y-4">
-            <h4 className="font-bold text-sm text-foreground">MarketPointID</h4>
+            <p className="font-bold text-sm text-foreground">MarketPointID</p>
             <ul className="space-y-2">
               {footerLinks.market.map((link) => (
                 <li key={link.label}>
@@ -109,10 +125,17 @@ export function MarketFooter() {
           {/* Column 5: Branding & App */}
           <div className="col-span-2 md:col-span-3 lg:col-span-1 space-y-6">
             <div className="space-y-4">
-              <h4 className="font-bold text-sm text-foreground">Ikuti Kami</h4>
+              <p className="font-bold text-sm text-foreground">Ikuti Kami</p>
               <div className="flex gap-3">
                 {socials.map((social, i) => (
-                  <a key={i} href={social.href} className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground hover:bg-[#00AA5B] hover:text-white transition-all">
+                  <a
+                    key={i}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={social.label}
+                    className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground hover:bg-[#00AA5B] hover:text-white transition-all"
+                  >
                     <Icon icon={social.icon} className="w-4 h-4" />
                   </a>
                 ))}
@@ -120,7 +143,7 @@ export function MarketFooter() {
             </div>
 
             <div className="space-y-4">
-              <h4 className="font-bold text-sm text-foreground">Unduh Aplikasi</h4>
+              <p className="font-bold text-sm text-foreground">Unduh Aplikasi</p>
               <div className="flex flex-col gap-2 items-start">
                 <button className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-white hover:bg-muted transition-all w-fit min-w-[135px]">
                   <Icon icon="logos:google-play-icon" className="w-4 h-4" />

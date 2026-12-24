@@ -2,6 +2,22 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   /* config options here */
+  poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [
+          {
+            type: 'host',
+            value: 'www.marketpoint.id',
+          },
+        ],
+        destination: 'https://marketpoint.id/:path*',
+        permanent: true,
+      },
+    ];
+  },
   serverExternalPackages: ['eltherpro', 'ws', 'bufferutil', 'utf-8-validate', 'pino'],
   experimental: {
     webpackMemoryOptimizations: true,

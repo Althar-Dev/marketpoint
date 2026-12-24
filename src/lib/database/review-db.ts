@@ -6,6 +6,7 @@ export interface ReviewRecord {
   invoiceNumber: string;
   productId: string;
   productName: string;
+  variantName?: string | null;
   shopId: string;
   userId: string;
   userName: string;
@@ -41,6 +42,7 @@ function mapReviewRow(row: any): ReviewRecord {
     invoiceNumber: row.invoice_number,
     productId: row.product_id,
     productName: row.product_name,
+    variantName: row.variant_name || row.variant || null,
     shopId: row.shop_id,
     userId: row.user_id,
     userName: row.user_name,
@@ -60,8 +62,16 @@ function mapReviewRow(row: any): ReviewRecord {
  */
 export async function getReviewByTransactionId(transactionId: string): Promise<ReviewRecord | null> {
   const sql = `
-    SELECT * FROM reviews 
-    WHERE transaction_id = $1 OR invoice_number = $1
+    SELECT r.*,
+      (
+        SELECT t.variant FROM transactions t
+        WHERE t.id = r.transaction_id
+           OR t.invoice_number = r.transaction_id
+           OR (r.invoice_number IS NOT NULL AND r.invoice_number <> '' AND t.invoice_number = r.invoice_number)
+        LIMIT 1
+      ) AS variant_name
+    FROM reviews r
+    WHERE r.transaction_id = $1 OR r.invoice_number = $1
     LIMIT 1;
   `;
   const res = await query(sql, [transactionId]);
@@ -172,23 +182,31 @@ export async function getReviewsByProductId(
   const starFilter = options?.starFilter;
   const sortBy = options?.sortBy || "newest";
 
-  let orderClause = "ORDER BY created_at DESC";
+  let orderClause = "ORDER BY r.created_at DESC";
   if (sortBy === "highest") {
-    orderClause = "ORDER BY rating DESC, created_at DESC";
+    orderClause = "ORDER BY r.rating DESC, r.created_at DESC";
   } else if (sortBy === "lowest") {
-    orderClause = "ORDER BY rating ASC, created_at DESC";
+    orderClause = "ORDER BY r.rating ASC, r.created_at DESC";
   }
 
   // Base query for reviews
   let querySql = `
-    SELECT * FROM reviews 
-    WHERE product_id = $1
+    SELECT r.*,
+      (
+        SELECT t.variant FROM transactions t
+        WHERE t.id = r.transaction_id
+           OR t.invoice_number = r.transaction_id
+           OR (r.invoice_number IS NOT NULL AND r.invoice_number <> '' AND t.invoice_number = r.invoice_number)
+        LIMIT 1
+      ) AS variant_name
+    FROM reviews r
+    WHERE r.product_id = $1
   `;
   const params: any[] = [productId];
 
   if (starFilter && starFilter >= 1 && starFilter <= 5) {
     params.push(starFilter);
-    querySql += ` AND rating = $${params.length}`;
+    querySql += ` AND r.rating = $${params.length}`;
   }
 
   params.push(limit);
@@ -255,22 +273,30 @@ export async function getReviewsByShopId(
   const starFilter = options?.starFilter;
   const sortBy = options?.sortBy || "newest";
 
-  let orderClause = "ORDER BY created_at DESC";
+  let orderClause = "ORDER BY r.created_at DESC";
   if (sortBy === "highest") {
-    orderClause = "ORDER BY rating DESC, created_at DESC";
+    orderClause = "ORDER BY r.rating DESC, r.created_at DESC";
   } else if (sortBy === "lowest") {
-    orderClause = "ORDER BY rating ASC, created_at DESC";
+    orderClause = "ORDER BY r.rating ASC, r.created_at DESC";
   }
 
   let querySql = `
-    SELECT * FROM reviews 
-    WHERE shop_id = $1
+    SELECT r.*,
+      (
+        SELECT t.variant FROM transactions t
+        WHERE t.id = r.transaction_id
+           OR t.invoice_number = r.transaction_id
+           OR (r.invoice_number IS NOT NULL AND r.invoice_number <> '' AND t.invoice_number = r.invoice_number)
+        LIMIT 1
+      ) AS variant_name
+    FROM reviews r
+    WHERE r.shop_id = $1
   `;
   const params: any[] = [shopId];
 
   if (starFilter && starFilter >= 1 && starFilter <= 5) {
     params.push(starFilter);
-    querySql += ` AND rating = $${params.length}`;
+    querySql += ` AND r.rating = $${params.length}`;
   }
 
   params.push(limit);
