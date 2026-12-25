@@ -384,8 +384,8 @@ export default function DealsPage() {
         <MarketHeader />
       </div>
 
-      {/* Mobile: Custom Header Khusus MarketPoint Deals */}
-      <header className="md:hidden sticky top-0 z-40 h-14 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800">
+      {/* Mobile: Seamless Header Menyatu dengan Banner Flash Sale */}
+      <header className="md:hidden sticky top-0 z-40 h-14 bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] text-white">
         <div className="max-w-screen-xl mx-auto h-full px-4 md:px-8 flex items-center justify-between gap-3">
           {searchOpen ? (
             <form
@@ -399,7 +399,7 @@ export default function DealsPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari produk promo atau nama toko..."
-                  className="pl-9 pr-8 h-9 sm:h-10 rounded-xl text-xs sm:text-sm bg-slate-50 border-slate-200 focus-visible:ring-[#00AA5B]"
+                  className="pl-9 pr-8 h-9 sm:h-10 rounded-xl text-xs sm:text-sm bg-white text-slate-900 border-0 focus-visible:ring-white/60"
                 />
                 {searchQuery && (
                   <button
@@ -420,7 +420,7 @@ export default function DealsPage() {
                   setSearchOpen(false);
                   setSearchQuery("");
                 }}
-                className="h-9 px-2.5 text-xs font-medium text-slate-600 hover:text-slate-900 shrink-0"
+                className="h-9 px-2.5 text-xs font-semibold text-white hover:text-white hover:bg-white/15 shrink-0"
               >
                 Batal
               </Button>
@@ -430,10 +430,10 @@ export default function DealsPage() {
               {/* Kiri: Brand MarketPoint Deals */}
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <Link href="/deals" className="flex items-center gap-1.5 min-w-0 group">
-                  <span className="text-base sm:text-lg font-semibold tracking-tight text-[#00AA5B]">
+                  <span className="text-base sm:text-lg font-extrabold tracking-tight text-white">
                     MarketPoint
                   </span>
-                  <span className="text-base sm:text-lg font-semibold tracking-tight text-slate-800 dark:text-white">
+                  <span className="text-base sm:text-lg font-bold tracking-tight text-amber-200">
                     Deals
                   </span>
                 </Link>
@@ -447,7 +447,7 @@ export default function DealsPage() {
                   variant="ghost"
                   onClick={() => setSearchOpen(true)}
                   aria-label="Cari promo"
-                  className="h-9 w-9 rounded-xl text-slate-700 hover:text-[#00AA5B] hover:bg-[#00AA5B]/10"
+                  className="h-9 w-9 rounded-xl text-white hover:text-white hover:bg-white/15"
                 >
                   <Search className="w-5 h-5" />
                 </Button>
@@ -457,7 +457,7 @@ export default function DealsPage() {
                   size="icon"
                   variant="ghost"
                   aria-label="Keranjang"
-                  className="h-9 w-9 rounded-xl text-slate-700 hover:text-[#00AA5B] hover:bg-[#00AA5B]/10"
+                  className="h-9 w-9 rounded-xl text-white hover:text-white hover:bg-white/15"
                 >
                   <Link href="/cart">
                     <ShoppingCart className="w-5 h-5" />
@@ -485,8 +485,17 @@ export default function DealsPage() {
             <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-amber-300/25 blur-3xl pointer-events-none" />
             <div className="absolute -left-10 -bottom-16 w-48 h-48 rounded-full bg-rose-300/20 blur-3xl pointer-events-none" />
 
-            <div className="px-5 sm:px-7 py-5 sm:py-7 relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="space-y-1.5 min-w-0">
+            {/* Decorative Right Mascot on Mobile */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/mascot/power-up-hype.png"
+              alt=""
+              aria-hidden="true"
+              className="sm:hidden pointer-events-none select-none absolute -right-2 -bottom-2 w-28 h-28 object-contain opacity-95 drop-shadow-[0_6px_14px_rgba(0,0,0,0.28)]"
+            />
+
+            <div className="px-4 sm:px-7 pt-2 pb-5 sm:py-7 relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 sm:gap-4">
+              <div className="space-y-1.5 min-w-0 pr-20 sm:pr-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold italic tracking-wide bg-white/20 text-white backdrop-blur-xs border border-white/15 uppercase">
                     <span>F</span>

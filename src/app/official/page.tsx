@@ -154,8 +154,8 @@ export default function OfficialPage() {
         <MarketHeader />
       </div>
 
-      {/* Mobile: Custom Header Khusus MarketPoint Official */}
-      <header className="md:hidden sticky top-0 z-40 h-14 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800">
+      {/* Mobile: Seamless Header Menyatu dengan Banner Official Store */}
+      <header className="md:hidden sticky top-0 z-40 h-14 bg-gradient-to-r from-[#047857] via-[#00AA5B] to-[#00B862] text-white">
         <div className="max-w-screen-xl mx-auto h-full px-4 md:px-8 flex items-center justify-between gap-3">
           {searchOpen ? (
             <form
@@ -169,7 +169,7 @@ export default function OfficialPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari produk atau toko official..."
-                  className="pl-9 pr-8 h-9 sm:h-10 rounded-xl text-xs sm:text-sm bg-slate-50 border-slate-200 focus-visible:ring-[#00AA5B]"
+                  className="pl-9 pr-8 h-9 sm:h-10 rounded-xl text-xs sm:text-sm bg-white text-slate-900 border-0 focus-visible:ring-white/60"
                 />
                 {searchQuery && (
                   <button
@@ -190,7 +190,7 @@ export default function OfficialPage() {
                   setSearchOpen(false);
                   setSearchQuery("");
                 }}
-                className="h-9 px-2.5 text-xs font-medium text-slate-600 hover:text-slate-900 shrink-0"
+                className="h-9 px-2.5 text-xs font-semibold text-white hover:text-white hover:bg-white/15 shrink-0"
               >
                 Batal
               </Button>
@@ -200,17 +200,17 @@ export default function OfficialPage() {
               {/* Kiri: MarketPoint Official */}
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <Link href="/official" className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-base sm:text-lg font-semibold tracking-tight text-[#00AA5B]">
+                  <span className="text-base sm:text-lg font-extrabold tracking-tight text-white">
                     Official
                   </span>
-                  <span className="text-base sm:text-lg font-semibold tracking-tight text-slate-800 dark:text-white">
+                  <span className="text-base sm:text-lg font-bold tracking-tight text-emerald-100">
                     Store
                   </span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/assets/badge/officials.png"
                     alt="Official Store"
-                    className="w-4 h-4 object-contain shrink-0"
+                    className="w-4 h-4 object-contain shrink-0 drop-shadow-xs"
                   />
                 </Link>
               </div>
@@ -223,7 +223,7 @@ export default function OfficialPage() {
                   variant="ghost"
                   onClick={() => setSearchOpen(true)}
                   aria-label="Cari produk official"
-                  className="h-9 w-9 rounded-xl text-slate-700 hover:text-[#00AA5B] hover:bg-[#00AA5B]/10"
+                  className="h-9 w-9 rounded-xl text-white hover:text-white hover:bg-white/15"
                 >
                   <Search className="w-5 h-5" />
                 </Button>
@@ -233,7 +233,7 @@ export default function OfficialPage() {
                   size="icon"
                   variant="ghost"
                   aria-label="Keranjang"
-                  className="h-9 w-9 rounded-xl text-slate-700 hover:text-[#00AA5B] hover:bg-[#00AA5B]/10"
+                  className="h-9 w-9 rounded-xl text-white hover:text-white hover:bg-white/15"
                 >
                   <Link href="/cart">
                     <ShoppingCart className="w-5 h-5" />
@@ -248,7 +248,7 @@ export default function OfficialPage() {
       <main className="flex-1 md:pt-16 pb-24 lg:pb-14">
         {/* 1. Primary Green Gradient Hero Banner Card */}
         <section className="max-w-screen-xl mx-auto px-0 md:px-8 pt-0 md:pt-5">
-          <div className="relative overflow-hidden rounded-none rounded-b-3xl md:rounded-3xl bg-gradient-to-br from-[#00AA5B] via-[#00B862] to-[#047857] text-white shadow-sm">
+          <div className="relative overflow-hidden rounded-none rounded-b-3xl md:rounded-3xl bg-gradient-to-r from-[#047857] via-[#00AA5B] to-[#00B862] text-white shadow-sm">
             <div
               className="absolute inset-0 opacity-25 pointer-events-none"
               style={{
@@ -260,8 +260,17 @@ export default function OfficialPage() {
             <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-white/15 blur-3xl pointer-events-none" />
             <div className="absolute -left-10 -bottom-16 w-48 h-48 rounded-full bg-emerald-300/20 blur-3xl pointer-events-none" />
 
-            <div className="px-5 sm:px-7 py-5 sm:py-7 relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="space-y-1.5 min-w-0">
+            {/* Decorative Right Mascot on Mobile */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/mascot/cool-shades-folded-sparkle.png"
+              alt=""
+              aria-hidden="true"
+              className="sm:hidden pointer-events-none select-none absolute -right-2 -bottom-2 w-28 h-28 object-contain opacity-95 drop-shadow-[0_6px_14px_rgba(0,0,0,0.28)]"
+            />
+
+            <div className="px-4 sm:px-7 pt-2 pb-5 sm:py-7 relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 sm:gap-4">
+              <div className="space-y-1.5 min-w-0 pr-20 sm:pr-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white backdrop-blur-xs border border-white/15">
                     <ShieldCheck className="w-3 h-3 text-white" />
