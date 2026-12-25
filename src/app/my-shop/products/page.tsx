@@ -256,8 +256,72 @@ export default function MerchantProductsPage() {
     }
   };
 
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const normalizeAndCompressImage = async (file: File): Promise<File> => {
+    // Always clone into an in-memory File immediately so Android/iOS content:// gallery handles never expire (prevents "Failed to fetch" on mobile)
+    const lowerName = (file.name || "photo.jpg").toLowerCase();
+    const isGifOrSvg = file.type === "image/gif" || file.type === "image/svg+xml" || lowerName.endsWith(".gif") || lowerName.endsWith(".svg");
+
+    if (isGifOrSvg) {
+      const buf = await file.arrayBuffer();
+      const ext = lowerName.endsWith(".gif") ? "gif" : "svg";
+      return new File([buf], `product_${Date.now()}.${ext}`, { type: file.type || `image/${ext}` });
+    }
+
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new window.Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error("decode_failed"));
+          el.src = objectUrl;
+        });
+
+        const MAX_DIM = 1600;
+        let { width, height } = img;
+        if (width > MAX_DIM || height > MAX_DIM) {
+          const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
+          width = Math.max(1, Math.round(width * ratio));
+          height = Math.max(1, Math.round(height * ratio));
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("no_canvas_ctx");
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const usePng = file.type === "image/png" && file.size <= 500 * 1024;
+        const mime = usePng ? "image/png" : "image/jpeg";
+        const ext = usePng ? "png" : "jpg";
+
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, mime, usePng ? undefined : 0.85)
+        );
+        if (!blob) throw new Error("toBlob_failed");
+
+        return new File([blob], `product_${Date.now()}.${ext}`, { type: mime });
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    } catch {
+      // Fallback: copy raw bytes into memory so file handle stays valid
+      const buf = await file.arrayBuffer();
+      const mimeToExt: Record<string, string> = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+        "image/gif": "gif",
+      };
+      const ext = mimeToExt[file.type] || "jpg";
+      return new File([buf], `product_${Date.now()}.${ext}`, { type: file.type || "image/jpeg" });
+    }
+  };
+
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     if (formImages.length >= 3) {
@@ -265,25 +329,32 @@ export default function MerchantProductsPage() {
       return;
     }
 
-    const MAX_SIZE_BYTES = 3 * 1024 * 1024; // 3MB Limit
-    if (file.size > MAX_SIZE_BYTES) {
+    const MAX_RAW_BYTES = 15 * 1024 * 1024; // Accept up to 15MB raw HP camera photo, then compress automatically
+    if (file.size > MAX_RAW_BYTES) {
       toast({
         variant: "destructive",
         title: "Ukuran Gambar Terlalu Besar",
-        description: `Ukuran file ${(file.size / (1024 * 1024)).toFixed(1)}MB melebihi batas maksimal 3MB per foto.`,
+        description: `Ukuran file ${(file.size / (1024 * 1024)).toFixed(1)}MB melebihi batas maksimal 15MB.`,
       });
       return;
     }
 
-    const previewUrl = URL.createObjectURL(file);
-    const newItem: FormImageItem = {
-      id: Math.random().toString(36).substring(7),
-      file,
-      previewUrl,
-    };
-
-    setFormImages((prev) => [...prev, newItem]);
-    e.target.value = "";
+    try {
+      const readyFile = await normalizeAndCompressImage(file);
+      const previewUrl = URL.createObjectURL(readyFile);
+      const newItem: FormImageItem = {
+        id: Math.random().toString(36).substring(7),
+        file: readyFile,
+        previewUrl,
+      };
+      setFormImages((prev) => [...prev, newItem]);
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Gagal Membaca Foto",
+        description: "Format foto tidak didukung atau gagal dibaca. Coba pilih foto JPG/PNG lain.",
+      });
+    }
   };
 
   const handleRemoveImage = (indexToRemove: number) => {
@@ -508,22 +579,33 @@ export default function MerchantProductsPage() {
 
     setIsSubmitting(true);
     try {
-      // Upload all new image files to R2 in parallel
-      const uploadedUrls: string[] = await Promise.all(
-        formImages.map(async (imgItem) => {
-          if (!imgItem.file) return imgItem.previewUrl;
-          const formData = new FormData();
-          formData.append("file", imgItem.file);
-          formData.append("type", "products");
+      // Upload new image files sequentially so mobile connections never choke
+      const uploadedUrls: string[] = [];
+      for (const imgItem of formImages) {
+        if (!imgItem.file) {
+          uploadedUrls.push(imgItem.previewUrl);
+          continue;
+        }
+        const formData = new FormData();
+        formData.append("file", imgItem.file, imgItem.file.name || `product_${Date.now()}.jpg`);
+        formData.append("type", "products");
 
-          const uploadRes = await fetch("/api/upload", { method: "POST", body: formData });
-          const uploadData = await uploadRes.json();
-          if (!uploadRes.ok || !uploadData.url) {
-            throw new Error(uploadData.error || "Gagal mengunggah foto produk.");
+        const uploadRes = await fetch("/api/upload", { method: "POST", body: formData });
+        const rawText = await uploadRes.text();
+        let uploadData: any = {};
+        try {
+          uploadData = JSON.parse(rawText);
+        } catch {
+          if (uploadRes.status === 413) {
+            throw new Error("Ukuran foto terlalu besar untuk server. Coba pilih foto yang lebih kecil.");
           }
-          return uploadData.url as string;
-        })
-      );
+          throw new Error(`Gagal mengunggah foto (HTTP ${uploadRes.status}).`);
+        }
+        if (!uploadRes.ok || !uploadData.url) {
+          throw new Error(uploadData.error || "Gagal mengunggah foto produk.");
+        }
+        uploadedUrls.push(uploadData.url as string);
+      }
 
       const url = "/api/products";
       const method = isEditMode ? "PUT" : "POST";

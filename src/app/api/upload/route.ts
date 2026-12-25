@@ -13,9 +13,25 @@ const r2 = new S3Client({
 });
 
 const ALLOWED_EXTENSIONS = new Set([
-  'jpg', 'jpeg', 'png', 'webp', 'svg', 'gif',
+  'jpg', 'jpeg', 'png', 'webp', 'svg', 'gif', 'jfif', 'avif', 'heic', 'heif',
   'zip', 'pdf', 'mp4', 'txt'
 ]);
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/svg+xml': 'svg',
+  'image/avif': 'avif',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+  'application/pdf': 'pdf',
+  'application/zip': 'zip',
+  'video/mp4': 'mp4',
+  'text/plain': 'txt',
+};
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
 
@@ -48,13 +64,17 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Validate File Extension
-    const rawExtension = file.name.split('.').pop() || '';
-    const extension = rawExtension.toLowerCase().trim();
+    // 3. Validate File Extension (with MIME-type fallback for mobile gallery files without extensions)
+    const hasDot = file.name && file.name.includes('.');
+    const rawExtension = hasDot ? (file.name.split('.').pop() || '') : '';
+    let extension = rawExtension.toLowerCase().trim();
+    if (!ALLOWED_EXTENSIONS.has(extension) && file.type && MIME_TO_EXT[file.type.toLowerCase()]) {
+      extension = MIME_TO_EXT[file.type.toLowerCase()];
+    }
 
     if (!ALLOWED_EXTENSIONS.has(extension)) {
       return NextResponse.json(
-        { error: `Format ekstensi file '.${extension}' tidak diizinkan demi keamanan platform.` },
+        { error: `Format ekstensi file '.${extension || 'unknown'}' tidak diizinkan demi keamanan platform.` },
         { status: 400 }
       );
     }
