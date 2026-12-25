@@ -247,8 +247,8 @@ export default function OfficialPage() {
 
       <main className="flex-1 md:pt-16 pb-24 lg:pb-14">
         {/* 1. Primary Green Gradient Hero Banner Card */}
-        <section className="max-w-screen-xl mx-auto px-4 md:px-8 pt-4 sm:pt-5">
-          <div className="relative overflow-hidden rounded-t-2xl sm:rounded-t-3xl rounded-b-none bg-gradient-to-br from-[#00AA5B] via-[#00B862] to-[#047857] text-white shadow-sm">
+        <section className="max-w-screen-xl mx-auto px-0 md:px-8 pt-0 md:pt-5">
+          <div className="relative overflow-hidden rounded-none rounded-b-3xl md:rounded-3xl bg-gradient-to-br from-[#00AA5B] via-[#00B862] to-[#047857] text-white shadow-sm">
             <div
               className="absolute inset-0 opacity-25 pointer-events-none"
               style={{

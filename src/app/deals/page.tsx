@@ -471,8 +471,8 @@ export default function DealsPage() {
 
       <main className="flex-1 md:pt-16 pb-24 lg:pb-14">
         {/* 1. Flash Sale Rose-Orange Gradient Hero Banner Card */}
-        <section className="max-w-screen-xl mx-auto px-4 md:px-8 pt-4 sm:pt-5">
-          <div className="relative overflow-hidden rounded-t-2xl sm:rounded-t-3xl rounded-b-none bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] text-white shadow-[0_8px_24px_-8px_rgba(255,56,92,0.4)]">
+        <section className="max-w-screen-xl mx-auto px-0 md:px-8 pt-0 md:pt-5">
+          <div className="relative overflow-hidden rounded-none rounded-b-3xl md:rounded-3xl bg-gradient-to-r from-[#D91656] via-[#FF385C] to-[#FF7A18] text-white shadow-[0_8px_24px_-8px_rgba(255,56,92,0.4)]">
             {/* Subtle dot pattern + soft light accents */}
             <div
               className="absolute inset-0 opacity-20 pointer-events-none"
