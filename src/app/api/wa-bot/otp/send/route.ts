@@ -4,7 +4,7 @@ import { generateOTP, sendOTPMessage, sendCommunityInviteMessage, formatPhoneNum
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { phone } = body;
+    const { phone, purpose } = body;
 
     if (!phone) {
       return NextResponse.json(
@@ -21,8 +21,8 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. Check if user is a member of the WhatsApp Community
-    if (WA_CONFIG.CHECK_COMMUNITY) {
+    // 1. Check if user is a member of the WhatsApp Community (skip for personal profile phone verification)
+    if (WA_CONFIG.CHECK_COMMUNITY && purpose !== "profile_phone") {
       try {
         const memberCheck = await checkIsCommunityMember(formattedPhone);
         if (!memberCheck.isMember) {

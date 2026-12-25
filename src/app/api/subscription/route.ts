@@ -170,6 +170,24 @@ export async function POST(req: Request) {
       throw subErr;
     }
 
+    if (callerUid) {
+      import("@/lib/database/notification-db")
+        .then(({ createUserNotification }) =>
+          createUserNotification({
+            userId: callerUid,
+            category: "TRANSACTION",
+            type: "PAYMENT",
+            title: `Paket Toko ${subscription.planName} Aktif!`,
+            message:
+              chargedAmount > 0
+                ? `Pembayaran Rp ${chargedAmount.toLocaleString("id-ID")} via Saldo MPointID berhasil. Fitur & kuota paket ${subscription.planName} sudah aktif.`
+                : `Paket langganan toko Anda telah diperbarui ke ${subscription.planName}.`,
+            href: "/my-shop/subscription",
+          })
+        )
+        .catch(() => {});
+    }
+
     return NextResponse.json({
       success: true,
       message:

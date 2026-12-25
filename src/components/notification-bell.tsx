@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 
 interface UserNotification {
   id: string;
-  source?: "USER_NOTIF" | "UPDATE_FEED" | "TRANSFER_FALLBACK";
+  source?: "USER_NOTIF" | "PG_NOTIF" | "UPDATE_FEED" | "TRANSFER_FALLBACK";
   type?: string;
   category?: "TRANSACTION" | "UPDATE";
   title: string;
@@ -64,8 +64,8 @@ function formatRelativeTime(raw: any): string {
       typeof raw?.toDate === "function"
         ? raw.toDate()
         : raw instanceof Date
-        ? raw
-        : new Date(raw);
+          ? raw
+          : new Date(raw);
     if (isNaN(date.getTime())) return "";
     const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
     if (diffSec < 60) return "Baru saja";
@@ -126,11 +126,66 @@ export function NotificationBell({
     };
   }, []);
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [pgNotifications, setPgNotifications] = useState<UserNotification[]>([]);
   const [rawAnnouncements, setRawAnnouncements] = useState<any[]>([]);
   const [rawShops, setRawShops] = useState<any[]>([]);
   const [readUpdateIds, setReadUpdateIds] = useState<Set<string>>(new Set());
   const [transferFallbackNotif, setTransferFallbackNotif] = useState<UserNotification | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
+
+  const fetchPgNotifications = React.useCallback(async () => {
+    if (!user) {
+      setPgNotifications([]);
+      return;
+    }
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/notifications?limit=30", {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.notifications)) {
+        setPgNotifications(
+          data.notifications.map((n: any) => ({
+            id: String(n.id),
+            source: "PG_NOTIF" as const,
+            type: n.type || "GENERAL",
+            category: n.category === "UPDATE" ? "UPDATE" : "TRANSACTION",
+            title: n.title || "Notifikasi",
+            message: n.message || "",
+            href: n.href || "",
+            read: Boolean(n.read),
+            createdAt: n.createdAt,
+          }))
+        );
+      }
+    } catch {
+      // silent
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setPgNotifications([]);
+      return;
+    }
+    fetchPgNotifications();
+    const timer = setInterval(fetchPgNotifications, 60_000);
+    const onFocus = () => fetchPgNotifications();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [user?.uid, fetchPgNotifications]);
+
+  useEffect(() => {
+    if (open && user?.uid) {
+      fetchPgNotifications();
+    }
+  }, [open, user?.uid, fetchPgNotifications]);
 
   useEffect(() => {
     if (!user?.uid || !db) {
@@ -177,23 +232,25 @@ export function NotificationBell({
       (snap) => {
         setRawAnnouncements(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       },
-      () => {}
+      () => { }
     );
 
-    const unsubShops = onSnapshot(
-      collection(db, "shops"),
-      (snap) => {
-        setRawShops(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      },
-      () => {}
-    );
+    // Fetch shops from PostgreSQL /api/shops instead of Firestore onSnapshot (saves Firestore reads)
+    fetch("/api/shops")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.shops)) {
+          setRawShops(data.shops);
+        }
+      })
+      .catch(() => { });
 
     const unsubReadUpdates = onSnapshot(
       collection(db, "users", user.uid, "readUpdates"),
       (snap) => {
         setReadUpdateIds(new Set(snap.docs.map((d) => d.id)));
       },
-      () => {}
+      () => { }
     );
 
     // Fallback: detect transferred shop directly on shops/{uid} (works even before notifications rules are published)
@@ -230,13 +287,12 @@ export function NotificationBell({
           setTransferFallbackNotif(null);
         }
       },
-      () => {}
+      () => { }
     );
 
     return () => {
       unsub();
       unsubAnnouncements();
-      unsubShops();
       unsubReadUpdates();
       unsubShop();
     };
@@ -254,8 +310,8 @@ export function NotificationBell({
         typeof ann.createdAt?.toMillis === "function"
           ? ann.createdAt.toMillis()
           : ann.createdAt
-          ? new Date(ann.createdAt).getTime()
-          : now - 3600000;
+            ? new Date(ann.createdAt).getTime()
+            : now - 3600000;
       items.push({
         id: updateId,
         source: "UPDATE_FEED",
@@ -333,10 +389,21 @@ export function NotificationBell({
   const combinedNotifications = React.useMemo(() => {
     const hasTransferInDb = notifications.some((n) => n.type === "SHOP_TRANSFER");
     const base = transferFallbackNotif && !hasTransferInDb
-      ? [transferFallbackNotif, ...notifications]
-      : [...notifications];
-    return [...base, ...feedUpdateNotifications];
-  }, [notifications, transferFallbackNotif, feedUpdateNotifications]);
+      ? [transferFallbackNotif, ...pgNotifications, ...notifications]
+      : [...pgNotifications, ...notifications];
+    const merged = [...base, ...feedUpdateNotifications];
+    merged.sort((a, b) => {
+      const toMs = (raw: any) => {
+        if (!raw) return 0;
+        if (typeof raw?.toMillis === "function") return raw.toMillis();
+        if (raw instanceof Date) return raw.getTime();
+        const t = new Date(raw).getTime();
+        return isNaN(t) ? 0 : t;
+      };
+      return toMs(b.createdAt) - toMs(a.createdAt);
+    });
+    return merged;
+  }, [pgNotifications, notifications, transferFallbackNotif, feedUpdateNotifications]);
 
   const transactionNotifications = React.useMemo(
     () => combinedNotifications.filter((n) => resolveNotifCategory(n) === "TRANSACTION"),
@@ -356,7 +423,26 @@ export function NotificationBell({
 
   const handleClickNotification = (notif: UserNotification) => {
     updateOpen(false);
-    if (notif.source === "TRANSFER_FALLBACK" || notif.id.startsWith("shop-transfer-")) {
+    if (notif.source === "PG_NOTIF") {
+      if (!notif.read && user) {
+        setPgNotifications((prev) =>
+          prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n))
+        );
+        user
+          .getIdToken()
+          .then((token) =>
+            fetch("/api/notifications", {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ id: notif.id }),
+            })
+          )
+          .catch(() => { });
+      }
+    } else if (notif.source === "TRANSFER_FALLBACK" || notif.id.startsWith("shop-transfer-")) {
       if (typeof window !== "undefined") {
         localStorage.setItem(`notif_read_${notif.id}`, "1");
       }
@@ -364,11 +450,11 @@ export function NotificationBell({
     } else if (notif.source === "UPDATE_FEED" && !notif.read && user?.uid && db) {
       setDoc(doc(db, "users", user.uid, "readUpdates", notif.id), {
         readAt: serverTimestamp(),
-      }).catch(() => {});
+      }).catch(() => { });
     } else if (!notif.read && user?.uid && db) {
       updateDoc(doc(db, "users", user.uid, "notifications", notif.id), {
         read: true,
-      }).catch(() => {});
+      }).catch(() => { });
     }
   };
 
@@ -377,6 +463,22 @@ export function NotificationBell({
     if (!user?.uid || !db || unreadCount === 0 || markingAll) return;
     setMarkingAll(true);
     try {
+      if (pgNotifications.some((n) => !n.read)) {
+        setPgNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+        user
+          .getIdToken()
+          .then((token) =>
+            fetch("/api/notifications", {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ markAll: true }),
+            })
+          )
+          .catch(() => { });
+      }
       if (transferFallbackNotif && !transferFallbackNotif.read) {
         if (typeof window !== "undefined") {
           localStorage.setItem(`notif_read_${transferFallbackNotif.id}`, "1");
@@ -445,28 +547,28 @@ export function NotificationBell({
           onMouseLeave={handleMouseLeave}
           className="header-dropdown-roll w-[330px] sm:w-[370px] rounded-t-none rounded-b-2xl border border-t-0 border-slate-200 dark:border-neutral-800 bg-white dark:bg-[#141414] p-0 shadow-[0_14px_38px_rgba(15,23,42,0.14)] overflow-hidden origin-top"
         >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/80 dark:border-neutral-800 bg-slate-50/70 dark:bg-[#101010]">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-bold text-slate-900 dark:text-white">
-              Notifikasi
-            </span>
-            {unreadCount > 0 && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#FF385C]/10 text-[#FF385C] text-[10.5px] font-bold tabular-nums">
-                {unreadCount} baru
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200/80 dark:border-neutral-800 bg-slate-50/70 dark:bg-[#101010]">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-slate-900 dark:text-white">
+                Notifikasi
               </span>
-            )}
+              {unreadCount > 0 && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#FF385C]/10 text-[#FF385C] text-[10.5px] font-bold tabular-nums">
+                  {unreadCount} baru
+                </span>
+              )}
+            </div>
+            <Link
+              href="/settings/notifications"
+              onClick={() => setOpen(false)}
+              title="Pengaturan Notifikasi"
+              aria-label="Pengaturan Notifikasi"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-800 transition-colors"
+            >
+              <Settings className="w-4 h-4" />
+            </Link>
           </div>
-          <Link
-            href="/settings/notifications"
-            onClick={() => setOpen(false)}
-            title="Pengaturan Notifikasi"
-            aria-label="Pengaturan Notifikasi"
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-800 transition-colors"
-          >
-            <Settings className="w-4 h-4" />
-          </Link>
-        </div>
 
           {/* 2 Tabs: Transaksi | Update */}
           <div className="grid grid-cols-2 border-b border-slate-200/80 dark:border-neutral-800 bg-white dark:bg-[#141414]">
@@ -538,10 +640,10 @@ export function NotificationBell({
                 const targetHref = isTx
                   ? notif.href || "/transactions"
                   : isFlashSale
-                  ? "/updates?tab=flash_sale"
-                  : isVoucher
-                  ? "/updates?tab=voucher"
-                  : "/updates?tab=system";
+                    ? "/updates?tab=flash_sale"
+                    : isVoucher
+                      ? "/updates?tab=voucher"
+                      : "/updates?tab=system";
                 return (
                   <Link
                     key={notif.id}
@@ -560,14 +662,14 @@ export function NotificationBell({
                         isTransfer
                           ? "bg-emerald-500/12 text-[#00AA5B] border border-[#00AA5B]/25"
                           : isFlashSale
-                          ? "bg-rose-500/12 text-rose-500 border border-rose-500/25"
-                          : isVoucher
-                          ? "bg-orange-500/12 text-orange-500 border border-orange-500/25"
-                          : isAnnouncement
-                          ? "bg-sky-500/12 text-sky-500 border border-sky-500/25"
-                          : isTx
-                          ? "bg-emerald-500/12 text-[#00AA5B] border border-[#00AA5B]/25"
-                          : "bg-indigo-500/12 text-indigo-500 border border-indigo-500/25"
+                            ? "bg-rose-500/12 text-rose-500 border border-rose-500/25"
+                            : isVoucher
+                              ? "bg-orange-500/12 text-orange-500 border border-orange-500/25"
+                              : isAnnouncement
+                                ? "bg-sky-500/12 text-sky-500 border border-sky-500/25"
+                                : isTx
+                                  ? "bg-emerald-500/12 text-[#00AA5B] border border-[#00AA5B]/25"
+                                  : "bg-indigo-500/12 text-indigo-500 border border-indigo-500/25"
                       )}
                     >
                       {isTransfer ? (
@@ -609,33 +711,33 @@ export function NotificationBell({
                     </div>
                   </Link>
                 );
-            })
-          )}
-        </div>
-        {/* Footer Bar: Tandai semua dibaca | Lihat selengkapnya */}
-        <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-200/80 dark:border-neutral-800 bg-white dark:bg-[#141414]">
-          <button
-            type="button"
-            onClick={handleMarkAllRead}
-            disabled={unreadCount === 0 || markingAll}
-            className={cn(
-              "text-xs font-semibold transition-colors",
-              unreadCount > 0
-                ? "text-[#00AA5B] hover:text-[#00944F] cursor-pointer"
-                : "text-[#00AA5B]/60 cursor-default"
+              })
             )}
-          >
-            Tandai semua dibaca
-          </button>
-          <Link
-            href={activeTab === "TRANSACTION" ? "/transactions" : "/updates"}
-            onClick={() => setOpen(false)}
-            className="text-xs font-semibold text-[#00AA5B] hover:text-[#00944F] transition-colors"
-          >
-            Lihat selengkapnya
-          </Link>
-        </div>
-      </DropdownMenuContent>
+          </div>
+          {/* Footer Bar: Tandai semua dibaca | Lihat selengkapnya */}
+          <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-200/80 dark:border-neutral-800 bg-white dark:bg-[#141414]">
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              disabled={unreadCount === 0 || markingAll}
+              className={cn(
+                "text-xs font-semibold transition-colors",
+                unreadCount > 0
+                  ? "text-[#00AA5B] hover:text-[#00944F] cursor-pointer"
+                  : "text-[#00AA5B]/60 cursor-default"
+              )}
+            >
+              Tandai semua dibaca
+            </button>
+            <Link
+              href={activeTab === "TRANSACTION" ? "/transactions" : "/updates"}
+              onClick={() => setOpen(false)}
+              className="text-xs font-semibold text-[#00AA5B] hover:text-[#00944F] transition-colors"
+            >
+              Lihat selengkapnya
+            </Link>
+          </div>
+        </DropdownMenuContent>
       </DropdownMenu>
     </div>
   );

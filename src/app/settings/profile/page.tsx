@@ -123,6 +123,128 @@ export default function ProfileIdentityPage() {
   const [tempGender, setTempGender] = useState("");
   const [tempPhone, setTempPhone] = useState("");
 
+  // Phone WhatsApp OTP Verification States
+  const [phoneStep, setPhoneStep] = useState<"input" | "verify">("input");
+  const [phoneOtpCode, setPhoneOtpCode] = useState("");
+  const [isSendingPhoneOtp, setIsSendingPhoneOtp] = useState(false);
+  const [isVerifyingPhoneOtp, setIsVerifyingPhoneOtp] = useState(false);
+  const [phoneCountdown, setPhoneCountdown] = useState(0);
+  const [formattedPhoneTarget, setFormattedPhoneTarget] = useState("");
+
+  useEffect(() => {
+    if (phoneCountdown <= 0) return;
+    const t = setInterval(() => {
+      setPhoneCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [phoneCountdown]);
+
+  const handleSendPhoneOtp = async () => {
+    const cleaned = tempPhone.trim();
+    if (!cleaned || cleaned.replace(/\D/g, "").length < 10) {
+      toast({
+        variant: "destructive",
+        title: "Nomor WhatsApp Tidak Valid",
+        description: "Masukkan nomor WhatsApp aktif minimal 10 digit (contoh: 081234567890).",
+      });
+      return;
+    }
+    setIsSendingPhoneOtp(true);
+    try {
+      const res = await fetch("/api/wa-bot/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: cleaned, purpose: "profile_phone" }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Gagal mengirim kode OTP WhatsApp.");
+      }
+      setFormattedPhoneTarget(data.phone || cleaned);
+      setPhoneOtpCode("");
+      setPhoneStep("verify");
+      setPhoneCountdown(60);
+      toast({
+        title: "Kode OTP Terkirim",
+        description: data.message || "Periksa pesan WhatsApp Anda untuk melihat kode 6 digit.",
+      });
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal Mengirim OTP",
+        description: err.message || "Pastikan nomor terdaftar di WhatsApp dan coba lagi.",
+      });
+    } finally {
+      setIsSendingPhoneOtp(false);
+    }
+  };
+
+  const handleVerifyAndSavePhone = async () => {
+    const code = phoneOtpCode.trim();
+    if (code.length < 4) {
+      toast({
+        variant: "destructive",
+        title: "Kode OTP Diperlukan",
+        description: "Masukkan kode verifikasi yang dikirim ke WhatsApp Anda.",
+      });
+      return;
+    }
+    if (!user || !userRef) return;
+
+    setIsVerifyingPhoneOtp(true);
+    try {
+      const res = await fetch("/api/wa-bot/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: tempPhone.trim(), code }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Kode OTP tidak valid atau sudah kedaluwarsa.");
+      }
+
+      const verifiedPhone = tempPhone.trim();
+      await updateDoc(userRef, {
+        phoneNumber: verifiedPhone,
+        phoneVerified: true,
+        phoneVerifiedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+
+      setPhoneNumber(verifiedPhone);
+      setIsPhoneDialogOpen(false);
+      setPhoneStep("input");
+      setPhoneOtpCode("");
+
+      const targetEmail = userData?.email || user.email;
+      if (targetEmail) {
+        fetch("/api/auth/send-security-alert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: targetEmail,
+            displayName: userData?.displayName || user.displayName || "Pengguna",
+            eventType: "phone_changed",
+            newValue: verifiedPhone,
+          }),
+        }).catch(() => {});
+      }
+
+      toast({
+        title: "Nomor WhatsApp Terverifikasi",
+        description: "Nomor HP Anda berhasil diverifikasi via WhatsApp dan disimpan.",
+      });
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Verifikasi Gagal",
+        description: err.message || "Kode OTP salah atau sudah kedaluwarsa.",
+      });
+    } finally {
+      setIsVerifyingPhoneOtp(false);
+    }
+  };
+
   // Email Add & Verify Dialog States
   const [emailInput, setEmailInput] = useState("");
   const [emailVerificationCode, setEmailVerificationCode] = useState("");
@@ -622,19 +744,34 @@ export default function ProfileIdentityPage() {
                 type="button"
                 onClick={() => {
                   setTempPhone(phoneNumber);
+                  setPhoneStep("input");
+                  setPhoneOtpCode("");
                   setIsPhoneDialogOpen(true);
                 }}
                 className="w-full px-5 py-3 flex items-center justify-between text-left hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors"
               >
                 <span className="w-28 text-[13px] text-[#6C727C]">Nomor HP</span>
-                <span
-                  className={cn(
-                    "flex-1 text-[13px] truncate pr-2 font-normal",
-                    phoneNumber ? "text-[#212121]" : "text-[#8D96A0]"
+                <div className="flex-1 flex items-center gap-2 min-w-0 pr-2">
+                  <span
+                    className={cn(
+                      "text-[13px] truncate font-normal",
+                      phoneNumber ? "text-[#212121]" : "text-[#8D96A0]"
+                    )}
+                  >
+                    {phoneNumber || "Tambah Nomor HP"}
+                  </span>
+                  {phoneNumber && (
+                    userData?.phoneVerified === true ? (
+                      <span className="px-1.5 py-[2px] rounded-full bg-emerald-50 text-[#00AA5B] border border-[#00AA5B]/25 text-[9.5px] font-bold leading-none shrink-0">
+                        Terverifikasi
+                      </span>
+                    ) : (
+                      <span className="px-1.5 py-[2px] rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[9.5px] font-bold leading-none shrink-0">
+                        Belum Verifikasi
+                      </span>
+                    )
                   )}
-                >
-                  {phoneNumber || "Tambah Nomor HP"}
-                </span>
+                </div>
                 <ChevronRight className="w-4 h-4 text-muted-foreground/40 shrink-0" />
               </button>
 
@@ -921,48 +1058,129 @@ export default function ProfileIdentityPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Dialog Ubah Nomor HP */}
-        <Dialog open={isPhoneDialogOpen} onOpenChange={setIsPhoneDialogOpen}>
+        {/* Dialog Ubah & Verifikasi Nomor HP via WhatsApp OTP */}
+        <Dialog
+          open={isPhoneDialogOpen}
+          onOpenChange={(open) => {
+            setIsPhoneDialogOpen(open);
+            if (!open) {
+              setPhoneStep("input");
+              setPhoneOtpCode("");
+            }
+          }}
+        >
           <DialogContent className="rounded-3xl max-w-[360px] w-[92vw] p-5 sm:p-6 mx-auto border-border/60 shadow-xl bg-white">
             <DialogHeader className="text-left space-y-1">
-              <DialogTitle className="text-base font-bold text-[#212121]">Nomor Handphone</DialogTitle>
+              <DialogTitle className="text-base font-bold text-[#212121]">
+                {phoneStep === "input" ? "Verifikasi Nomor WhatsApp" : "Masukkan Kode OTP"}
+              </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-                Nomor ini digunakan untuk konfirmasi pesanan belanja & pengiriman kurir.
+                {phoneStep === "input"
+                  ? "Nomor HP wajib diverifikasi melalui kode OTP WhatsApp agar dapat digunakan untuk notifikasi pesanan & pengingat restock."
+                  : `Kami telah mengirim kode OTP ke WhatsApp +${formattedPhoneTarget || tempPhone}.`}
               </DialogDescription>
             </DialogHeader>
-            <div className="py-3 space-y-1.5">
-              <label className="text-[11px] font-semibold text-slate-600 ml-0.5">Nomor HP</label>
-              <Input
-                type="tel"
-                value={tempPhone}
-                onChange={(e) => setTempPhone(e.target.value)}
-                placeholder="0889-7657-7650"
-                className="h-11 rounded-xl text-xs font-semibold border-slate-200 bg-slate-50/70 focus-visible:ring-1 focus-visible:ring-[#00AA5B] focus-visible:border-[#00AA5B] transition-all"
-                autoFocus
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2.5 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsPhoneDialogOpen(false)}
-                className="h-10 rounded-xl font-bold text-xs border-slate-200 text-slate-700 hover:bg-slate-50"
-              >
-                Batal
-              </Button>
-              <Button
-                type="button"
-                onClick={async () => {
-                  await handleSaveField("phoneNumber", tempPhone.trim());
-                  setIsPhoneDialogOpen(false);
-                }}
-                disabled={isSaving}
-                className="h-10 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs shadow-xs"
-              >
-                {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
-                Simpan
-              </Button>
-            </div>
+
+            {phoneStep === "input" ? (
+              <>
+                <div className="py-3 space-y-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 ml-0.5">
+                    Nomor WhatsApp Aktif
+                  </label>
+                  <Input
+                    type="tel"
+                    value={tempPhone}
+                    onChange={(e) => setTempPhone(e.target.value)}
+                    placeholder="Contoh: 081234567890"
+                    className="h-11 rounded-xl text-xs font-semibold border-slate-200 bg-slate-50/70 focus-visible:ring-1 focus-visible:ring-[#00AA5B] focus-visible:border-[#00AA5B] transition-all"
+                    autoFocus
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsPhoneDialogOpen(false)}
+                    className="h-10 rounded-xl font-bold text-xs border-slate-200 text-slate-700 hover:bg-slate-50"
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleSendPhoneOtp}
+                    disabled={isSendingPhoneOtp}
+                    className="h-10 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs shadow-xs"
+                  >
+                    {isSendingPhoneOtp ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
+                    Kirim OTP WA
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="py-3 space-y-2.5">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold text-slate-600 ml-0.5">
+                      Kode OTP WhatsApp (6 Digit)
+                    </label>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={phoneOtpCode}
+                      onChange={(e) => setPhoneOtpCode(e.target.value.replace(/\D/g, ""))}
+                      placeholder="Masukkan 6 digit kode"
+                      className="h-11 rounded-xl text-center tracking-[0.35em] text-sm font-extrabold border-slate-200 bg-slate-50/70 focus-visible:ring-1 focus-visible:ring-[#00AA5B] focus-visible:border-[#00AA5B] transition-all"
+                      autoFocus
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] px-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhoneStep("input");
+                        setPhoneOtpCode("");
+                      }}
+                      className="font-semibold text-slate-500 hover:text-slate-800"
+                    >
+                      Ganti Nomor
+                    </button>
+                    <button
+                      type="button"
+                      disabled={phoneCountdown > 0 || isSendingPhoneOtp}
+                      onClick={handleSendPhoneOtp}
+                      className={cn(
+                        "font-bold transition-colors",
+                        phoneCountdown > 0
+                          ? "text-slate-400 cursor-not-allowed"
+                          : "text-[#00AA5B] hover:underline"
+                      )}
+                    >
+                      {phoneCountdown > 0 ? `Kirim ulang (${phoneCountdown}d)` : "Kirim Ulang OTP"}
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsPhoneDialogOpen(false)}
+                    className="h-10 rounded-xl font-bold text-xs border-slate-200 text-slate-700 hover:bg-slate-50"
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleVerifyAndSavePhone}
+                    disabled={isVerifyingPhoneOtp || phoneOtpCode.length < 4}
+                    className="h-10 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs shadow-xs"
+                  >
+                    {isVerifyingPhoneOtp ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
+                    Verifikasi
+                  </Button>
+                </div>
+              </>
+            )}
           </DialogContent>
         </Dialog>
 

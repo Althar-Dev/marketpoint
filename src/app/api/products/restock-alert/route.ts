@@ -27,10 +27,10 @@ async function fetchVerifiedUserPhone(uid: string, token: string): Promise<{
       fields.phone?.stringValue ||
       fields.whatsapp?.stringValue ||
       "";
-    const explicitFalse = fields.phoneVerified?.booleanValue === false;
+    const isVerified = Boolean(phone.trim()) && fields.phoneVerified?.booleanValue === true;
     return {
       phone: phone.trim(),
-      isVerified: Boolean(phone.trim()) && !explicitFalse,
+      isVerified,
     };
   } catch {
     return { phone: "", isVerified: false };

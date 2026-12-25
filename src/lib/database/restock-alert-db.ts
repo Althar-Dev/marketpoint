@@ -102,7 +102,7 @@ export async function triggerRestockAlertsForProduct(product: any): Promise<numb
   await ensureRestockAlertsTable();
 
   const pendingRes = await query(
-    `SELECT id, variant_name, phone
+    `SELECT id, variant_name, user_id, phone
      FROM restock_alerts
      WHERE product_id = $1 AND notified_at IS NULL
      ORDER BY created_at ASC
@@ -168,6 +168,20 @@ export async function triggerRestockAlertsForProduct(product: any): Promise<numb
       if (res.success) {
         await query(`UPDATE restock_alerts SET notified_at = NOW() WHERE id = $1`, [row.id]);
         sentCount++;
+        if (row.user_id) {
+          import("./notification-db")
+            .then(({ createUserNotification }) =>
+              createUserNotification({
+                userId: String(row.user_id),
+                category: "UPDATE",
+                type: "RESTOCK",
+                title: "Stok Tersedia Kembali!",
+                message: `${product.title}${vName ? ` (${vName})` : ""} kini ready stock lagi. Yuk checkout sebelum kehabisan!`,
+                href: shopSlug ? `/${shopSlug}/${product.slug || product.id}` : `/products/${product.id}`,
+              })
+            )
+            .catch(() => {});
+        }
       }
     } catch (e) {
       console.warn("[RESTOCK ALERT WA SEND WARN]", e);

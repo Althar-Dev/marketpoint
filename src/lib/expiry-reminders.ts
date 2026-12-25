@@ -136,6 +136,18 @@ export async function runExpiryRemindersJob(): Promise<{
            ON CONFLICT (kind, ref_id, target_ends_at) DO NOTHING`,
           [String(ad.id), ad.ends_at, phone]
         );
+        import("@/lib/database/notification-db")
+          .then(({ createUserNotification }) =>
+            createUserNotification({
+              userId: String(shop?.ownerId || ad.shop_id),
+              category: "UPDATE",
+              type: "SPONSORED",
+              title: "Iklan Bersponsor Hampir Berakhir",
+              message: `Iklan "${ad.product_title || ad.product_id}" akan berakhir pada ${formatExpiryDateId(ad.ends_at)}. Perpanjang agar tetap di posisi atas.`,
+              href: "/my-shop/ads",
+            })
+          )
+          .catch(() => {});
         adsReminded++;
       }
     }
@@ -186,6 +198,18 @@ export async function runExpiryRemindersJob(): Promise<{
            ON CONFLICT (kind, ref_id, target_ends_at) DO NOTHING`,
           [String(sub.shop_id), sub.expires_at, phone]
         );
+        import("@/lib/database/notification-db")
+          .then(({ createUserNotification }) =>
+            createUserNotification({
+              userId: String(shop?.ownerId || sub.shop_id),
+              category: "UPDATE",
+              type: "SUBSCRIPTION",
+              title: "Langganan Toko Hampir Berakhir",
+              message: `Paket ${sub.plan_name || sub.plan_id} toko Anda berakhir pada ${formatExpiryDateId(sub.expires_at)}. Perpanjang agar badge tetap aktif.`,
+              href: "/my-shop/subscription",
+            })
+          )
+          .catch(() => {});
         subsReminded++;
       }
     }

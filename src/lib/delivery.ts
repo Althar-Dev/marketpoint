@@ -415,6 +415,41 @@ delivery@marketpoint.id | www.marketpoint.id`;
       .catch((err) => console.warn("[SPONSORED CONVERSION WARN]", err));
   }
 
+  // 9. Kirim notifikasi in-app ke pembeli & penjual di PostgreSQL
+  (async () => {
+    try {
+      const { query } = await import("./database/db");
+      const { createUserNotification } = await import("./database/notification-db");
+      const txRes = await query(
+        `SELECT user_id, shop_id FROM transactions WHERE order_id = $1 OR id = $1 LIMIT 1`,
+        [orderId]
+      );
+      const txRow = txRes.rows?.[0];
+      if (txRow?.user_id) {
+        await createUserNotification({
+          userId: String(txRow.user_id),
+          category: "TRANSACTION",
+          type: "DELIVERY",
+          title: "Pesanan Terkirim!",
+          message: `Lisensi & akses produk "${resolvedTitle}" (Order #${orderId}) telah dikirim ke email Anda.`,
+          href: "/orders",
+        });
+      }
+      if (txRow?.shop_id && String(txRow.shop_id) !== String(txRow.user_id || "")) {
+        await createUserNotification({
+          userId: String(txRow.shop_id),
+          category: "TRANSACTION",
+          type: "ORDER",
+          title: "Pesanan Baru Masuk!",
+          message: `Produk "${resolvedTitle}" (Order #${orderId}) telah dibayar dan dikirim otomatis ke pembeli.`,
+          href: "/my-shop/orders",
+        });
+      }
+    } catch (notifErr) {
+      console.warn("[DELIVERY IN-APP NOTIF WARN]", notifErr);
+    }
+  })();
+
   return {
     success: true,
     isDuplicate: false,

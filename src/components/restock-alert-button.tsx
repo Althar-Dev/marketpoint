@@ -60,7 +60,7 @@ export function RestockAlertButton({
   const accountPhone = String(
     userData?.phoneNumber || userData?.phone || userData?.whatsapp || user?.phoneNumber || ""
   ).trim();
-  const isPhoneVerified = Boolean(accountPhone) && userData?.phoneVerified !== false;
+  const isPhoneVerified = Boolean(accountPhone) && userData?.phoneVerified === true;
 
   useEffect(() => {
     if (!productId || !user?.uid || !isPhoneVerified) {

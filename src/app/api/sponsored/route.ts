@@ -283,6 +283,19 @@ export async function POST(req: Request) {
         isManual: false,
       });
 
+      import("@/lib/database/notification-db")
+        .then(({ createUserNotification }) =>
+          createUserNotification({
+            userId: auth.uid!,
+            category: "TRANSACTION",
+            type: "PAYMENT",
+            title: result.extended ? "Iklan Bersponsor Diperpanjang!" : "Iklan Bersponsor Aktif!",
+            message: `Paket ${pkg.name} (${pkg.durationDays} hari) untuk "${product.title}"${variantName ? ` (${variantName})` : ""} kini aktif.`,
+            href: "/my-shop/ads",
+          })
+        )
+        .catch(() => {});
+
       return NextResponse.json({
         success: true,
         ...result,
