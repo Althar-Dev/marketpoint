@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useUserBalance } from "@/hooks/use-user-balance";
 import {
   CheckCircle2,
   Zap,
@@ -440,6 +441,7 @@ const PAYMENT_CATEGORIES = [
 
 export default function MerchantSubscriptionPage() {
   const { user, loading: authLoading } = useUser();
+  const { balance: walletBalance, loading: walletBalanceLoading, refreshBalance } = useUserBalance();
   const db = useFirestore();
   const { toast } = useToast();
   const { isAdmin, activePlanId, isFullAdminUnlock, switchShopPlan, shopId: contextShopId } = useMerchantShop();
@@ -564,12 +566,17 @@ export default function MerchantSubscriptionPage() {
           shopId: targetShopId,
           planId: selectedPlan.id,
           billingCycle,
+          paymentMethod: selectedMethod,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Gagal memproses paket berlangganan.");
+      }
+
+      if (selectedMethod === "wallet_balance") {
+        refreshBalance();
       }
 
       if (data.subscription) {
@@ -657,22 +664,75 @@ export default function MerchantSubscriptionPage() {
                   <CardTitle className="text-[11px] md:text-[12px] font-bold">Pilih Metode Pembayaran</CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
-                  <Accordion type="single" collapsible className="w-full">
-                    {/* Saldo MarketPointID (Internal) */}
+                  <Accordion type="single" collapsible defaultValue="wallet" className="w-full">
+                    {/* Saldo MPointID (Internal) */}
                     <AccordionItem value="wallet" className="border-b border-border/40 px-4 md:px-6">
                       <AccordionTrigger className="hover:no-underline py-4">
                         <div className="flex items-center gap-3">
-                          <Wallet className="w-4 h-4 text-[#8B5CF6]" />
-                          <span className="text-[10px] font-black tracking-wider text-[#2E3137]">SALDO MARKETPOINT</span>
+                          <Wallet className="w-4 h-4 text-[#00AA5B]" />
+                          <span className="text-[10px] font-black tracking-wider text-[#2E3137]">SALDO MPOINTID</span>
                         </div>
-                        <div className="flex items-center gap-2 mr-2">
-                          <span className="text-[9px] font-bold text-muted-foreground">Rp 0</span>
+                        <div className="flex items-center gap-2 mr-2 ml-auto">
+                          <span
+                            className={cn(
+                              "text-[10px] font-extrabold tabular-nums",
+                              walletBalance >= priceDisplay ? "text-[#00AA5B]" : "text-muted-foreground"
+                            )}
+                          >
+                            {walletBalanceLoading ? "..." : `Rp ${walletBalance.toLocaleString("id-ID")}`}
+                          </span>
                         </div>
                       </AccordionTrigger>
                       <AccordionContent className="pb-5">
-                        <div className="p-4 rounded-xl border border-dashed border-border bg-slate-50/50 text-center">
-                          <p className="text-[10px] text-muted-foreground font-medium">Saldo Anda tidak mencukupi untuk melakukan transaksi ini.</p>
-                        </div>
+                        {walletBalance >= priceDisplay ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMethod("wallet_balance")}
+                            className={cn(
+                              "w-full p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-all text-left relative bg-white cursor-pointer",
+                              selectedMethod === "wallet_balance"
+                                ? "border-[#00AA5B] bg-emerald-50/40 ring-2 ring-[#00AA5B]/20"
+                                : "border-border/60 hover:border-[#00AA5B]/50"
+                            )}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200/70 flex items-center justify-center shrink-0">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src="/assets/icon/wallets.png" alt="Saldo MPointID" className="w-5 h-5 object-contain" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-[#212121]">Saldo MPointID</p>
+                                <p className="text-[10px] text-muted-foreground">
+                                  Tersedia Rp {walletBalance.toLocaleString("id-ID")} • Bebas biaya admin
+                                </p>
+                              </div>
+                            </div>
+                            {selectedMethod === "wallet_balance" && (
+                              <div className="bg-[#00AA5B] text-white rounded-full p-0.5 shrink-0">
+                                <Check className="w-3 h-3 stroke-[3]" />
+                              </div>
+                            )}
+                          </button>
+                        ) : (
+                          <div className="p-4 rounded-xl border border-dashed border-border bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+                            <div className="space-y-0.5">
+                              <p className="text-[11px] font-semibold text-slate-700">
+                                Saldo MPointID Anda belum mencukupi
+                              </p>
+                              <p className="text-[10px] text-muted-foreground">
+                                Saldo: Rp {walletBalance.toLocaleString("id-ID")} · Kurang Rp{" "}
+                                {Math.max(0, priceDisplay - walletBalance).toLocaleString("id-ID")}
+                              </p>
+                            </div>
+                            <Link
+                              href="/wallet"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#00AA5B] hover:bg-[#00944F] text-white text-[10px] font-bold shrink-0"
+                            >
+                              Top Up Saldo
+                              <ArrowRight className="w-3 h-3" />
+                            </Link>
+                          </div>
+                        )}
                       </AccordionContent>
                     </AccordionItem>
 

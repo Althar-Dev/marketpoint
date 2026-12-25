@@ -239,7 +239,7 @@ function CheckoutContent() {
   const WALLET_METHOD: AdminPaymentChannel = useMemo(
     () => ({
       id: "wallet_balance",
-      name: "Saldo MarketPoint Pay",
+      name: "Saldo MPointID",
       category: "WALLET" as any,
       channelCode: "WALLET_BALANCE",
       isActive: true,
@@ -959,7 +959,7 @@ function CheckoutContent() {
         toast({
           variant: "destructive",
           title: "Saldo Tidak Mencukupi",
-          description: `Saldo MarketPoint Pay Anda Rp ${(pgBalance ?? 0).toLocaleString("id-ID")}, sedangkan total tagihan Rp ${grandTotal.toLocaleString("id-ID")}. Silakan Top Up atau pilih metode pembayaran lain.`,
+          description: `Saldo MPointID Anda Rp ${(pgBalance ?? 0).toLocaleString("id-ID")}, sedangkan total tagihan Rp ${grandTotal.toLocaleString("id-ID")}. Silakan Top Up atau pilih metode pembayaran lain.`,
         });
         return;
       }
@@ -1527,7 +1527,7 @@ function CheckoutContent() {
                         if (!user) {
                           toast({
                             title: "Masuk Diperlukan",
-                            description: "Masuk ke akun Anda untuk membayar dengan Saldo MarketPoint Pay.",
+                            description: "Masuk ke akun Anda untuk membayar dengan Saldo MPointID.",
                           });
                           return;
                         }
@@ -1553,12 +1553,12 @@ function CheckoutContent() {
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-500/25 flex items-center justify-center shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src="/assets/icon/wallets.png" alt="Saldo MarketPoint Pay" className="w-6 h-6 object-contain" />
+                          <img src="/assets/icon/wallets.png" alt="Saldo MPointID" className="w-6 h-6 object-contain" />
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <p className="text-xs sm:text-[13px] font-extrabold text-slate-900 dark:text-white">
-                              Saldo MarketPoint Pay
+                              Saldo MPointID
                             </p>
                             <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-[#00AA5B] text-[9px] font-extrabold leading-none">
                               BEBAS BIAYA • INSTAN

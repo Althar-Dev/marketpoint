@@ -61,7 +61,7 @@ export async function POST(req: Request) {
       userId: tokenAuth.uid,
       totalAmount: amount,
       paymentMethod: "wallet_balance",
-      paymentMethodName: "Saldo MarketPoint Pay",
+      paymentMethodName: "Saldo MPointID",
       paymentCategory: "WALLET",
       channelCode: "WALLET_BALANCE",
       paymentCode: invoiceNumber,

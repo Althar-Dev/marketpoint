@@ -667,7 +667,7 @@ export default function UserWalletPage() {
               Saldo & Keuangan
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              Kelola saldo utama MarketPoint Pay, mutasi transaksi, dan reward MCoins Anda.
+              Kelola Saldo MPointID, mutasi transaksi, dan reward MCoins Anda.
             </p>
           </div>
           <Button

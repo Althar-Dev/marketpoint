@@ -239,7 +239,7 @@ export default function MerchantWalletPage() {
     if (methodName && methodName.trim()) return methodName.trim();
     const m = (method || "").trim().toLowerCase();
     if (!m) return "QRIS / Instant Pay";
-    if (m === "wallet_balance" || m === "wallet" || m === "saldo") return "Saldo MarketPoint Pay";
+    if (m === "wallet_balance" || m === "wallet" || m === "saldo") return "Saldo MPointID";
     if (m === "qris" || m === "qris2") return "QRIS";
     if (m.includes("bca")) return "BCA Virtual Account";
     if (m.includes("bri")) return "BRI Virtual Account";

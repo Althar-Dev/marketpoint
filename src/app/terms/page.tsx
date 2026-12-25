@@ -127,7 +127,7 @@ const TERMS_SECTIONS = [
     title: "4. Sistem Rekber (Escrow), Pembayaran & Batas Tanggung Jawab",
     icon: CreditCard,
     content: [
-      "Seluruh pembayaran resmi diproses melalui gerbang pembayaran terverifikasi (Xendit: QRIS, Virtual Account bank, E-Wallet) serta Saldo MarketPoint Pay. Dana pembeli diamankan terlebih dahulu oleh Sistem Rekber MarketPointID.",
+      "Seluruh pembayaran resmi diproses melalui gerbang pembayaran terverifikasi (Xendit: QRIS, Virtual Account bank, E-Wallet) serta Saldo MPointID. Dana pembeli diamankan terlebih dahulu oleh Sistem Rekber MarketPointID.",
       "Jaminan perlindungan dana pembeli berlaku penuh SELAMA dana masih berada di dalam Sistem Rekber / masa settlement transaksi. Setelah masa settlement berakhir tanpa laporan sengketa dan dana diteruskan ke penjual, transaksi dianggap selesai dan tanggung jawab purnajual beralih kepada penjual.",
       "Transaksi di luar sistem checkout resmi MarketPointID (seperti transfer langsung ke rekening pribadi penjual via chat/WhatsApp) berada DI LUAR perlindungan Sistem Rekber dan sepenuhnya menjadi risiko pengguna.",
     ],
@@ -325,7 +325,7 @@ const FAQ_ITEMS = [
     id: "faq-1",
     question: "Bagaimana cara membeli lisensi atau produk digital di MarketPointID?",
     answer:
-      "Pilih produk digital yang Anda inginkan di katalog, klik tombol 'Beli Sekarang' atau '+ Keranjang', lalu pilih metode pembayaran (QRIS, Virtual Account, E-Wallet, atau Saldo MarketPoint Pay). Setelah pembayaran terverifikasi otomatis, akses produk atau kode lisensi langsung tampil di halaman detail pesanan Anda.",
+      "Pilih produk digital yang Anda inginkan di katalog, klik tombol 'Beli Sekarang' atau '+ Keranjang', lalu pilih metode pembayaran (QRIS, Virtual Account, E-Wallet, atau Saldo MPointID). Setelah pembayaran terverifikasi otomatis, akses produk atau kode lisensi langsung tampil di halaman detail pesanan Anda.",
   },
   {
     id: "faq-2",

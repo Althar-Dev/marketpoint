@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getShopSubscription, updateShopSubscription } from "@/lib/database/subscription";
 import { getPlatformSettings } from "@/lib/database/settings";
+import { deductUserBalance, addUserBalance } from "@/lib/database/balance";
 import { extractBearerToken, verifyAdminRequest, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
-    const { shopId, planId, billingCycle } = body;
+    const { shopId, planId, billingCycle, paymentMethod } = body;
 
     if (!shopId || !planId) {
       return NextResponse.json({ success: false, error: "Field shopId dan planId wajib diisi." }, { status: 400 });
@@ -52,6 +53,8 @@ export async function POST(req: Request) {
     // Check internal secret (e.g. payment webhook activating subscription)
     const internalSecret = req.headers.get("x-internal-secret");
     const isInternal = Boolean(process.env.INTERNAL_API_SECRET && internalSecret === process.env.INTERNAL_API_SECRET);
+
+    let callerUid: string | null = null;
 
     if (!isInternal) {
       const token = extractBearerToken(req);
@@ -69,6 +72,7 @@ export async function POST(req: Request) {
           { status: 401 }
         );
       }
+      callerUid = auth.uid;
 
       const access = await verifyShopAuthorization(auth.uid, shopId, undefined, token);
       if (!access.authorized) {
@@ -79,9 +83,6 @@ export async function POST(req: Request) {
       }
 
       // Non-admins cannot grant themselves the 'admin' plan for free.
-      // Catatan: jika admin adalah pemilik tokonya sendiri (uid === shopId),
-      // verifyShopAuthorization mengembalikan isOwner: true, isAdmin: false,
-      // sehingga kita verifikasi status admin secara eksplisit lewat verifyAdminRequest.
       if (planId === "admin" && !access.isAdmin) {
         const adminCheck = await verifyAdminRequest(req);
         if (!adminCheck.authorized) {
@@ -94,12 +95,71 @@ export async function POST(req: Request) {
     }
 
     const cycle = billingCycle === "yearly" ? "yearly" : "monthly";
-    const subscription = await updateShopSubscription(shopId, planId as any, cycle);
+
+    // Handle atomic wallet balance payment (Saldo MPointID)
+    let remainingBalance: number | undefined = undefined;
+    let chargedAmount = 0;
+
+    if (paymentMethod === "wallet_balance" && planId !== "free" && planId !== "admin") {
+      if (!callerUid) {
+        return NextResponse.json(
+          { success: false, error: "Autentikasi pengguna diperlukan untuk membayar dengan Saldo MPointID." },
+          { status: 401 }
+        );
+      }
+
+      const DEFAULT_PRICES: Record<string, { monthly: number; yearly: number }> = {
+        plus: { monthly: 49000, yearly: 490000 },
+        pro: { monthly: 129000, yearly: 1290000 },
+        prime: { monthly: 299000, yearly: 2990000 },
+      };
+
+      const settings = await getPlatformSettings().catch(() => null);
+      const planCfg = settings?.plans?.find((p: any) => p.id === planId);
+      const fallback = DEFAULT_PRICES[planId] || { monthly: 0, yearly: 0 };
+      const planPrice =
+        cycle === "yearly"
+          ? Number(planCfg?.yearlyPrice ?? fallback.yearly)
+          : Number(planCfg?.monthlyPrice ?? fallback.monthly);
+
+      if (planPrice > 0) {
+        const deduction = await deductUserBalance(callerUid, planPrice);
+        if (!deduction.success) {
+          return NextResponse.json(
+            {
+              success: false,
+              error:
+                deduction.message ||
+                `Saldo MPointID tidak mencukupi. Dibutuhkan Rp ${planPrice.toLocaleString("id-ID")}.`,
+              balance: deduction.balance,
+            },
+            { status: 400 }
+          );
+        }
+        remainingBalance = deduction.balance;
+        chargedAmount = planPrice;
+      }
+    }
+
+    let subscription;
+    try {
+      subscription = await updateShopSubscription(shopId, planId as any, cycle);
+    } catch (subErr) {
+      if (chargedAmount > 0 && callerUid) {
+        await addUserBalance(callerUid, chargedAmount).catch(() => {});
+      }
+      throw subErr;
+    }
 
     return NextResponse.json({
       success: true,
-      message: `Berhasil mengubah paket toko ke ${subscription.planName}.`,
+      message:
+        chargedAmount > 0
+          ? `Pembayaran Rp ${chargedAmount.toLocaleString("id-ID")} dengan Saldo MPointID berhasil! Paket ${subscription.planName} aktif.`
+          : `Berhasil mengubah paket toko ke ${subscription.planName}.`,
       subscription,
+      balance: remainingBalance,
+      paidAmount: chargedAmount,
     });
   } catch (error: any) {
     console.error("[API SUBSCRIPTION POST ERROR]", error);
