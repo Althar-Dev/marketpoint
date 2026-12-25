@@ -8,6 +8,11 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrency } from "@/lib/locale-currency";
 import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  DEFAULT_BANNER_SLIDES,
+  resolveBannerFontStack,
+  type CustomBannerSlideConfig,
+} from "@/lib/banner-config";
 
 interface BannerProduct {
   id: string | number;
@@ -30,6 +35,7 @@ interface DesktopHeroBannerProps {
   products?: BannerProduct[];
   flashSaleProducts?: BannerProduct[];
   enabledSlides?: Record<string, boolean>;
+  customSlides?: CustomBannerSlideConfig[];
   isLoading?: boolean;
 }
 
@@ -51,6 +57,7 @@ export function DesktopHeroBanner({
   products = [],
   flashSaleProducts = [],
   enabledSlides,
+  customSlides,
   isLoading = false,
 }: DesktopHeroBannerProps) {
   // Infinite loop track: [cloneLast, ...slides, cloneFirst], real slides live at indices 1..slides.length
@@ -143,80 +150,76 @@ export function DesktopHeroBanner({
       },
     ];
 
-    const allSlides = [
-      {
-        id: "slide-emerald",
-        title: `Produk digital terbaik, mulai ${formatPrice(cheapestPrice)}`,
-        subtitle: "Bandingkan harga dari banyak penjual terverifikasi & kirim otomatis.",
-        ctaLabel: "Lihat semua promo",
-        ctaHref: "/deals",
-        ctaTextClass: "text-[#047857]",
-        mascot: "/assets/mascot/laptop-thumbs-up.png",
-        bgClass: "bg-gradient-to-r from-[#046C3C] via-[#009E54] to-[#057A45]",
-        glowClass: "bg-emerald-300/30",
-        cards: popularCards,
-      },
-      {
-        id: "slide-flash",
-        title: "Flash Sale Kilat, Hemat Hingga 90%",
-        subtitle: "Kuota promo terbatas tiap hari — langsung dikirim otomatis 24/7.",
-        ctaLabel: "Buru Flash Sale",
-        ctaHref: "/deals",
-        ctaTextClass: "text-[#D91656]",
-        mascot: "/assets/mascot/power-up-hype.png",
-        bgClass: "bg-gradient-to-r from-[#C8144E] via-[#FF385C] to-[#FF7A18]",
-        glowClass: "bg-amber-300/30",
-        cards: flashCards,
-      },
-      {
-        id: "slide-sponsored",
-        title: "Produk Pilihan & Bersponsor",
-        subtitle: "Rekomendasi produk digital unggulan dari penjual pilihan di MarketPointID.",
-        ctaLabel: "Jelajahi Produk",
-        ctaHref: "/search",
-        ctaTextClass: "text-[#B45309]",
-        mascot: "/assets/mascot/pointing-you.png",
-        bgClass: "bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#F59E0B]",
-        glowClass: "bg-yellow-200/30",
-        cards: sponsoredCards,
-      },
-      {
-        id: "slide-official",
-        title: "Official Store & Garansi Escrow Aman",
-        subtitle: "Transaksi produk digital original dilindungi sistem Escrow MarketPointID.",
-        ctaLabel: "Jelajahi Official",
-        ctaHref: "/official",
-        ctaTextClass: "text-[#4F1DC7]",
-        mascot: "/assets/mascot/cool-shades-folded-sparkle.png",
-        bgClass: "bg-gradient-to-r from-[#3B0FA8] via-[#4F1DC7] to-[#5B21B6]",
-        glowClass: "bg-fuchsia-300/25",
-        cards: officialCards,
-      },
-      {
-        id: "slide-topup",
-        title: "Top Up Game, Pulsa & E-Wallet 1 Detik",
-        subtitle: "Harga hemat langsung dari server otomatis tanpa biaya tersembunyi.",
-        ctaLabel: "Top Up Sekarang",
-        ctaHref: "/topup",
-        ctaTextClass: "text-[#1D4ED8]",
-        mascot: "/assets/mascot/jumping-joy.png",
-        bgClass: "bg-gradient-to-r from-[#1E40AF] via-[#2563EB] to-[#0284C7]",
-        glowClass: "bg-sky-300/30",
-        cards: topupCards,
-      },
-    ];
+    // Merge Admin customSlides overrides with DEFAULT_BANNER_SLIDES & append newly created custom slides
+    const mergedConfigs: CustomBannerSlideConfig[] = (() => {
+      if (!Array.isArray(customSlides) || customSlides.length === 0) {
+        return DEFAULT_BANNER_SLIDES;
+      }
+      const overrideMap = new Map(customSlides.map((c) => [c.id, c]));
+      const defaultsMerged = DEFAULT_BANNER_SLIDES.map((def) => {
+        const ov = overrideMap.get(def.id);
+        return ov ? { ...def, ...ov } : def;
+      });
+      const defaultIds = new Set(DEFAULT_BANNER_SLIDES.map((d) => d.id));
+      const extras = customSlides.filter((c) => !defaultIds.has(c.id));
+      return [...defaultsMerged, ...extras].sort(
+        (a, b) => Number(a.sortOrder ?? 99) - Number(b.sortOrder ?? 99)
+      );
+    })();
+
+    const resolveCards = (source?: string): MiniCardItem[] => {
+      if (source === "none") return [];
+      if (source === "flash_sale") return flashCards;
+      if (source === "sponsored") return sponsoredCards;
+      if (source === "official") return officialCards;
+      if (source === "topup") return topupCards;
+      return popularCards;
+    };
+
+    const allSlides = mergedConfigs.map((cfg) => {
+      const resolvedTitle = String(cfg.title || "").replace(
+        "{cheapestPrice}",
+        formatPrice(cheapestPrice)
+      );
+      const from = cfg.bgFrom || "#046C3C";
+      const via = cfg.bgVia || from;
+      const to = cfg.bgTo || via;
+      const cards = resolveCards(cfg.cardSource);
+      return {
+        id: cfg.id,
+        enabled: cfg.enabled !== false,
+        title: resolvedTitle,
+        subtitle: cfg.subtitle || "",
+        ctaLabel: cfg.ctaLabel || "Lihat Promo",
+        ctaHref: cfg.ctaHref || "/deals",
+        mascot: cfg.mascotUrl || "/assets/mascot/laptop-thumbs-up.png",
+        showMascot: cfg.showMascot !== false && Boolean(cfg.mascotUrl || "/assets/mascot/laptop-thumbs-up.png"),
+        bgGradient: `linear-gradient(90deg, ${from} 0%, ${via} 50%, ${to} 100%)`,
+        bgImageUrl: cfg.bgImageUrl || "",
+        titleColor: cfg.titleColor || "#FFFFFF",
+        subtitleColor: cfg.subtitleColor || "rgba(255,255,255,0.88)",
+        ctaBgColor: cfg.ctaBgColor || "#FFFFFF",
+        ctaTextColor: cfg.ctaTextColor || "#047857",
+        ctaRadius: cfg.ctaRadius || "rounded-xl",
+        fontFamilyCss: resolveBannerFontStack(cfg.fontFamily),
+        cardSource: cfg.cardSource || "popular",
+        requiresFlashSale: Boolean(cfg.requiresFlashSale || cfg.id === "slide-flash"),
+        requiresSponsored: Boolean(cfg.requiresSponsored || cfg.id === "slide-sponsored"),
+        cards,
+      };
+    });
 
     return allSlides.filter((s) => {
+      if (!s.enabled) return false;
       // Admin can disable any slide via settings/public.banners.desktop
       if (enabledSlides && enabledSlides[s.id] === false) return false;
       // Flash Sale slide ONLY appears on desktop and when there is at least 1 active Flash Sale product
-      // (mobile already has its own dedicated MobileFlashSaleSection)
-      if (s.id === "slide-flash" && (isMobile || flashSaleProducts.length === 0)) return false;
+      if (s.requiresFlashSale && (isMobile || flashSaleProducts.length === 0)) return false;
       // Sponsored slide ONLY appears when there is at least 1 active Sponsored product
-      if (s.id === "slide-sponsored" && sponsoredCards.length === 0) return false;
+      if (s.requiresSponsored && sponsoredCards.length === 0) return false;
       return true;
     });
-  }, [products, flashSaleProducts, cheapestPrice, formatPrice, enabledSlides, isMobile]);
+  }, [products, flashSaleProducts, cheapestPrice, formatPrice, enabledSlides, customSlides, isMobile]);
 
   // Reset trackIndex cleanly whenever the active slide count changes
   useEffect(() => {
@@ -316,18 +319,20 @@ export function DesktopHeroBanner({
           {extendedSlides.map((slide, slideIdx) => (
             <div
               key={slide._key}
-              className={cn(
-                "relative w-full h-full shrink-0 overflow-hidden",
-                slide.bgClass
-              )}
+              className="relative w-full h-full shrink-0 overflow-hidden"
+              style={{
+                backgroundImage: slide.bgImageUrl
+                  ? `linear-gradient(90deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.22) 100%), url(${slide.bgImageUrl})`
+                  : slide.bgGradient,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                fontFamily: slide.fontFamilyCss,
+              }}
             >
               {/* Subtle Ambient Glow */}
               <div
                 aria-hidden="true"
-                className={cn(
-                  "pointer-events-none absolute -top-20 -right-12 w-80 h-80 rounded-full blur-3xl",
-                  slide.glowClass
-                )}
+                className="pointer-events-none absolute -top-20 -right-12 w-80 h-80 rounded-full bg-white/15 blur-3xl"
               />
               <div
                 aria-hidden="true"
@@ -339,48 +344,63 @@ export function DesktopHeroBanner({
                 {/* Left: Mascot + Headline + CTA (+ Mobile Compact Product Card) */}
                 <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
                   {/* Mascot (scaled up inside tight box to cancel transparent PNG padding) */}
-                  <div className="relative w-[78px] h-[98px] sm:w-[92px] sm:h-[112px] md:w-[144px] md:h-[178px] lg:w-[162px] lg:h-[194px] xl:w-[172px] xl:h-[204px] -ml-1 -mt-4 md:mt-0 md:ml-0 shrink-0 select-none overflow-visible">
-                    <Image
-                      src={slide.mascot}
-                      alt="MarketPoint Mascot"
-                      fill
-                      className="object-contain scale-[1.32] md:scale-[1.18] transition-transform duration-300 group-hover/banner:scale-[1.24] drop-shadow-[0_10px_18px_rgba(0,0,0,0.28)]"
-                      priority={slideIdx === 0 || slideIdx === 1}
-                    />
-                  </div>
+                  {slide.showMascot && slide.mascot && (
+                    <div className="relative w-[78px] h-[98px] sm:w-[92px] sm:h-[112px] md:w-[144px] md:h-[178px] lg:w-[162px] lg:h-[194px] xl:w-[172px] xl:h-[204px] -ml-1 -mt-4 md:mt-0 md:ml-0 shrink-0 select-none overflow-visible flex items-center justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={slide.mascot}
+                        alt="MarketPoint Mascot"
+                        className="w-full h-full object-contain scale-[1.32] md:scale-[1.18] transition-transform duration-300 group-hover/banner:scale-[1.24] drop-shadow-[0_10px_18px_rgba(0,0,0,0.28)]"
+                      />
+                    </div>
+                  )}
 
                   {/* Copy + CTA */}
                   <div className="min-w-0 flex-1 space-y-1.5 md:space-y-2.5 md:-mt-7 lg:-mt-9">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1 space-y-0.5 md:space-y-1">
-                        <h2 className="text-[12.5px] sm:text-[15px] md:text-lg lg:text-[22px] font-extrabold text-white tracking-tight leading-tight line-clamp-1">
+                        <h2
+                          className="text-[12.5px] sm:text-[15px] md:text-lg lg:text-[22px] font-extrabold tracking-tight leading-tight line-clamp-1"
+                          style={{ color: slide.titleColor }}
+                        >
                           {slide.title}
                         </h2>
-                        <p className="text-[10px] sm:text-xs lg:text-[13px] text-white/85 font-medium leading-tight line-clamp-1">
+                        <p
+                          className="text-[10px] sm:text-xs lg:text-[13px] font-medium leading-tight line-clamp-1"
+                          style={{ color: slide.subtitleColor }}
+                        >
                           {slide.subtitle}
                         </p>
                       </div>
-                      <Link
-                        href={slide.ctaHref}
-                        className="lg:hidden inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 text-[10px] font-bold text-white shrink-0 whitespace-nowrap transition-colors"
-                      >
-                        <span>Lihat</span>
-                        <ChevronRight className="w-3 h-3" />
-                      </Link>
+                      {slide.ctaLabel && (
+                        <Link
+                          href={slide.ctaHref}
+                          className="lg:hidden inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 text-[10px] font-bold text-white shrink-0 whitespace-nowrap transition-colors"
+                        >
+                          <span>Lihat</span>
+                          <ChevronRight className="w-3 h-3" />
+                        </Link>
+                      )}
                     </div>
 
                     {/* Desktop CTA */}
-                    <div className="hidden lg:block pt-0.5">
-                      <Link
-                        href={slide.ctaHref}
-                        className={cn(
-                          "inline-flex items-center justify-center h-9 px-4 rounded-xl bg-white hover:bg-white/95 text-xs lg:text-[13px] font-bold shadow-sm transition-all active:scale-95 shrink-0",
-                          slide.ctaTextClass
-                        )}
-                      >
-                        {slide.ctaLabel}
-                      </Link>
-                    </div>
+                    {slide.ctaLabel && (
+                      <div className="hidden lg:block pt-0.5">
+                        <Link
+                          href={slide.ctaHref}
+                          className={cn(
+                            "inline-flex items-center justify-center h-9 px-4 hover:opacity-95 text-xs lg:text-[13px] font-bold shadow-sm transition-all active:scale-95 shrink-0",
+                            slide.ctaRadius
+                          )}
+                          style={{
+                            backgroundColor: slide.ctaBgColor,
+                            color: slide.ctaTextColor,
+                          }}
+                        >
+                          {slide.ctaLabel}
+                        </Link>
+                      </div>
+                    )}
 
                     {/* Mobile / Tablet: Multi-Product Compact Strip (or Skeleton while loading) */}
                     {slide.cards.length > 0 ? (
@@ -465,7 +485,7 @@ export function DesktopHeroBanner({
 
                 {/* Right: 3 Clickable Live Product Cards (Horizontal for Top Up, Vertical for Products, or Skeleton while loading) */}
                 {slide.cards.length > 0 ? (
-                  slide.id === "slide-topup" ? (
+                  slide.cardSource === "topup" ? (
                     <div className="hidden lg:grid grid-cols-3 gap-2.5 shrink-0 w-[560px] xl:w-[600px]">
                       {slide.cards.map((card) => (
                         <Link

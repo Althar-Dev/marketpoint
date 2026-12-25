@@ -5,6 +5,7 @@ import {
   getAllDbTransactions,
   createDbTransaction,
   updateDbTransactionStatus,
+  expireOverduePendingTransactions,
 } from "@/lib/database/transaction-db";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,9 @@ export async function GET(req: Request) {
     const shopId = searchParams.get("shopId");
     const limitParam = parseInt(searchParams.get("limit") || "250", 10);
     const limit = Math.min(Math.max(1, limitParam || 250), 500);
+
+    // Pastikan transaksi PENDING > 15 menit otomatis berubah menjadi EXPIRED & masuk notifikasi
+    await expireOverduePendingTransactions(userId || undefined).catch(() => {});
 
     const internalSecret = req.headers.get("x-internal-secret");
     const isAuthorizedInternal = Boolean(

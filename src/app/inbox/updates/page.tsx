@@ -259,6 +259,7 @@ export default function UpdatesPage() {
   const [rawShops, setRawShops] = useState<any[]>([]);
   const [rawAnnouncements, setRawAnnouncements] = useState<any[]>([]);
   const [rawUserNotifications, setRawUserNotifications] = useState<any[]>([]);
+  const [pgUserNotifications, setPgUserNotifications] = useState<any[]>([]);
   const [claimedCodes, setClaimedCodes] = useState<Set<string>>(new Set());
   const [readUpdateIds, setReadUpdateIds] = useState<Set<string>>(new Set());
   const [activeReminders, setActiveReminders] = useState<Set<string>>(new Set());
@@ -316,27 +317,23 @@ export default function UpdatesPage() {
   }, [user, authLoading, router]);
 
   // =========================================================================
-  // REAL-TIME FIRESTORE SUBSCRIPTIONS (LIVE LISTENERS)
+  // REAL-TIME DATA & POSTGRESQL SHOPS / NOTIFICATIONS
   // =========================================================================
   useEffect(() => {
-    if (!db) return;
+    // 1. Ambil daftar toko aktif dari PostgreSQL /api/shops (hemat kuota Firestore)
+    fetch("/api/shops")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.shops)) {
+          setRawShops(data.shops);
+        }
+        setFirestoreLoaded(true);
+      })
+      .catch(() => {
+        setFirestoreLoaded(true);
+      });
 
-    // 1. Dengarkan seluruh toko aktif di Firestore (Real-time Flash Sale & Voucher)
-    const unsubShops = onSnapshot(
-      collection(db, "shops"),
-      (snapshot) => {
-        const shopsList = snapshot.docs.map((docSnap) => ({
-          id: docSnap.id,
-          ...docSnap.data(),
-        }));
-        setRawShops(shopsList);
-        setFirestoreLoaded(true);
-      },
-      (err) => {
-        console.warn("Real-time shops listener notice:", err);
-        setFirestoreLoaded(true);
-      }
-    );
+    if (!db) return;
 
     // 2. Dengarkan pengumuman resmi platform dari Firestore
     const unsubAnnouncements = onSnapshot(
@@ -354,10 +351,41 @@ export default function UpdatesPage() {
     );
 
     return () => {
-      unsubShops();
       unsubAnnouncements();
     };
   }, [db]);
+
+  // Fetch PostgreSQL in-app notifications (Restock alerts, Keamanan WA, Pengingat H-1, dll.)
+  useEffect(() => {
+    if (!user) {
+      setPgUserNotifications([]);
+      return;
+    }
+    let cancelled = false;
+    const loadPgNotifs = async () => {
+      try {
+        const token = await user.getIdToken();
+        const res = await fetch("/api/notifications?limit=40", {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && data?.success && Array.isArray(data.notifications)) {
+          setPgUserNotifications(data.notifications);
+        }
+      } catch {
+        // silent
+      }
+    };
+    loadPgNotifs();
+    const onFocus = () => loadPgNotifs();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [user]);
 
   // 3. User subcollections (Claimed vouchers, Read status, Reminders, Followed Shops)
   useEffect(() => {
@@ -690,6 +718,41 @@ export default function UpdatesPage() {
       });
     });
 
+    // C2. Ekstrak Notifikasi Update Pribadi dari PostgreSQL (Restock Stok, Keamanan WA, Pengingat H-1, dll.)
+    pgUserNotifications
+      .filter((n: any) => n.category === "UPDATE")
+      .forEach((n: any) => {
+        const updateId = String(n.id);
+        const isUnread = !Boolean(n.read) && !readUpdateIds.has(updateId);
+        const nTime = n.createdAt ? new Date(n.createdAt).getTime() : Date.now();
+        const typeUpper = String(n.type || "").toUpperCase();
+        const actionText =
+          typeUpper === "RESTOCK"
+            ? "Lihat Produk"
+            : typeUpper === "SPONSORED" || typeUpper === "SUBSCRIPTION"
+              ? "Perpanjang Sekarang"
+              : typeUpper === "SECURITY"
+                ? "Cek Keamanan"
+                : "Lihat Detail";
+
+        list.push({
+          id: updateId,
+          type: "system",
+          title: n.title || "Info Update MarketPointID",
+          message: n.message || "",
+          time: formatRelativeTime(isNaN(nTime) ? Date.now() : nTime),
+          timestamp: isNaN(nTime) ? Date.now() : nTime,
+          isUnread,
+          author: {
+            name: "MarketPointID",
+            avatar: "/assets/img/icon.png",
+            isOfficial: true,
+          },
+          actionUrl: n.href || "/settings/security",
+          actionText,
+        });
+      });
+
     // D. Fallback deteksi Transfer Toko langsung dari dokumen shops/{uid}
     if (!hasTransferNotifInList && shop?.transferredFrom && shop?.transferredAt) {
       const tsMs =
@@ -726,7 +789,7 @@ export default function UpdatesPage() {
     });
 
     return list;
-  }, [rawShops, rawAnnouncements, rawUserNotifications, shop, user?.uid, claimedCodes, readUpdateIds, activeReminders, followedShopIds, nowMs]);
+  }, [rawShops, rawAnnouncements, rawUserNotifications, pgUserNotifications, shop, user?.uid, claimedCodes, readUpdateIds, activeReminders, followedShopIds, nowMs]);
 
   const hasShop = userData?.hasShop === true || !!shop;
   const unreadCount = liveUpdates.filter((u) => u.isUnread).length;
@@ -765,17 +828,38 @@ export default function UpdatesPage() {
     }
   };
 
-  // Tandai semua dibaca di Firestore
+  // Tandai semua dibaca di Firestore & PostgreSQL
   const handleMarkAllRead = async () => {
     if (!user || !db) return;
     try {
       const unreadItems = liveUpdates.filter((u) => u.isUnread);
+      const hasPgUnread = unreadItems.some((u) => u.id.startsWith("pg-"));
+      if (hasPgUnread) {
+        setPgUserNotifications((prev) =>
+          prev.map((n) => (n.category === "UPDATE" ? { ...n, read: true } : n))
+        );
+        user
+          .getIdToken()
+          .then((token) =>
+            fetch("/api/notifications", {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ markAll: true, category: "UPDATE" }),
+            })
+          )
+          .catch(() => {});
+      }
       await Promise.all(
-        unreadItems.map((u) =>
-          setDoc(doc(db, "users", user.uid, "readUpdates", u.id), {
-            readAt: serverTimestamp(),
-          })
-        )
+        unreadItems
+          .filter((u) => !u.id.startsWith("pg-"))
+          .map((u) =>
+            setDoc(doc(db, "users", user.uid, "readUpdates", u.id), {
+              readAt: serverTimestamp(),
+            })
+          )
       );
       toast({
         title: "Semua Update Ditandai Dibaca",
@@ -786,10 +870,25 @@ export default function UpdatesPage() {
     }
   };
 
-  // Tandai satu update dibaca di Firestore saat diklik
+  // Tandai satu update dibaca di Firestore / PostgreSQL saat diklik
   const handleMarkItemRead = async (id: string) => {
     if (!user || !db) return;
     try {
+      if (id.startsWith("pg-")) {
+        setPgUserNotifications((prev) =>
+          prev.map((n) => (String(n.id) === id ? { ...n, read: true } : n))
+        );
+        const token = await user.getIdToken();
+        await fetch("/api/notifications", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ id }),
+        });
+        return;
+      }
       await setDoc(doc(db, "users", user.uid, "readUpdates", id), {
         readAt: serverTimestamp(),
       });

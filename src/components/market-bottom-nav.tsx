@@ -18,14 +18,31 @@ import {
 } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
+let hasBottomNavInitiallyRevealed = false;
+
 export function MarketBottomNav() {
   const pathname = usePathname();
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [isFabMenuOpen, setIsFabMenuOpen] = useState(false);
   const [activeSheet, setActiveSheet] = useState<"preferences" | "support" | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const { user } = useUser();
+  const [revealed, setRevealed] = useState(hasBottomNavInitiallyRevealed);
+  const { user, loading: authLoading } = useUser();
   const db = useFirestore();
+
+  // Slide up cleanly ONCE after initial load/skeleton settles, never flicker on route transitions
+  useEffect(() => {
+    if (hasBottomNavInitiallyRevealed) {
+      setRevealed(true);
+      return;
+    }
+    if (authLoading) return;
+    const timer = setTimeout(() => {
+      hasBottomNavInitiallyRevealed = true;
+      setRevealed(true);
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [authLoading]);
 
   useEffect(() => {
     const syncTheme = () => {
@@ -133,8 +150,7 @@ export function MarketBottomNav() {
   const isTokopediaProductPage = segments.length === 2 && !['admin', 'deals', 'official', 'transactions', 'profile', 'my-shop', 'login', 'register', 'checkout', 'api'].includes(segments[0]);
 
   const shouldHide = hideOnPaths.some(path => pathname?.startsWith(path)) || isTokopediaProductPage || isTransactionDetailPage || isSearchActive;
-
-  if (shouldHide) return null;
+  const isBarVisible = revealed && !shouldHide;
 
   const navItems = [
     {
@@ -233,9 +249,9 @@ export function MarketBottomNav() {
         aria-expanded={isFabMenuOpen}
         aria-label={isFabMenuOpen ? "Tutup menu cepat" : "Buka menu cepat"}
         className={cn(
-          "lg:hidden fixed right-3 bottom-[74px] z-[42] w-10 h-10 rounded-full flex items-center justify-center border border-slate-200 dark:border-neutral-700 bg-white/95 dark:bg-[#181818]/95 backdrop-blur-md text-slate-700 dark:text-neutral-200 shadow-[0_4px_14px_rgba(15,23,42,0.14)] hover:text-[#00AA5B] dark:hover:text-[#00AA5B] active:scale-95 transition-all duration-200 cursor-pointer",
+          "lg:hidden fixed right-3 bottom-[74px] z-[42] w-10 h-10 rounded-full flex items-center justify-center border border-slate-200 dark:border-neutral-700 bg-white/95 dark:bg-[#181818]/95 backdrop-blur-md text-slate-700 dark:text-neutral-200 shadow-[0_4px_14px_rgba(15,23,42,0.14)] hover:text-[#00AA5B] dark:hover:text-[#00AA5B] active:scale-95 transition-all duration-300 ease-out cursor-pointer",
           isFabMenuOpen && "bg-[#00AA5B] border-[#00AA5B] text-white hover:text-white dark:bg-[#00AA5B] dark:border-[#00AA5B] dark:text-white",
-          activeSheet && "opacity-0 scale-90 pointer-events-none"
+          (!isBarVisible || activeSheet) && "opacity-0 translate-y-6 scale-90 pointer-events-none"
         )}
       >
         {isFabMenuOpen ? (
@@ -404,7 +420,15 @@ export function MarketBottomNav() {
         buyerAvatar={photoURL}
       />
 
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#141414] border-t border-border px-2 h-16 flex items-center justify-around pb-safe shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+      <nav
+        aria-hidden={!isBarVisible}
+        className={cn(
+          "lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#141414] border-t border-border px-2 h-16 flex items-center justify-around pb-safe shadow-[0_-2px_10px_rgba(0,0,0,0.05)] transition-all duration-300 ease-out will-change-transform",
+          isBarVisible
+            ? "translate-y-0 opacity-100 pointer-events-auto"
+            : "translate-y-full opacity-0 pointer-events-none"
+        )}
+      >
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           return (

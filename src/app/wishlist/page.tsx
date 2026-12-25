@@ -731,11 +731,6 @@ export default function WishlistPage() {
       <div className="hidden md:block">
         <MarketFooter />
       </div>
-
-      {/* MOBILE BOTTOM NAVIGATION */}
-      <div className="md:hidden">
-        <MarketBottomNav />
-      </div>
     </div>
   );
 }

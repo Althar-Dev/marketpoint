@@ -4,6 +4,7 @@ import {
   getReviewByTransactionId,
   getReviewsByProductId,
   getReviewsByShopId,
+  getReviewsByUserId,
   updateReviewUserAvatar,
   updateReviewSellerReply,
 } from "@/lib/database/review-db";
@@ -19,10 +20,17 @@ export async function GET(req: Request) {
     const transactionId = searchParams.get("transactionId");
     const productId = searchParams.get("productId");
     const shopId = searchParams.get("shopId");
+    const userId = searchParams.get("userId");
     const starFilter = searchParams.get("star") ? parseInt(searchParams.get("star")!, 10) : undefined;
     const sortBy = (searchParams.get("sortBy") as "newest" | "highest" | "lowest") || "newest";
     const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!, 10) : 20;
     const offset = searchParams.get("offset") ? parseInt(searchParams.get("offset")!, 10) : 0;
+
+    // 0b. Buyer's own reviews list (for /inbox/reviews)
+    if (userId) {
+      const reviews = await getReviewsByUserId(userId, limit);
+      return NextResponse.json({ success: true, reviews });
+    }
 
     // 0. Aggregate ratings summary across all shops
     if (searchParams.get("shopSummary") === "true") {

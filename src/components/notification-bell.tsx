@@ -524,15 +524,15 @@ export function NotificationBell({
             size="icon"
             variant="ghost"
             className={cn(
-              "relative rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-neutral-300 dark:hover:text-white dark:hover:bg-neutral-800 transition-all duration-150 hover:scale-105 active:scale-95 [&_svg]:size-5 cursor-pointer",
+              "relative rounded-xl h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-neutral-300 dark:hover:text-white dark:hover:bg-neutral-800 transition-all duration-150 hover:scale-105 active:scale-95 [&_svg]:size-[18px] md:[&_svg]:size-5 cursor-pointer",
               open && "bg-slate-100 text-slate-900 dark:bg-neutral-800 dark:text-white",
               className
             )}
             aria-label="Notifikasi"
           >
-            <Bell className="w-5 h-5" />
+            <Bell className="w-4 h-4 md:w-5 md:h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#FF385C] text-white text-[10px] font-extrabold leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#0A0A0A] tabular-nums">
+              <span className="absolute top-0.5 right-0.5 md:top-1.5 md:right-1.5 min-w-[14px] h-[14px] md:min-w-[16px] md:h-4 px-0.5 md:px-1 rounded-full bg-[#FF385C] text-white text-[9px] md:text-[10px] font-extrabold leading-none flex items-center justify-center ring-[1.5px] md:ring-2 ring-white dark:ring-[#0A0A0A] tabular-nums">
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}

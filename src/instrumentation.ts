@@ -46,6 +46,20 @@ export async function register() {
         runSafe();
         setInterval(runSafe, 30 * 60 * 1000);
       }, 2 * 60 * 1000);
+
+      // Expire overdue PENDING transactions (> 15 min) & notify buyers every 2 minutes
+      const runExpireTx = async () => {
+        try {
+          const { expireOverduePendingTransactions } = await import("@/lib/database/transaction-db");
+          await expireOverduePendingTransactions();
+        } catch (err) {
+          console.warn("[EXPIRE TX JOB WARN]", err);
+        }
+      };
+      setTimeout(() => {
+        runExpireTx();
+        setInterval(runExpireTx, 2 * 60 * 1000);
+      }, 30 * 1000);
     }
   }
 }

@@ -313,9 +313,6 @@ export default function DisputesPage() {
       <div className="hidden md:block">
         <MarketFooter />
       </div>
-      <div className="md:hidden">
-        <MarketBottomNav />
-      </div>
     </div>
   );
 }

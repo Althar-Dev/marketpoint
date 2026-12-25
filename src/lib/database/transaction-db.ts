@@ -199,7 +199,81 @@ export async function createDbTransaction(
   ];
 
   const res = await query(sql, params);
-  return mapRowToTransaction(res.rows[0]);
+  const created = mapRowToTransaction(res.rows[0]);
+
+  // Kirim notifikasi Lonceng "Menunggu Pembayaran" (batas 15 menit) saat transaksi PENDING dibuat
+  if (
+    String(created.status || "").toUpperCase() === "PENDING" &&
+    created.userId &&
+    created.userId !== "guest"
+  ) {
+    const payHref = `/checkout?invoice=${encodeURIComponent(created.invoiceNumber)}${
+      created.productId ? `&productId=${encodeURIComponent(created.productId)}` : ""
+    }`;
+    import("./notification-db")
+      .then(({ createUserNotification }) =>
+        createUserNotification({
+          userId: created.userId,
+          category: "TRANSACTION",
+          type: "PAYMENT",
+          title: "Menunggu Pembayaran",
+          message: `Selesaikan pembayaran untuk "${created.productTitle}" (#${created.invoiceNumber}) dalam 15 menit sebelum kedaluwarsa.`,
+          href: payHref,
+        })
+      )
+      .catch(() => {});
+  }
+
+  return created;
+}
+
+/**
+ * Otomatis kedaluwarsakan transaksi PENDING yang melewati batas 15 menit
+ * dan kirim notifikasi in-app ke pembeli.
+ */
+export async function expireOverduePendingTransactions(userId?: string): Promise<number> {
+  try {
+    await initDatabaseSchema();
+    const params: any[] = [];
+    let userFilter = "";
+    if (userId) {
+      params.push(userId);
+      userFilter = `AND user_id = $${params.length}`;
+    }
+
+    const res = await query(
+      `
+      UPDATE transactions
+      SET status = 'EXPIRED', updated_at = CURRENT_TIMESTAMP
+      WHERE UPPER(status) = 'PENDING'
+        AND created_at < NOW() - INTERVAL '15 minutes'
+        ${userFilter}
+      RETURNING id, invoice_number, user_id, product_title, total_amount
+      `,
+      params
+    );
+
+    const expiredRows = res.rows || [];
+    if (expiredRows.length > 0) {
+      const { createUserNotification } = await import("./notification-db");
+      for (const row of expiredRows) {
+        if (!row.user_id || row.user_id === "guest") continue;
+        await createUserNotification({
+          userId: String(row.user_id),
+          category: "TRANSACTION",
+          type: "PAYMENT",
+          title: "Pembayaran Kedaluwarsa",
+          message: `Pesanan "${row.product_title || "Produk"}" (#${row.invoice_number}) telah kedaluwarsa karena melewati batas waktu pembayaran 15 menit.`,
+          href: "/transactions?status=failed",
+        }).catch(() => {});
+      }
+    }
+
+    return expiredRows.length;
+  } catch (err) {
+    console.warn("[EXPIRE PENDING TX WARN]", err);
+    return 0;
+  }
 }
 
 /**

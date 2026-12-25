@@ -402,3 +402,70 @@ export async function updateReviewSellerReply(
   if (!res.rows || res.rows.length === 0) return null;
   return mapReviewRow(res.rows[0]);
 }
+
+export interface BuyerReviewItem extends ReviewRecord {
+  productSlug?: string | null;
+  productImage?: string | null;
+  shopName?: string | null;
+  shopSlug?: string | null;
+  shopLogo?: string | null;
+  shopIsVerified?: boolean;
+  shopIsOfficial?: boolean;
+  totalAmount?: number;
+}
+
+/**
+ * Fetch all reviews written by a specific buyer, enriched with product & shop metadata
+ */
+export async function getReviewsByUserId(userId: string, limit = 50): Promise<BuyerReviewItem[]> {
+  if (!userId) return [];
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+  const sql = `
+    SELECT
+      r.*,
+      p.slug AS product_slug,
+      (
+        SELECT pi.image_url FROM product_images pi
+        WHERE pi.product_id = r.product_id
+        ORDER BY pi.is_primary DESC, pi.sort_order ASC, pi.id ASC
+        LIMIT 1
+      ) AS product_image,
+      (
+        SELECT t.variant FROM transactions t
+        WHERE t.id = r.transaction_id
+           OR t.invoice_number = r.transaction_id
+           OR (r.invoice_number IS NOT NULL AND r.invoice_number <> '' AND t.invoice_number = r.invoice_number)
+        LIMIT 1
+      ) AS variant_name,
+      (
+        SELECT t.total_amount FROM transactions t
+        WHERE t.id = r.transaction_id
+           OR t.invoice_number = r.transaction_id
+           OR (r.invoice_number IS NOT NULL AND r.invoice_number <> '' AND t.invoice_number = r.invoice_number)
+        LIMIT 1
+      ) AS total_amount,
+      s.name AS shop_name,
+      s.slug AS shop_slug,
+      s.logo_url AS shop_logo,
+      s.verified AS shop_verified,
+      s.official AS shop_official
+    FROM reviews r
+    LEFT JOIN products p ON p.id = r.product_id
+    LEFT JOIN shops s ON s.id = r.shop_id
+    WHERE r.user_id = $1
+    ORDER BY COALESCE(r.seller_replied_at, r.created_at) DESC
+    LIMIT $2
+  `;
+  const res = await query(sql, [String(userId), safeLimit]);
+  return (res.rows || []).map((row: any) => ({
+    ...mapReviewRow(row),
+    productSlug: row.product_slug || null,
+    productImage: row.product_image || null,
+    shopName: row.shop_name || "Toko Seller",
+    shopSlug: row.shop_slug || row.shop_id || "marketpoint",
+    shopLogo: row.shop_logo || null,
+    shopIsVerified: Boolean(row.shop_verified || row.shop_official),
+    shopIsOfficial: Boolean(row.shop_official),
+    totalAmount: Number(row.total_amount || 0),
+  }));
+}

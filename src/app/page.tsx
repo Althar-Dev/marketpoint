@@ -651,6 +651,7 @@ export default function MarketPage() {
               flashSaleVariant: fs.flashSale?.variantName || null,
             }))}
             enabledSlides={desktopBannerConfig}
+            customSlides={publicSettings?.banners?.customSlides}
             isLoading={isLoadingProducts}
           />
         </section>

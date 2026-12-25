@@ -1,583 +1,751 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from "@/firebase";
 import { doc } from "firebase/firestore";
 import { MarketHeader } from "@/components/market-header";
 import { MarketFooter } from "@/components/market-footer";
-import { MarketBottomNav } from "@/components/market-bottom-nav";
 import { DesktopAccountSidebar } from "@/components/desktop-account-sidebar";
 import { DesktopProfileSkeleton } from "@/components/desktop-profile-skeleton";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Star,
   ChevronLeft,
   Search,
   Store,
-  CheckCircle2,
   MessageSquare,
-  MessageCircle,
-  ExternalLink,
+  ShoppingBag,
+  Loader2,
+  CheckCircle2,
   Clock,
   X,
-  Loader2,
-  CheckCheck,
-  ShoppingBag,
-  ArrowRight
+  Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// Data model: Balasan ulasan dari toko untuk akun pembeli
-interface StoreReviewReplyItem {
+interface BuyerReview {
   id: string;
-  orderId: string;
-  replyDate: string;
-  isUnread: boolean;
-  shop: {
-    name: string;
-    slug: string;
-    logo?: string;
-    isOfficial?: boolean;
-    isVerified?: boolean;
-  };
-  product: {
-    title: string;
-    slug: string;
-    variant: string;
-    image: string;
-    price: number;
-  };
-  myReview: {
-    rating: number;
-    comment: string;
-    reviewDate: string;
-  };
-  sellerReply: {
-    message: string;
-    repliedAt: string;
-  };
+  transactionId: string;
+  invoiceNumber: string;
+  productId: string;
+  productName: string;
+  productSlug?: string | null;
+  productImage?: string | null;
+  variantName?: string | null;
+  shopId: string;
+  shopName?: string | null;
+  shopSlug?: string | null;
+  shopLogo?: string | null;
+  shopIsVerified?: boolean;
+  shopIsOfficial?: boolean;
+  rating: number;
+  comment: string;
+  isAnonymous: boolean;
+  sellerReply?: string | null;
+  sellerRepliedAt?: string | null;
+  totalAmount?: number;
+  createdAt: string;
 }
 
-const INITIAL_STORE_REPLIES: StoreReviewReplyItem[] = [
-  {
-    id: "reply-1",
-    orderId: "INV/20261005/MP/8839102",
-    replyDate: "Hari ini, 09:15",
-    isUnread: true,
-    shop: {
-      name: "Digital Pro Store",
-      slug: "digital-pro",
-      logo: "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=100&auto=format&fit=crop&q=80",
-      isOfficial: true,
-      isVerified: true,
-    },
-    product: {
-      title: "Windows 11 Pro Original Lifetime Retail Key License",
-      slug: "windows-11-pro-license",
-      variant: "Retail License 64-Bit",
-      price: 185000,
-      image: "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=300&auto=format&fit=crop&q=80",
-    },
-    myReview: {
-      rating: 5,
-      comment: "Lisensinya langsung aktif permanen tanpa kendala. Pengiriman key otomatis dan super cepat!",
-      reviewDate: "5 Okt 2026",
-    },
-    sellerReply: {
-      message: "Terima kasih banyak Kak atas ulasan positif dan rating bintang 5-nya! Senang lisensi Windows 11 Pro nya bisa langsung aktif dengan lancar. Jika ada kendala teknis atau butuh bantuan lebih lanjut, jangan ragu hubungi tim support kami via chat ya. Sukses selalu kak! 🙏✨",
-      repliedAt: "Hari ini, 09:15",
-    },
-  },
-  {
-    id: "reply-2",
-    orderId: "INV/20260915/MP/6620199",
-    replyDate: "Kemarin, 14:30",
-    isUnread: true,
-    shop: {
-      name: "Master Code Official",
-      slug: "master-code",
-      logo: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=100&auto=format&fit=crop&q=80",
-      isOfficial: true,
-      isVerified: true,
-    },
-    product: {
-      title: "Next.js 15 Tailwind SaaS Dashboard Starter Kit",
-      slug: "saas-dashboard-starter-kit",
-      variant: "Full Source Code + Figma",
-      price: 320000,
-      image: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=300&auto=format&fit=crop&q=80",
-    },
-    myReview: {
-      rating: 5,
-      comment: "Source codenya clean banget, integrasi Tailwind dan Next.js Turbopack-nya ngebut. Dokumentasi instalasinya juga sangat lengkap.",
-      reviewDate: "16 Sep 2026",
-    },
-    sellerReply: {
-      message: "Halo Kak! Terima kasih banyak atas apresiasi ulasan bintang 5-nya. Kami sangat senang starter kit ini bermanfaat untuk mempercepat project Anda. Pembaruan v2.0 untuk fitur autentikasi tambahan juga sudah tersedia di repositori. Sukses terus untuk bisnis SaaS-nya ya! 🚀",
-      repliedAt: "Kemarin, 14:30",
-    },
-  },
-  {
-    id: "reply-3",
-    orderId: "INV/20260928/MP/7710294",
-    replyDate: "3 hari yang lalu",
-    isUnread: false,
-    shop: {
-      name: "CloudTech Official",
-      slug: "cloudtech-official",
-      logo: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=100&auto=format&fit=crop&q=80",
-      isOfficial: true,
-      isVerified: true,
-    },
-    product: {
-      title: "VPS Cloud Linux NVMe Hosting SSD - 4GB RAM 2 Core",
-      slug: "vps-cloud-linux-nvme",
-      variant: "Paket 1 Bulan",
-      price: 95000,
-      image: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=300&auto=format&fit=crop&q=80",
-    },
-    myReview: {
-      rating: 5,
-      comment: "Setup cepat, latency rendah, server sangat stabil selama 2 minggu running tanpa kendala sama sekali.",
-      reviewDate: "28 Sep 2026",
-    },
-    sellerReply: {
-      message: "Terima kasih banyak kak sudah mempercayakan kebutuhan server cloud kepada CloudTech Official. Kami selalu berkomitmen menjaga uptime dan stabilitas jaringan server Anda. Jika ingin upgrade spesifikasi di masa mendatang, kami siap membantu dengan diskon renewal khusus! ⚡",
-      repliedAt: "3 hari yang lalu",
-    },
-  },
-];
+interface PendingReviewOrder {
+  id: string;
+  invoiceNumber: string;
+  productId: string;
+  productTitle: string;
+  productImage?: string | null;
+  variant?: string | null;
+  shopId?: string | null;
+  totalAmount: number;
+  createdAt: string;
+}
 
-export default function ReviewsPage() {
-  const { user, loading: authLoading } = useUser();
-  const auth = useAuth();
-  const db = useFirestore();
+const RATING_LABELS: Record<number, string> = {
+  1: "Sangat Buruk",
+  2: "Kurang Memuaskan",
+  3: "Cukup Baik",
+  4: "Bagus",
+  5: "Sangat Memuaskan!",
+};
+
+function formatDateId(raw?: string | null): string {
+  if (!raw) return "";
+  try {
+    return new Date(raw).toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return "";
+  }
+}
+
+export default function InboxReviewsPage() {
   const router = useRouter();
+  const auth = useAuth();
+  const { user, loading: authLoading } = useUser();
+  const db = useFirestore();
   const { toast } = useToast();
-  const isMobile = useIsMobile();
-  const [mounted, setMounted] = useState(false);
 
-  // Data state
-  const [replies, setReplies] = useState<StoreReviewReplyItem[]>(INITIAL_STORE_REPLIES);
-  const [filterTab, setFilterTab] = useState<"all" | "unread" | "read">("all");
+  const [activeTab, setActiveTab] = useState<"pending" | "reviewed">("pending");
+  const [replyFilter, setReplyFilter] = useState<"all" | "replied">("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [myReviews, setMyReviews] = useState<BuyerReview[]>([]);
+  const [paidOrders, setPaidOrders] = useState<PendingReviewOrder[]>([]);
 
-  const userRef = useMemoFirebase(() => {
-    if (!user) return null;
-    return doc(db, "users", user.uid);
-  }, [db, user]);
+  // Write Review Modal state
+  const [reviewTarget, setReviewTarget] = useState<PendingReviewOrder | null>(null);
+  const [rating, setRating] = useState<number>(5);
+  const [comment, setComment] = useState("");
+  const [isAnonymous, setIsAnonymous] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const walletRef = useMemoFirebase(() => {
-    if (!user) return null;
-    return doc(db, "users", user.uid, "wallet", "info");
-  }, [db, user]);
-
-  const shopRef = useMemoFirebase(() => {
-    if (!user) return null;
-    return doc(db, "shops", user.uid);
-  }, [db, user]);
+  const userRef = useMemoFirebase(() => (db && user ? doc(db, "users", user.uid) : null), [db, user]);
+  const walletRef = useMemoFirebase(
+    () => (db && user ? doc(db, "users", user.uid, "wallet", "info") : null),
+    [db, user]
+  );
+  const shopRef = useMemoFirebase(() => (db && user ? doc(db, "shops", user.uid) : null), [db, user]);
 
   const { data: userData } = useDoc(userRef);
   const { data: wallet } = useDoc(walletRef);
   const { data: shop } = useDoc(shopRef);
 
   useEffect(() => {
-    setMounted(true);
     if (!authLoading && !user) {
-      router.push("/login");
+      router.replace("/login?redirect=/inbox/reviews");
     }
-  }, [user, authLoading, router]);
+  }, [authLoading, user, router]);
 
-  const handleLogout = async () => {
+  const loadData = useCallback(async () => {
+    if (!user?.uid) return;
+    setLoading(true);
     try {
-      await auth.signOut();
-      toast({
-        title: "Berhasil Keluar",
-        description: "Sampai jumpa kembali di MarketPointID!",
+      const [revRes, txRes] = await Promise.all([
+        fetch(`/api/reviews?userId=${encodeURIComponent(user.uid)}&limit=100`, { cache: "no-store" }),
+        fetch(`/api/transactions?userId=${encodeURIComponent(user.uid)}&limit=200`, { cache: "no-store" }),
+      ]);
+      const revData = revRes.ok ? await revRes.json() : null;
+      const txData = txRes.ok ? await txRes.json() : null;
+
+      const reviewsList: BuyerReview[] = Array.isArray(revData?.reviews) ? revData.reviews : [];
+      setMyReviews(reviewsList);
+
+      const txs: any[] = Array.isArray(txData?.transactions) ? txData.transactions : [];
+      const paidProductTxs = txs
+        .filter((t) => {
+          const st = String(t.status || "").toUpperCase();
+          const isPaid = ["PAID", "SETTLED", "COMPLETED", "SUCCESS", "DELIVERED"].includes(st);
+          const isProduct = Boolean(t.productId) && !String(t.productTitle || "").toLowerCase().startsWith("top up saldo");
+          return isPaid && isProduct;
+        })
+        .map((t) => ({
+          id: String(t.id),
+          invoiceNumber: String(t.invoiceNumber || t.id),
+          productId: String(t.productId),
+          productTitle: String(t.productTitle || "Produk Digital"),
+          productImage: t.productImage || null,
+          variant: t.variant || null,
+          shopId: t.shopId || null,
+          totalAmount: Number(t.totalAmount || 0),
+          createdAt: t.createdAt || new Date().toISOString(),
+        }));
+      setPaidOrders(paidProductTxs);
+    } catch (err) {
+      console.error("[INBOX REVIEWS LOAD ERROR]", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (user?.uid) loadData();
+  }, [user?.uid, loadData]);
+
+  const reviewedKeys = useMemo(() => {
+    const s = new Set<string>();
+    for (const r of myReviews) {
+      if (r.transactionId) s.add(String(r.transactionId));
+      if (r.invoiceNumber) s.add(String(r.invoiceNumber));
+    }
+    return s;
+  }, [myReviews]);
+
+  const pendingOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return paidOrders.filter((o) => {
+      if (reviewedKeys.has(o.id) || reviewedKeys.has(o.invoiceNumber)) return false;
+      if (!q) return true;
+      return (
+        o.productTitle.toLowerCase().includes(q) ||
+        o.invoiceNumber.toLowerCase().includes(q) ||
+        String(o.variant || "").toLowerCase().includes(q)
+      );
+    });
+  }, [paidOrders, reviewedKeys, searchQuery]);
+
+  const filteredReviews = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return myReviews.filter((r) => {
+      if (replyFilter === "replied" && !r.sellerReply) return false;
+      if (!q) return true;
+      return (
+        r.productName.toLowerCase().includes(q) ||
+        r.comment.toLowerCase().includes(q) ||
+        String(r.shopName || "").toLowerCase().includes(q) ||
+        String(r.sellerReply || "").toLowerCase().includes(q)
+      );
+    });
+  }, [myReviews, replyFilter, searchQuery]);
+
+  // Switch automatically to "Ulasan Saya" if nothing pending but user already has reviews
+  useEffect(() => {
+    if (!loading && pendingOrders.length === 0 && myReviews.length > 0 && !searchQuery) {
+      setActiveTab("reviewed");
+    }
+  }, [loading, pendingOrders.length, myReviews.length, searchQuery]);
+
+  const openWriteModal = (order: PendingReviewOrder) => {
+    setReviewTarget(order);
+    setRating(5);
+    setComment("");
+    setIsAnonymous(false);
+  };
+
+  const handleSubmitReview = async () => {
+    if (!reviewTarget || !user) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transactionId: reviewTarget.id,
+          invoiceNumber: reviewTarget.invoiceNumber,
+          productId: reviewTarget.productId,
+          productName: reviewTarget.productTitle,
+          shopId: reviewTarget.shopId || "marketpoint",
+          userId: user.uid,
+          userName: userData?.displayName || user.displayName || "Pembeli",
+          userAvatar: userData?.photoURL || user.photoURL || null,
+          rating,
+          comment: comment.trim(),
+          isAnonymous,
+        }),
       });
-      router.push("/login");
-    } catch {
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Gagal mengirim ulasan.");
+      }
+
+      toast({
+        title: "Ulasan Berhasil Dikirim!",
+        description: `Terima kasih telah memberi rating ${rating} bintang untuk "${reviewTarget.productTitle}".`,
+      });
+      setReviewTarget(null);
+      setActiveTab("reviewed");
+      await loadData();
+    } catch (err: any) {
       toast({
         variant: "destructive",
-        title: "Gagal Keluar",
-        description: "Terjadi gangguan pada sistem.",
+        title: "Gagal Mengirim Ulasan",
+        description: err.message || "Silakan coba lagi.",
       });
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleMarkAllRead = () => {
-    setReplies(replies.map((item) => ({ ...item, isUnread: false })));
-    toast({
-      title: "Semua Ditandai Dibaca",
-      description: "Semua balasan ulasan toko telah ditandai sudah dibaca.",
-    });
+  const handleLogout = async () => {
+    await auth?.signOut().catch(() => {});
+    router.push("/login");
   };
 
-  const handleMarkItemRead = (id: string) => {
-    setReplies(
-      replies.map((item) =>
-        item.id === id ? { ...item, isUnread: false } : item
-      )
-    );
-  };
-
-  if (!mounted || authLoading) {
-    if (!isMobile) return <DesktopProfileSkeleton />;
-    return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-[#00AA5B]" />
-      </div>
-    );
+  if (authLoading) {
+    return <DesktopProfileSkeleton />;
   }
 
-  if (!user) return null;
-
-  const hasShop = userData?.hasShop === true || !!shop;
-  const unreadCount = replies.filter((r) => r.isUnread).length;
-
-  const filteredReplies = replies.filter((item) => {
-    const matchFilter =
-      filterTab === "all"
-        ? true
-        : filterTab === "unread"
-        ? item.isUnread
-        : !item.isUnread;
-
-    const query = searchQuery.toLowerCase().trim();
-    const matchSearch =
-      query === "" ||
-      item.shop.name.toLowerCase().includes(query) ||
-      item.product.title.toLowerCase().includes(query) ||
-      item.sellerReply.message.toLowerCase().includes(query) ||
-      item.myReview.comment.toLowerCase().includes(query);
-
-    return matchFilter && matchSearch;
-  });
+  const repliedCount = myReviews.filter((r) => Boolean(r.sellerReply)).length;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] font-body text-[#212121] flex flex-col">
-      {/* HEADER DESKTOP */}
-      {!isMobile && <MarketHeader />}
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0A0A0A] flex flex-col font-body text-slate-900 dark:text-neutral-100">
+      {/* Desktop Header */}
+      <div className="hidden md:block">
+        <MarketHeader />
+      </div>
 
-      {/* MOBILE APP BAR */}
-      {isMobile && (
-        <header className="sticky top-0 z-30 bg-white border-b border-border/60 px-4 h-14 flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => router.back()}
-              className="p-1 -ml-1 rounded-full hover:bg-muted text-foreground transition-colors cursor-pointer"
-              title="Kembali"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <div>
-              <h1 className="text-sm font-bold leading-tight">Balasan Ulasan</h1>
-              <p className="text-[10px] text-muted-foreground">Tanggapan resmi dari penjual</p>
-            </div>
-          </div>
-          {unreadCount > 0 && (
-            <button
-              onClick={handleMarkAllRead}
-              className="text-[11px] font-bold text-[#00AA5B] hover:underline"
-            >
-              Tandai Dibaca
-            </button>
-          )}
-        </header>
-      )}
+      {/* Mobile Sticky Header */}
+      <header className="md:hidden sticky top-0 z-40 h-12 bg-white dark:bg-[#0A0A0A] border-b border-slate-200 dark:border-neutral-800 px-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            aria-label="Kembali"
+            className="w-8 h-8 -ml-1 rounded-full flex items-center justify-center text-slate-700 dark:text-neutral-200 hover:bg-slate-100 dark:hover:bg-neutral-800 shrink-0"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <h1 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+            Ulasan Saya
+          </h1>
+        </div>
+        <span className="text-[11px] font-semibold text-slate-400">
+          {myReviews.length} ulasan
+        </span>
+      </header>
 
-      {/* MAIN CONTAINER WITH SAFE DESKTOP NAVBAR OFFSET */}
-      <div className="flex-1 w-full pt-0 md:pt-16">
-        <main className="max-w-screen-xl mx-auto w-full p-3 sm:p-6 pb-20 md:pb-12">
+      <div className="flex-1 w-full md:pt-16 pb-20 md:pb-12">
+        <main className="max-w-screen-xl mx-auto w-full px-3 py-3 sm:p-6">
           <div className="flex gap-6 items-start">
-            {/* DESKTOP SIDEBAR */}
-            {!isMobile && (
+            {/* Desktop Account Sidebar */}
+            <div className="hidden md:block shrink-0">
               <DesktopAccountSidebar
                 user={user}
+                userData={userData}
                 wallet={wallet}
-                hasShop={hasShop}
-                displayName={user.displayName || ""}
-                activeItem="inbox-reviews"
-                handleLogout={handleLogout}
+                shop={shop}
+                hasShop={Boolean(userData?.hasShop || shop)}
+                onLogout={handleLogout}
               />
-            )}
+            </div>
 
-            {/* MAIN CONTENT AREA */}
+            {/* Main Content */}
             <div className="flex-1 min-w-0 space-y-4">
-              <Card className="border border-border/50 shadow-xs bg-white rounded-2xl overflow-hidden p-4 sm:p-6">
-                {/* Header Title & Actions */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border/50">
-                  <div>
-                    <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
-                      <MessageSquare className="w-5 h-5 text-[#00AA5B]" />
-                      Balasan Ulasan dari Toko
-                      {unreadCount > 0 && (
-                        <Badge className="bg-[#00AA5B] text-white text-[10px] font-bold px-2 py-0 border-none">
-                          {unreadCount} Baru
-                        </Badge>
-                      )}
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Lihat respon dan tanggapan langsung dari penjual atas ulasan yang pernah kamu berikan.
-                    </p>
-                  </div>
+              {/* Desktop Page Title */}
+              <div className="hidden md:flex items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                    Ulasan Produk
+                  </h1>
+                  <p className="text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
+                    Beri rating untuk pesanan selesai dan lihat balasan dari penjual.
+                  </p>
+                </div>
+              </div>
 
-                  <div className="flex items-center gap-2">
-                    {/* Search Bar */}
-                    <div className="relative w-full sm:w-56">
-                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Cari toko atau ulasan..."
-                        className="h-9 pl-9 pr-3 text-xs rounded-xl border-border/70 bg-[#F8FAFC] focus-visible:ring-1 focus-visible:ring-[#00AA5B]"
-                      />
-                      {searchQuery && (
-                        <button
-                          onClick={() => setSearchQuery("")}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
+              {/* Tabs + Search Bar */}
+              <div className="rounded-2xl border border-slate-200/80 dark:border-neutral-800 bg-white dark:bg-[#141414] overflow-hidden">
+                <div className="flex border-b border-slate-100 dark:border-neutral-800">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("pending")}
+                    className={cn(
+                      "flex-1 py-3 text-xs sm:text-sm font-bold border-b-2 transition-colors flex items-center justify-center gap-1.5",
+                      activeTab === "pending"
+                        ? "border-[#00AA5B] text-[#00AA5B]"
+                        : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-neutral-200"
+                    )}
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Menunggu Diulas</span>
+                    {pendingOrders.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-extrabold leading-none">
+                        {pendingOrders.length}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("reviewed")}
+                    className={cn(
+                      "flex-1 py-3 text-xs sm:text-sm font-bold border-b-2 transition-colors flex items-center justify-center gap-1.5",
+                      activeTab === "reviewed"
+                        ? "border-[#00AA5B] text-[#00AA5B]"
+                        : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-neutral-200"
+                    )}
+                  >
+                    <Star className="w-3.5 h-3.5" />
+                    <span>Ulasan Saya</span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 text-[10px] font-bold leading-none">
+                      {myReviews.length}
+                    </span>
+                  </button>
+                </div>
 
-                    {unreadCount > 0 && !isMobile && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleMarkAllRead}
-                        className="h-9 text-xs font-bold rounded-xl border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted/50 shrink-0"
+                {/* Search & Sub-filter */}
+                <div className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Input
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Cari produk, toko, atau nomor invoice..."
+                      className="h-9 pl-9 pr-8 rounded-xl text-xs bg-slate-50 dark:bg-neutral-900 border-slate-200 dark:border-neutral-800"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery("")}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                       >
-                        <CheckCheck className="w-3.5 h-3.5 mr-1.5 text-[#00AA5B]" />
-                        Tandai Semua Dibaca
-                      </Button>
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     )}
                   </div>
-                </div>
 
-                {/* FILTER TABS */}
-                <div className="flex items-center gap-1.5 pt-4 pb-2 border-b border-border/50 overflow-x-auto no-scrollbar">
-                  <Button
-                    size="sm"
-                    variant={filterTab === "all" ? "default" : "outline"}
-                    onClick={() => setFilterTab("all")}
-                    className={cn(
-                      "h-8 px-3.5 rounded-xl text-xs font-bold transition-all",
-                      filterTab === "all"
-                        ? "bg-[#00AA5B] text-white hover:bg-[#00AA5B]/90 shadow-xs"
-                        : "border-border/70 text-muted-foreground hover:text-foreground bg-white"
-                    )}
-                  >
-                    Semua Balasan ({replies.length})
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={filterTab === "unread" ? "default" : "outline"}
-                    onClick={() => setFilterTab("unread")}
-                    className={cn(
-                      "h-8 px-3.5 rounded-xl text-xs font-bold transition-all",
-                      filterTab === "unread"
-                        ? "bg-[#00AA5B] text-white hover:bg-[#00AA5B]/90 shadow-xs"
-                        : "border-border/70 text-muted-foreground hover:text-foreground bg-white"
-                    )}
-                  >
-                    Belum Dibaca ({unreadCount})
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={filterTab === "read" ? "default" : "outline"}
-                    onClick={() => setFilterTab("read")}
-                    className={cn(
-                      "h-8 px-3.5 rounded-xl text-xs font-bold transition-all",
-                      filterTab === "read"
-                        ? "bg-[#00AA5B] text-white hover:bg-[#00AA5B]/90 shadow-xs"
-                        : "border-border/70 text-muted-foreground hover:text-foreground bg-white"
-                    )}
-                  >
-                    Sudah Dibaca ({replies.length - unreadCount})
-                  </Button>
+                  {activeTab === "reviewed" && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setReplyFilter("all")}
+                        className={cn(
+                          "px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-colors",
+                          replyFilter === "all"
+                            ? "bg-[#00AA5B] text-white border-[#00AA5B]"
+                            : "bg-white dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 border-slate-200 dark:border-neutral-800"
+                        )}
+                      >
+                        Semua ({myReviews.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReplyFilter("replied")}
+                        className={cn(
+                          "px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-colors",
+                          replyFilter === "replied"
+                            ? "bg-[#00AA5B] text-white border-[#00AA5B]"
+                            : "bg-white dark:bg-neutral-900 text-slate-600 dark:text-neutral-300 border-slate-200 dark:border-neutral-800"
+                        )}
+                      >
+                        Dibalas Toko ({repliedCount})
+                      </button>
+                    </div>
+                  )}
                 </div>
+              </div>
 
-                {/* LIST KARTU BALASAN TOKO */}
-                <div className="mt-4 space-y-4">
-                  {filteredReplies.length === 0 ? (
-                    <div className="text-center py-12 px-4 space-y-3">
-                      <div className="w-14 h-14 rounded-full bg-muted/50 flex items-center justify-center mx-auto text-muted-foreground">
-                        <CheckCircle2 className="w-7 h-7 text-[#00AA5B]" />
+              {/* List Body */}
+              {loading ? (
+                <div className="space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="p-4 rounded-2xl border border-slate-200/80 dark:border-neutral-800 bg-white dark:bg-[#141414] space-y-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="w-14 h-14 rounded-xl shrink-0" />
+                        <div className="flex-1 space-y-2">
+                          <Skeleton className="h-3.5 w-3/4 rounded" />
+                          <Skeleton className="h-3 w-1/3 rounded" />
+                        </div>
                       </div>
-                      <h3 className="text-sm font-bold text-foreground">Tidak Ada Balasan Ulasan</h3>
-                      <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                        {filterTab === "unread"
-                          ? "Semua tanggapan dari penjual telah kamu baca."
-                          : "Belum ada balasan dari penjual pada ulasan yang kamu berikan."}
+                      <Skeleton className="h-9 w-full rounded-xl" />
+                    </div>
+                  ))}
+                </div>
+              ) : activeTab === "pending" ? (
+                pendingOrders.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-300 dark:border-neutral-800 bg-white dark:bg-[#141414] py-14 px-6 text-center space-y-3">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-[#00AA5B] flex items-center justify-center mx-auto">
+                      <CheckCircle2 className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1 max-w-xs mx-auto">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Tidak Ada Pesanan Menunggu Diulas
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-neutral-400">
+                        Semua pesanan selesai Anda sudah diulas atau belum ada transaksi produk digital.
                       </p>
                     </div>
-                  ) : (
-                    filteredReplies.map((item) => (
-                      <article
-                        key={item.id}
-                        onClick={() => item.isUnread && handleMarkItemRead(item.id)}
-                        className={cn(
-                          "p-4 sm:p-5 rounded-2xl border transition-all relative overflow-hidden group cursor-pointer",
-                          item.isUnread
-                            ? "bg-[#00AA5B]/[0.02] border-[#00AA5B]/40 shadow-xs ring-1 ring-[#00AA5B]/20"
-                            : "bg-white border-border/60 hover:border-border hover:shadow-xs"
-                        )}
+                    <Button
+                      asChild
+                      size="sm"
+                      className="bg-[#00AA5B] hover:bg-[#00944F] text-white rounded-xl text-xs font-bold"
+                    >
+                      <Link href="/">Mulai Belanja</Link>
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {pendingOrders.map((order) => (
+                      <div
+                        key={order.id}
+                        className="p-4 rounded-2xl border border-slate-200/80 dark:border-neutral-800 bg-white dark:bg-[#141414] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
                       >
-                        {/* Unread Left Indicator Bar */}
-                        {item.isUnread && (
-                          <div className="absolute left-0 top-0 bottom-0 w-1 bg-[#00AA5B]" />
-                        )}
-
-                        {/* Store Header & Time */}
-                        <div className="flex items-center justify-between gap-3 pb-3 border-b border-border/40">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <Avatar className="h-9 w-9 ring-1 ring-border shrink-0">
-                              <AvatarImage src={item.shop.logo} alt={item.shop.name} />
-                              <AvatarFallback className="bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold">
-                                {item.shop.name.substring(0, 1)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <Link
-                                  href={`/${item.shop.slug}`}
-                                  className="text-xs sm:text-sm font-bold text-foreground hover:text-[#00AA5B] truncate"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  {item.shop.name}
-                                </Link>
-                                {item.shop.isOfficial && (
-                                  <img
-                                    src="/assets/badge/officials.png"
-                                    alt="Official"
-                                    className="w-3.5 h-3.5 object-contain shrink-0"
-                                  />
-                                )}
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <div className="w-14 h-14 rounded-xl bg-slate-100 dark:bg-neutral-800 overflow-hidden shrink-0 border border-slate-200/60 dark:border-neutral-700">
+                            {order.productImage ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={order.productImage}
+                                alt={order.productTitle}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-slate-400">
+                                <ShoppingBag className="w-5 h-5" />
                               </div>
-                              <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-                                <Clock className="w-2.5 h-2.5" />
-                                Membalas {item.sellerReply.repliedAt}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            {item.isUnread && (
-                              <Badge className="bg-[#00AA5B] text-white text-[9px] font-bold px-1.5 py-0 border-none">
-                                Baru
-                              </Badge>
                             )}
-                            <span className="text-[10px] text-muted-foreground hidden sm:inline">
-                              {item.orderId}
-                            </span>
                           </div>
-                        </div>
-
-                        {/* STORE REPLY MESSAGE (HIGHLIGHT UTAMA) */}
-                        <div className="mt-3.5 p-3.5 sm:p-4 rounded-xl bg-emerald-50/70 border border-emerald-200/60 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-[#00AA5B]">
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>Tanggapan Penjual:</span>
-                          </div>
-                          <p className="text-xs sm:text-[13px] text-foreground/90 leading-relaxed font-medium pl-5">
-                            &quot;{item.sellerReply.message}&quot;
-                          </p>
-                        </div>
-
-                        {/* ORIGINAL REVIEW BY BUYER (KUTIPAN ULASAN KITA) */}
-                        <div className="mt-3.5 pt-3 border-t border-border/40 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-muted-foreground">
-                              Ulasan yang kamu berikan:
-                            </span>
-                            <div className="flex items-center gap-0.5">
-                              {[1, 2, 3, 4, 5].map((s) => (
-                                <Star
-                                  key={s}
-                                  className={cn(
-                                    "w-3 h-3",
-                                    s <= item.myReview.rating
-                                      ? "text-[#FFC400] fill-[#FFC400]"
-                                      : "text-gray-200 fill-gray-200"
-                                  )}
-                                />
-                              ))}
-                              <span className="text-[10px] font-bold text-muted-foreground ml-1">
-                                {item.myReview.reviewDate}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white line-clamp-1">
+                              {order.productTitle}
+                            </p>
+                            {order.variant && (
+                              <p className="text-[11px] text-slate-500 dark:text-neutral-400 truncate">
+                                Varian: {order.variant}
+                              </p>
+                            )}
+                            <div className="flex items-center gap-2 flex-wrap text-[10.5px] text-slate-400">
+                              <span>#{order.invoiceNumber}</span>
+                              <span>•</span>
+                              <span>{formatDateId(order.createdAt)}</span>
+                              <span>•</span>
+                              <span className="font-bold text-slate-700 dark:text-neutral-200">
+                                Rp {order.totalAmount.toLocaleString("id-ID")}
                               </span>
                             </div>
                           </div>
+                        </div>
 
-                          <p className="text-xs text-muted-foreground/90 italic pl-2 border-l-2 border-border/70">
-                            &quot;{item.myReview.comment}&quot;
+                        <Button
+                          type="button"
+                          onClick={() => openWriteModal(order)}
+                          className="h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white text-xs font-bold gap-1.5 shrink-0 cursor-pointer"
+                        >
+                          <Star className="w-3.5 h-3.5 fill-white" />
+                          <span>Tulis Ulasan</span>
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : filteredReviews.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 dark:border-neutral-800 bg-white dark:bg-[#141414] py-14 px-6 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-neutral-800 text-slate-400 flex items-center justify-center mx-auto">
+                    <MessageSquare className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1 max-w-xs mx-auto">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Belum Ada Ulasan
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-neutral-400">
+                      {replyFilter === "replied"
+                        ? "Belum ada ulasan Anda yang dibalas oleh penjual."
+                        : "Ulasan yang Anda tulis untuk pesanan selesai akan muncul di sini."}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredReviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="p-4 rounded-2xl border border-slate-200/80 dark:border-neutral-800 bg-white dark:bg-[#141414] space-y-3"
+                    >
+                      {/* Shop & Date Header */}
+                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-neutral-800">
+                        <Link
+                          href={`/${rev.shopSlug || "marketpoint"}`}
+                          className="flex items-center gap-2 min-w-0 group"
+                        >
+                          <Avatar className="w-6 h-6 rounded-full border border-slate-200 dark:border-neutral-700 shrink-0">
+                            {rev.shopLogo && <AvatarImage src={rev.shopLogo} alt={rev.shopName || "Toko"} />}
+                            <AvatarFallback className="bg-[#00AA5B]/10 text-[#00AA5B] text-[10px] font-bold">
+                              {(rev.shopName || "T").slice(0, 1)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-[#00AA5B] truncate">
+                            {rev.shopName || "Toko Seller"}
+                          </span>
+                          {rev.shopIsVerified && (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src="/assets/badge/verified.png?v=3" alt="Verified" className="w-3.5 h-3.5 object-contain shrink-0" />
+                          )}
+                          {rev.shopIsOfficial && (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src="/assets/badge/officials.png" alt="Official" className="w-3.5 h-3.5 object-contain shrink-0" />
+                          )}
+                        </Link>
+                        <span className="text-[11px] text-slate-400 shrink-0">
+                          {formatDateId(rev.createdAt)}
+                        </span>
+                      </div>
+
+                      {/* Product Info */}
+                      <Link
+                        href={`/${rev.shopSlug || "marketpoint"}/${rev.productSlug || rev.productId}`}
+                        className="flex items-center gap-3 group"
+                      >
+                        <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-neutral-800 overflow-hidden shrink-0 border border-slate-200/60 dark:border-neutral-700">
+                          {rev.productImage ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src={rev.productImage} alt={rev.productName} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-slate-400">
+                              <ShoppingBag className="w-4 h-4" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#00AA5B] line-clamp-1 transition-colors">
+                            {rev.productName}
                           </p>
-
-                          {/* PRODUCT DETAILS STRIP */}
-                          <div className="flex items-center gap-3 bg-[#F8FAFC] p-2.5 rounded-xl border border-border/50 mt-2">
-                            <img
-                              src={item.product.image}
-                              alt={item.product.title}
-                              className="w-10 h-10 rounded-lg object-cover border border-border shrink-0"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <h5 className="text-xs font-bold text-foreground truncate">
-                                {item.product.title}
-                              </h5>
-                              <p className="text-[10px] text-muted-foreground">
-                                {item.product.variant} • Rp {item.product.price.toLocaleString("id-ID")}
-                              </p>
+                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <Star
+                                  key={star}
+                                  className={cn(
+                                    "w-3.5 h-3.5",
+                                    star <= rev.rating
+                                      ? "text-[#FFC400] fill-[#FFC400]"
+                                      : "text-slate-200 dark:text-neutral-700"
+                                  )}
+                                />
+                              ))}
                             </div>
-
-                            {/* Quick Action Buttons */}
-                            <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                              <Button
-                                asChild
-                                variant="outline"
-                                size="sm"
-                                className="h-7 px-2.5 rounded-lg text-[10px] font-bold border-border/70 hover:bg-white gap-1"
-                              >
-                                <Link href={`/chat/${item.shop.slug}`}>
-                                  <MessageCircle className="w-3 h-3 text-[#00AA5B]" />
-                                  Chat Toko
-                                </Link>
-                              </Button>
-
-                              <Button
-                                asChild
-                                size="sm"
-                                className="h-7 px-2.5 rounded-lg text-[10px] font-bold bg-[#00AA5B] hover:bg-[#00AA5B]/90 text-white gap-1"
-                              >
-                                <Link href={`/${item.shop.slug}/${item.product.slug}`}>
-                                  <ShoppingBag className="w-3 h-3" />
-                                  Beli Lagi
-                                </Link>
-                              </Button>
-                            </div>
+                            {rev.variantName && (
+                              <span className="text-[11px] text-slate-400">
+                                • Varian: {rev.variantName}
+                              </span>
+                            )}
                           </div>
                         </div>
-                      </article>
-                    ))
-                  )}
+                      </Link>
+
+                      {/* Buyer Comment */}
+                      {rev.comment && (
+                        <p className="text-xs sm:text-[13px] text-slate-700 dark:text-neutral-200 leading-relaxed bg-slate-50/80 dark:bg-neutral-900/70 p-3 rounded-xl">
+                          {rev.comment}
+                        </p>
+                      )}
+
+                      {/* Seller Reply Box */}
+                      {rev.sellerReply && (
+                        <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-[#00AA5B]/20 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold text-[#00AA5B] flex items-center gap-1">
+                              <Store className="w-3 h-3" />
+                              Balasan Penjual
+                            </span>
+                            {rev.sellerRepliedAt && (
+                              <span className="text-[10px] text-slate-400">
+                                {formatDateId(rev.sellerRepliedAt)}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-700 dark:text-neutral-200 leading-relaxed">
+                            {rev.sellerReply}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              </Card>
+              )}
             </div>
           </div>
         </main>
       </div>
 
-      {/* FOOTER & BOTTOM NAV */}
-      {!isMobile ? <MarketFooter /> : <MarketBottomNav />}
+      <div className="hidden md:block">
+        <MarketFooter />
+      </div>
+
+      {/* Write Review Modal */}
+      <Dialog open={Boolean(reviewTarget)} onOpenChange={(o) => !o && setReviewTarget(null)}>
+        <DialogContent className="w-[calc(100%-24px)] max-w-md rounded-2xl p-5 bg-white dark:bg-[#141414] border border-slate-200 dark:border-neutral-800">
+          <DialogHeader className="text-left space-y-1">
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
+              Tulis Ulasan Produk
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-neutral-400 line-clamp-2">
+              {reviewTarget?.productTitle}
+              {reviewTarget?.variant ? ` (${reviewTarget.variant})` : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Star Picker */}
+            <div className="flex flex-col items-center gap-2 py-2 rounded-xl bg-slate-50 dark:bg-neutral-900 border border-slate-200/70 dark:border-neutral-800">
+              <div className="flex items-center gap-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setRating(star)}
+                    className="p-1 transition-transform active:scale-90 cursor-pointer"
+                  >
+                    <Star
+                      className={cn(
+                        "w-8 h-8 transition-colors",
+                        star <= rating
+                          ? "text-[#FFC400] fill-[#FFC400]"
+                          : "text-slate-300 dark:text-neutral-700"
+                      )}
+                    />
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs font-bold text-slate-700 dark:text-neutral-200">
+                {RATING_LABELS[rating]}
+              </span>
+            </div>
+
+            {/* Comment */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700 dark:text-neutral-300">
+                Ulasan Anda (opsional)
+              </label>
+              <Textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                rows={4}
+                placeholder="Ceritakan pengalaman Anda tentang kecepatan pengiriman, kualitas produk, atau pelayanan penjual..."
+                className="rounded-xl text-xs resize-none"
+              />
+            </div>
+
+            {/* Anonymous toggle */}
+            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-neutral-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isAnonymous}
+                onChange={(e) => setIsAnonymous(e.target.checked)}
+                className="rounded border-slate-300 text-[#00AA5B] focus:ring-[#00AA5B]"
+              />
+              <span>Sembunyikan nama saya (tampil sebagai Anonim)</span>
+            </label>
+          </div>
+
+          <DialogFooter className="flex flex-row justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setReviewTarget(null)}
+              className="h-9 rounded-xl text-xs font-semibold"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSubmitReview}
+              disabled={submitting}
+              className="h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white text-xs font-bold gap-1.5"
+            >
+              {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              <span>Kirim Ulasan</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

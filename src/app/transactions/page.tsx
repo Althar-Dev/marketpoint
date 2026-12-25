@@ -657,7 +657,13 @@ function TransactionsContent() {
                             </div>
 
                             <Link
-                              href={`/transactions/${encodeURIComponent(invNumber)}`}
+                              href={
+                                isPending
+                                  ? `/checkout?invoice=${encodeURIComponent(invNumber)}${
+                                      t.productId ? `&productId=${encodeURIComponent(t.productId)}` : ""
+                                    }`
+                                  : `/transactions/${encodeURIComponent(invNumber)}`
+                              }
                               className="inline-flex shrink-0"
                             >
                               <Button
@@ -698,7 +704,6 @@ function TransactionsContent() {
         </main>
       </div>
 
-      <MarketBottomNav />
       {!isMobile && <MarketFooter />}
     </div>
   );

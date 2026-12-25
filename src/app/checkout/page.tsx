@@ -256,6 +256,7 @@ function CheckoutContent() {
 
   // Query Params
   const productId = searchParams.get("productId") || searchParams.get("product") || searchParams.get("id");
+  const invoiceParam = searchParams.get("invoice") || "";
   const initialQuantity = Math.max(1, parseInt(searchParams.get("quantity") || "1", 10));
   const variantParam = searchParams.get("variant") || "";
 
@@ -384,8 +385,9 @@ function CheckoutContent() {
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [isCanceling, setIsCanceling] = useState(false);
 
-  // Countdown timer in modal (24 hours)
-  const [timeLeft, setTimeLeft] = useState(86399);
+  // Countdown timer in modal (15 minutes)
+  const [timeLeft, setTimeLeft] = useState(900);
+  const [resumedInvoice, setResumedInvoice] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -439,14 +441,113 @@ function CheckoutContent() {
     fetchProductData();
   }, [productId, variantParam]);
 
-  // Timer countdown
+  // Resume existing PENDING invoice when navigated from "Bayar Sekarang" (/checkout?invoice=...)
+  useEffect(() => {
+    if (!invoiceParam || resumedInvoice) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/transactions/${encodeURIComponent(invoiceParam)}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const tx = data?.transaction || data;
+        if (cancelled || !tx || !tx.invoiceNumber) return;
+
+        // Load product if not provided via ?productId=
+        if (!productId && tx.productId) {
+          fetch(`/api/products?id=${encodeURIComponent(tx.productId)}`, { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((pData) => {
+              if (!cancelled && pData?.product) setProduct(pData.product);
+            })
+            .catch(() => {});
+        }
+
+        if (tx.quantity) setQuantity(Math.max(1, Number(tx.quantity)));
+        if (tx.variant) setSelectedVariant(String(tx.variant));
+        if (tx.buyerName) setBuyerName(String(tx.buyerName));
+        if (tx.buyerEmail) setBuyerEmail(String(tx.buyerEmail));
+        if (tx.buyerPhone) setBuyerPhone(String(tx.buyerPhone));
+
+        const statusUpper = String(tx.status || "").toUpperCase();
+        const createdMs = tx.createdAt ? new Date(tx.createdAt).getTime() : Date.now();
+        const remainingSec = Math.max(
+          0,
+          Math.floor((createdMs + 15 * 60 * 1000 - Date.now()) / 1000)
+        );
+
+        setResumedInvoice(true);
+
+        if (statusUpper === "PENDING" && remainingSec > 0) {
+          if (tx.paymentMethod) {
+            setSelectedMethodId(String(tx.paymentMethod));
+          }
+          const payInfo = tx.paymentInfo && typeof tx.paymentInfo === "object" ? tx.paymentInfo : {};
+          setTimeLeft(remainingSec);
+          setInvoiceData({
+            invoiceNumber: tx.invoiceNumber,
+            productId: tx.productId,
+            productTitle: tx.productTitle,
+            quantity: tx.quantity || 1,
+            totalAmount: Number(tx.totalAmount || 0),
+            paymentMethod: tx.paymentMethod,
+            paymentMethodName: tx.paymentMethodName,
+            paymentCategory: tx.paymentCategory,
+            channelCode: tx.channelCode,
+            paymentCode: tx.paymentCode || payInfo.payment_code || payInfo.account_number,
+            pr_id: tx.prId || payInfo.pr_id,
+            qr_string: tx.qrString || payInfo.qr_string,
+            account_number: payInfo.account_number || tx.paymentCode,
+            payment_code: tx.paymentCode || payInfo.payment_code,
+            checkout_url: payInfo.checkout_url,
+            is_push_payment: Boolean(payInfo.is_push_payment),
+          });
+          setShowInvoiceModal(true);
+        } else if (statusUpper === "EXPIRED" || (statusUpper === "PENDING" && remainingSec <= 0)) {
+          // Trigger server expiry sweep if still marked PENDING
+          if (user?.uid) {
+            fetch(`/api/transactions?userId=${encodeURIComponent(user.uid)}`, { cache: "no-store" }).catch(() => {});
+          }
+          toast({
+            variant: "destructive",
+            title: "Pembayaran Kedaluwarsa",
+            description: `Pesanan #${tx.invoiceNumber} melewati batas waktu 15 menit. Silakan buat pesanan baru.`,
+          });
+        }
+      } catch (err) {
+        console.warn("Gagal memuat ulang invoice tertunda:", err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [invoiceParam, resumedInvoice, productId, user?.uid, toast]);
+
+  // Timer countdown (15 minutes)
   useEffect(() => {
     if (!showInvoiceModal) return;
     const interval = setInterval(() => {
-      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          setShowInvoiceModal(false);
+          if (user?.uid) {
+            fetch(`/api/transactions?userId=${encodeURIComponent(user.uid)}`, { cache: "no-store" }).catch(() => {});
+          }
+          toast({
+            variant: "destructive",
+            title: "Waktu Pembayaran Habis",
+            description: "Batas waktu pembayaran 15 menit telah berakhir. Pesanan ditandai kedaluwarsa.",
+          });
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
     return () => clearInterval(interval);
-  }, [showInvoiceModal]);
+  }, [showInvoiceModal, user?.uid, toast]);
 
   const formatTimer = (seconds: number) => {
     const h = Math.floor(seconds / 3600);
@@ -1231,6 +1332,7 @@ function CheckoutContent() {
         }
       }
 
+      setTimeLeft(900);
       setInvoiceData({
         ...orderPayload,
         pr_id: payResult.pr_id,

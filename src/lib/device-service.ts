@@ -788,11 +788,30 @@ export function groupAndDeduplicateOtherDevices(
   return result;
 }
 
+function getLooseDeviceKey(d: { deviceType?: string; os?: string; browser?: string }): string {
+  const norm = (v?: string) =>
+    String(v || "")
+      .toLowerCase()
+      .replace(/[0-9._-]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const dt = norm(d.deviceType);
+  const os = norm(d.os).split(" ")[0] || "";
+  const br = norm(d.browser).split(" ")[0] || "";
+  return `${dt}|${os}|${br}`;
+}
+
 export async function registerOrUpdateDevice(db: Firestore, user: User) {
   if (!user || typeof window === "undefined") return null;
   try {
     const details = await parseClientDeviceAsync();
     const currentSig = getDeviceSignature(details);
+    const currentLooseKey = getLooseDeviceKey(details);
+    let storedDeviceId = "";
+    try {
+      storedDeviceId = localStorage.getItem(DEVICE_STORAGE_KEY) || "";
+    } catch {}
+
     const devicesCol = collection(db, "users", user.uid, "devices");
 
     // Check all existing devices for this user
@@ -802,8 +821,17 @@ export async function registerOrUpdateDevice(db: Firestore, user: User) {
 
     snap.docs.forEach((d) => {
       const data = d.data() as DeviceSession;
-      if (data.status !== "revoked" && getDeviceSignature(data) === currentSig) {
-        if (!existingMatchDoc) {
+      if (data.status === "revoked") return;
+      const isSameId = Boolean(storedDeviceId && d.id === storedDeviceId);
+      const isSameSig = getDeviceSignature(data) === currentSig;
+      const isSameLoose =
+        currentLooseKey !== "||" && getLooseDeviceKey(data) === currentLooseKey;
+
+      if (isSameId || isSameSig || isSameLoose) {
+        if (!existingMatchDoc || isSameId) {
+          if (existingMatchDoc && existingMatchDoc.id !== d.id) {
+            duplicateDocsToDelete.push(existingMatchDoc.id);
+          }
           existingMatchDoc = d;
         } else {
           duplicateDocsToDelete.push(d.id);
@@ -814,10 +842,11 @@ export async function registerOrUpdateDevice(db: Firestore, user: User) {
     let activeDeviceId = "";
 
     if (existingMatchDoc) {
-      // PERANGKAT SUDAH ADA: Gunakan ID yang sama dan update waktunya saja
+      // PERANGKAT SUDAH ADA: Gunakan ID yang sama dan update waktunya saja (tidak kirim email spam)
       activeDeviceId = existingMatchDoc.id;
       try {
         localStorage.setItem(DEVICE_STORAGE_KEY, activeDeviceId);
+        localStorage.setItem(`mp_known_dev_${user.uid}`, activeDeviceId);
       } catch {}
 
       await updateDoc(doc(db, "users", user.uid, "devices", activeDeviceId), {
@@ -846,9 +875,17 @@ export async function registerOrUpdateDevice(db: Firestore, user: User) {
         }
       }
     } else {
-      // PERANGKAT BARU: Buat dokumen baru dan kirim notifikasi email
+      // PERANGKAT BARU: Buat dokumen baru dan kirim notifikasi email (hanya jika belum pernah dikenal di browser ini)
       activeDeviceId = getOrCreateDeviceId();
       const deviceRef = doc(db, "users", user.uid, "devices", activeDeviceId);
+
+      let alreadyKnownLocally = false;
+      try {
+        alreadyKnownLocally = Boolean(
+          localStorage.getItem(`mp_known_dev_${user.uid}`) ||
+          localStorage.getItem(`mp_new_dev_alert_${user.uid}_${activeDeviceId}`)
+        );
+      } catch {}
 
       await setDoc(deviceRef, {
         id: activeDeviceId,
@@ -872,42 +909,48 @@ export async function registerOrUpdateDevice(db: Firestore, user: User) {
         status: "active",
       });
 
-      // Send new device login alert email via no-reply@marketpoint.id
       try {
-        let recipientEmail = user.email;
-        let recipientName = user.displayName || "Pengguna";
+        localStorage.setItem(`mp_known_dev_${user.uid}`, activeDeviceId);
+      } catch {}
 
-        // If email not found directly on Auth user (e.g. Facebook login), fetch from Firestore
-        if (!recipientEmail) {
-          const userDocSnap = await getDoc(doc(db, "users", user.uid));
-          if (userDocSnap.exists()) {
-            const uData = userDocSnap.data();
-            recipientEmail = uData?.email;
-            if (uData?.displayName) recipientName = uData.displayName;
+      // Send new device login alert email via no-reply@marketpoint.id ONLY for genuinely new devices
+      if (!alreadyKnownLocally) {
+        try {
+          let recipientEmail = user.email;
+          let recipientName = user.displayName || "Pengguna";
+
+          // If email not found directly on Auth user (e.g. Facebook login), fetch from Firestore
+          if (!recipientEmail) {
+            const userDocSnap = await getDoc(doc(db, "users", user.uid));
+            if (userDocSnap.exists()) {
+              const uData = userDocSnap.data();
+              recipientEmail = uData?.email;
+              if (uData?.displayName) recipientName = uData.displayName;
+            }
           }
-        }
 
-        const alertKey = `mp_new_dev_alert_${user.uid}_${activeDeviceId}`;
-        if (recipientEmail && typeof sessionStorage !== "undefined" && !sessionStorage.getItem(alertKey)) {
-          sessionStorage.setItem(alertKey, "1");
-          fetch("/api/auth/send-new-device-alert", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              email: recipientEmail,
-              displayName: recipientName,
-              deviceName: details.name,
-              browser: details.browser,
-              os: details.os,
-              deviceType: details.deviceType,
-              location: details.location,
-            }),
-          }).catch((fetchErr) => {
-            console.warn("Failed to dispatch new device alert:", fetchErr);
-          });
+          const alertKey = `mp_new_dev_alert_${user.uid}_${activeDeviceId}`;
+          if (recipientEmail && typeof localStorage !== "undefined" && !localStorage.getItem(alertKey)) {
+            localStorage.setItem(alertKey, "1");
+            fetch("/api/auth/send-new-device-alert", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                email: recipientEmail,
+                displayName: recipientName,
+                deviceName: details.name,
+                browser: details.browser,
+                os: details.os,
+                deviceType: details.deviceType,
+                location: details.location,
+              }),
+            }).catch((fetchErr) => {
+              console.warn("Failed to dispatch new device alert:", fetchErr);
+            });
+          }
+        } catch (alertErr) {
+          console.warn("Error triggering new device alert:", alertErr);
         }
-      } catch (alertErr) {
-        console.warn("Error triggering new device alert:", alertErr);
       }
     }
 
