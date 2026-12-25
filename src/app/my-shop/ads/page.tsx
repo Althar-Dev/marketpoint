@@ -581,7 +581,7 @@ export default function SellerSponsoredAdsPage() {
 
                   {/* Metrics + Actions */}
                   <div className="flex items-center justify-between md:justify-end gap-4 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-neutral-800">
-                    <div className="flex items-center gap-4 text-center">
+                    <div className="flex items-center gap-3.5 sm:gap-4 text-center flex-wrap">
                       <div>
                         <p className="text-[10px] text-muted-foreground font-medium">Tayangan</p>
                         <p className="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums">
@@ -597,6 +597,18 @@ export default function SellerSponsoredAdsPage() {
                       <div>
                         <p className="text-[10px] text-muted-foreground font-medium">CTR</p>
                         <p className="text-xs font-extrabold text-[#00AA5B] tabular-nums">{ctr}%</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground font-medium">Pesanan</p>
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums">
+                          {Number((c as any).ordersCount || 0).toLocaleString("id-ID")}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground font-medium">Omzet</p>
+                        <p className="text-xs font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
+                          Rp{Number((c as any).revenueAmount || 0).toLocaleString("id-ID")}
+                        </p>
                       </div>
                     </div>
 

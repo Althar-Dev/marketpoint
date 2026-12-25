@@ -261,11 +261,11 @@ export async function GET(req: NextRequest) {
           COUNT(*)::int AS total_disputes
         FROM disputes
       `).catch(() => ({ rows: [{ active_disputes: 0, resolved_disputes: 0, total_disputes: 0 }] })),
-      // Pending withdrawals
+      // Pending withdrawals (from shop_withdrawals)
       query(`
         SELECT COUNT(*)::int AS pending_withdrawals
-        FROM withdrawals
-        WHERE status = 'PENDING'
+        FROM shop_withdrawals
+        WHERE UPPER(status) = 'PENDING'
       `).catch(() => ({ rows: [{ pending_withdrawals: 0 }] })),
       // Repeat buyer retention
       query(`

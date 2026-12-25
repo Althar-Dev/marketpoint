@@ -23,5 +23,29 @@ export async function register() {
         console.error("[INSTRUMENTATION] Gagal cek status WA Bot:", err);
       }
     }, 2000);
+
+    // Periodic H-1 WhatsApp expiry reminder job (Sponsored Ads & Shop Subscriptions)
+    const g = globalThis as any;
+    if (!g.__mpExpiryReminderScheduled) {
+      g.__mpExpiryReminderScheduled = true;
+      const runSafe = async () => {
+        try {
+          const { runExpiryRemindersJob } = await import("@/lib/expiry-reminders");
+          const result = await runExpiryRemindersJob();
+          if (result.adsReminded > 0 || result.subsReminded > 0) {
+            console.log(
+              `[EXPIRY REMINDER] Terkirim ${result.adsReminded} pengingat iklan & ${result.subsReminded} pengingat langganan.`
+            );
+          }
+        } catch (err) {
+          console.warn("[EXPIRY REMINDER JOB WARN]", err);
+        }
+      };
+      // First check 2 minutes after boot, then every 30 minutes
+      setTimeout(() => {
+        runSafe();
+        setInterval(runSafe, 30 * 60 * 1000);
+      }, 2 * 60 * 1000);
+    }
   }
 }

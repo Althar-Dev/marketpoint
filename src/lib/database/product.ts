@@ -577,29 +577,64 @@ export async function updateProduct(input: UpdateProductInput): Promise<DigitalP
   }
 }
 
+export interface ProductFilterOptions {
+  instantOnly?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: "newest" | "price_asc" | "price_desc" | "popular";
+}
+
+function buildActiveProductWhereClause(
+  categoryId?: number,
+  search?: string,
+  options?: ProductFilterOptions
+): { whereSql: string; params: any[] } {
+  const conditions: string[] = ["p.status = 'ACTIVE'"];
+  const params: any[] = [];
+
+  if (categoryId && !isNaN(Number(categoryId))) {
+    params.push(Number(categoryId));
+    conditions.push(`p.category_id = $${params.length}`);
+  }
+  if (search && search.trim()) {
+    params.push(`%${search.trim()}%`);
+    const idx = params.length;
+    conditions.push(
+      `(p.title ILIKE $${idx} OR p.description ILIKE $${idx} OR c.name ILIKE $${idx} OR COALESCE(p.attributes::text, '') ILIKE $${idx})`
+    );
+  }
+  if (options?.instantOnly) {
+    conditions.push(`COALESCE(p.stock_count, 0) > 0 AND p.stock_type IN ('REUSABLE', 'SINGLE_USE')`);
+  }
+  if (options?.minPrice !== undefined && !isNaN(Number(options.minPrice))) {
+    params.push(Number(options.minPrice));
+    conditions.push(`p.price >= $${params.length}`);
+  }
+  if (options?.maxPrice !== undefined && !isNaN(Number(options.maxPrice))) {
+    params.push(Number(options.maxPrice));
+    conditions.push(`p.price <= $${params.length}`);
+  }
+
+  return { whereSql: conditions.join(" AND "), params };
+}
+
 /**
  * Count active products (for server-side pagination metadata)
  */
-export async function countActiveProducts(categoryId?: number, search?: string): Promise<number> {
+export async function countActiveProducts(
+  categoryId?: number,
+  search?: string,
+  options?: ProductFilterOptions
+): Promise<number> {
   try {
     await ensureSchema();
-    let sql = `
+    const { whereSql, params } = buildActiveProductWhereClause(categoryId, search, options);
+    const sql = `
       SELECT COUNT(*)::int AS total
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
-      WHERE p.status = 'ACTIVE'
+      WHERE ${whereSql}
     `;
-    const params: any[] = [];
-
-    if (categoryId && !isNaN(Number(categoryId))) {
-      params.push(Number(categoryId));
-      sql += ` AND p.category_id = $${params.length}`;
-    }
-    if (search && search.trim()) {
-      params.push(`%${search.trim()}%`);
-      sql += ` AND (p.title ILIKE $${params.length} OR p.description ILIKE $${params.length} OR c.name ILIKE $${params.length})`;
-    }
-
     const res = await query(sql, params);
     return Number(res.rows?.[0]?.total || 0);
   } catch {
@@ -608,13 +643,14 @@ export async function countActiveProducts(categoryId?: number, search?: string):
 }
 
 /**
- * Get active products across all shops with optional category, search, limit, and offset pagination
+ * Get active products across all shops with server-side category, search, price, instant-delivery, sort, limit, and offset pagination
  */
 export async function getAllActiveProducts(
   categoryId?: number,
   limit = 60,
   offset = 0,
-  search?: string
+  search?: string,
+  options?: ProductFilterOptions
 ): Promise<DigitalProduct[]> {
   try {
     await ensureSchema();
@@ -623,7 +659,19 @@ export async function getAllActiveProducts(
     const safeOffset = Math.max(0, Number(offset) || 0);
 
     const runQuery = async () => {
-      let sql = `
+      const { whereSql, params } = buildActiveProductWhereClause(categoryId, search, options);
+
+      let orderBySql = "p.created_at DESC";
+      if (options?.sort === "price_asc") orderBySql = "p.price ASC, p.created_at DESC";
+      else if (options?.sort === "price_desc") orderBySql = "p.price DESC, p.created_at DESC";
+      else if (options?.sort === "popular") orderBySql = "p.sales_count DESC, p.views_count DESC, p.created_at DESC";
+
+      params.push(safeLimit);
+      const limitIdx = params.length;
+      params.push(safeOffset);
+      const offsetIdx = params.length;
+
+      const sql = `
         SELECT 
           p.id, p.shop_id as "shopId",
           p.category_id as "categoryId", c.name as "categoryName", c.slug as "categorySlug",
@@ -635,26 +683,10 @@ export async function getAllActiveProducts(
           p.created_at as "createdAt", p.updated_at as "updatedAt"
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
-        WHERE p.status = 'ACTIVE'
+        WHERE ${whereSql}
+        ORDER BY ${orderBySql}
+        LIMIT $${limitIdx} OFFSET $${offsetIdx}
       `;
-      const params: any[] = [];
-
-      if (categoryId && !isNaN(Number(categoryId))) {
-        params.push(Number(categoryId));
-        sql += ` AND p.category_id = $${params.length}`;
-      }
-
-      if (search && search.trim()) {
-        params.push(`%${search.trim()}%`);
-        sql += ` AND (p.title ILIKE $${params.length} OR p.description ILIKE $${params.length} OR c.name ILIKE $${params.length})`;
-      }
-
-      params.push(safeLimit);
-      const limitIdx = params.length;
-      params.push(safeOffset);
-      const offsetIdx = params.length;
-
-      sql += ` ORDER BY p.created_at DESC LIMIT $${limitIdx} OFFSET $${offsetIdx}`;
 
       const res = await query(sql, params);
       const products = res.rows;

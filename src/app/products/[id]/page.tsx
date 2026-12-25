@@ -48,6 +48,7 @@ import {
 import { ProductChatModal } from "@/components/product-chat-modal";
 import { ProductGrid } from "@/components/product-grid";
 import { LazyViewportSection } from "@/components/lazy-viewport-section";
+import { RestockAlertButton } from "@/components/restock-alert-button";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -2123,6 +2124,22 @@ export default function ProductDetailPage() {
                   <Store className="w-4 h-4 mr-1.5 shrink-0" />
                   Produk Milik Sendiri
                 </div>
+              ) : isOutOfStock ? (
+                <>
+                  <Button
+                    disabled
+                    className="w-full h-10 rounded-xl bg-slate-200 dark:bg-neutral-800 text-slate-500 font-bold text-[13px] shadow-none"
+                  >
+                    Stok Habis
+                  </Button>
+                  <RestockAlertButton
+                    productId={String(product.id)}
+                    productTitle={product.title}
+                    variantName={activeVariant?.name || ""}
+                    userId={user?.uid || null}
+                    defaultPhone={(user as any)?.phoneNumber || null}
+                  />
+                </>
               ) : (
                 <>
                   <Button
@@ -2347,6 +2364,16 @@ export default function ProductDetailPage() {
               <Store className="w-4 h-4 mr-1.5 shrink-0" />
               Produk Milik Sendiri
             </div>
+          ) : isOutOfStock ? (
+            <RestockAlertButton
+              productId={String(product.id)}
+              productTitle={product.title}
+              variantName={activeVariant?.name || ""}
+              userId={user?.uid || null}
+              defaultPhone={(user as any)?.phoneNumber || null}
+              compact
+              className="flex-1"
+            />
           ) : (
             <>
               <Button

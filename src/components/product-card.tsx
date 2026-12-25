@@ -41,6 +41,9 @@ export interface ProductCardProps {
     shopIsOfficial?: boolean;
     shopFlashSales?: any[];
     shopVouchers?: any[];
+    stockType?: string;
+    stockCount?: number;
+    files?: any[];
     isSponsored?: boolean;
     sponsoredCampaignId?: string | null;
     sponsoredEndsAt?: string | null;
@@ -423,13 +426,39 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
                   {formatPrice(originalPrice)}
                 </p>
               )}
-              {/* Fast Delivery badge: Mobile Only */}
-              <div className="flex items-center sm:hidden">
-                <span className="inline-flex items-center gap-0.5 px-1.5 py-[2px] rounded-[5px] bg-emerald-50 border border-[#00AA5B]/25 text-[9.5px] font-semibold text-[#00AA5B] leading-none">
-                  <Zap className="w-2.5 h-2.5 fill-[#00AA5B] text-[#00AA5B] shrink-0" />
-                  <span>Fast Delivery</span>
-                </span>
-              </div>
+              {/* Pengiriman Instan / Stok Habis badge */}
+              {(() => {
+                const stockNum =
+                  product.stockCount !== undefined && product.stockCount !== null
+                    ? Number(product.stockCount)
+                    : 1;
+                const isOutOfStock = stockNum <= 0;
+                const isInstant =
+                  !isOutOfStock &&
+                  (product.stockType === "REUSABLE" ||
+                    product.stockType === "SINGLE_USE" ||
+                    (Array.isArray(product.files) && product.files.length > 0));
+                if (isOutOfStock) {
+                  return (
+                    <div className="flex items-center">
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-[2px] rounded-[5px] bg-slate-100 border border-slate-200 text-[9.5px] font-semibold text-slate-500 leading-none">
+                        <span>Stok Habis</span>
+                      </span>
+                    </div>
+                  );
+                }
+                if (isInstant) {
+                  return (
+                    <div className="flex items-center">
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-[2px] rounded-[5px] bg-emerald-50 border border-[#00AA5B]/25 text-[9.5px] font-semibold text-[#00AA5B] leading-none">
+                        <Zap className="w-2.5 h-2.5 fill-[#00AA5B] text-[#00AA5B] shrink-0" />
+                        <span>Pengiriman Instan</span>
+                      </span>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
 
               {bestVoucherText && (
                 <div className="flex items-center">

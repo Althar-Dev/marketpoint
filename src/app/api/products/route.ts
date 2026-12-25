@@ -283,15 +283,28 @@ export async function GET(req: Request) {
       });
     }
 
-    // Default: Return public active products for homepage / market browsing (supports ?limit=&offset=&q=)
+    // Default: Return public active products for homepage / market browsing (supports ?limit=&offset=&q=&instant=&minPrice=&maxPrice=&sort=)
     const parsedCatId = categoryId ? Number(categoryId) : undefined;
     const parsedLimit = limitParam ? Math.min(120, Math.max(1, Number(limitParam) || 24)) : 60;
     const parsedOffset = offsetParam ? Math.max(0, Number(offsetParam) || 0) : 0;
+    const instantParam = searchParams.get("instant") === "true";
+    const minPriceParam = searchParams.get("minPrice");
+    const maxPriceParam = searchParams.get("maxPrice");
+    const sortParam = searchParams.get("sort");
+    const filterOptions = {
+      instantOnly: instantParam,
+      minPrice: minPriceParam !== null && minPriceParam !== "" ? Number(minPriceParam) : undefined,
+      maxPrice: maxPriceParam !== null && maxPriceParam !== "" ? Number(maxPriceParam) : undefined,
+      sort:
+        sortParam === "price_asc" || sortParam === "price_desc" || sortParam === "popular" || sortParam === "newest"
+          ? (sortParam as "price_asc" | "price_desc" | "popular" | "newest")
+          : undefined,
+    };
 
     const [products, totalCount] = await Promise.all([
-      getAllActiveProducts(parsedCatId, parsedLimit, parsedOffset, qParam),
-      limitParam !== null || offsetParam !== null
-        ? countActiveProducts(parsedCatId, qParam)
+      getAllActiveProducts(parsedCatId, parsedLimit, parsedOffset, qParam, filterOptions),
+      limitParam !== null || offsetParam !== null || Boolean(qParam) || instantParam
+        ? countActiveProducts(parsedCatId, qParam, filterOptions)
         : Promise.resolve(null),
     ]);
     const enrichedAllProducts = await attachRealSoldCounts(products);
@@ -530,6 +543,11 @@ export async function PUT(req: Request) {
     if (removedAssetUrls.length > 0) {
       deletedOldAssetsCount = await deleteR2ObjectsByUrls(removedAssetUrls);
     }
+
+    // Fire-and-forget WhatsApp restock notifications if stock became available
+    import("@/lib/database/restock-alert-db")
+      .then(({ triggerRestockAlertsForProduct }) => triggerRestockAlertsForProduct(updated))
+      .catch((err) => console.warn("[RESTOCK ALERT TRIGGER WARN]", err));
 
     return NextResponse.json({
       success: true,

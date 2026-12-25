@@ -202,16 +202,17 @@ export default function FavoritesPage() {
   const [shopRatingsMap, setShopRatingsMap] = useState<Record<string, { ratingAvg: number; totalReviews: number }>>({});
 
   useEffect(() => {
-    if (!db) return;
-    getDocs(collection(db, "shops"))
-      .then((snap) => {
-        const map: Record<string, any> = {};
-        snap.docs.forEach((d) => {
-          const data = { id: d.id, ...d.data() } as any;
-          map[d.id] = data;
-          if (data.slug) map[String(data.slug).toLowerCase()] = data;
-        });
-        setLiveShopsMap(map);
+    fetch("/api/shops")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.shops)) {
+          const map: Record<string, any> = {};
+          data.shops.forEach((s: any) => {
+            map[s.id] = s;
+            if (s.slug) map[String(s.slug).toLowerCase()] = s;
+          });
+          setLiveShopsMap(map);
+        }
       })
       .catch(() => {});
 

@@ -41,7 +41,7 @@ function SearchContent() {
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [activeTab, setActiveTab] = useState<"produk" | "toko">(initialTab);
   const [sortBy, setSortBy] = useState("paling-sesuai");
-  const [quickFilter, setQuickFilter] = useState<"all" | "official" | "verified" | "flash_sale">("all");
+  const [quickFilter, setQuickFilter] = useState<"all" | "instant" | "official" | "verified" | "flash_sale">("all");
   const [allProducts, setAllProducts] = useState<any[]>([]);
   const [firestoreShops, setFirestoreShops] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -201,6 +201,15 @@ function SearchContent() {
     : allProducts;
 
   const productResults = baseProductResults.filter((p: any) => {
+    if (quickFilter === "instant") {
+      const stockNum = p.stockCount !== undefined && p.stockCount !== null ? Number(p.stockCount) : 1;
+      return (
+        stockNum > 0 &&
+        (p.stockType === "REUSABLE" ||
+          p.stockType === "SINGLE_USE" ||
+          (Array.isArray(p.files) && p.files.length > 0))
+      );
+    }
     if (quickFilter === "official") return Boolean(p.shopIsOfficial);
     if (quickFilter === "verified") return Boolean(p.shopIsVerified || p.shopIsOfficial);
     if (quickFilter === "flash_sale") {
@@ -493,6 +502,7 @@ function SearchContent() {
               {(
                 [
                   { key: "all", label: "Semua" },
+                  { key: "instant", label: "⚡ Pengiriman Instan" },
                   { key: "official", label: "Official Store" },
                   { key: "verified", label: "Verified" },
                   { key: "flash_sale", label: "Flash Sale" },

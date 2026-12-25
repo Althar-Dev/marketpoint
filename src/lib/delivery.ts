@@ -406,6 +406,15 @@ delivery@marketpoint.id | www.marketpoint.id`;
     status: "DELIVERED",
   });
 
+  // 8. Atribusi pesanan & omzet ke kampanye Bersponsor aktif (jika produk sedang diiklankan)
+  if (productId) {
+    import("./database/sponsored-db")
+      .then(({ recordSponsoredOrderConversion }) =>
+        recordSponsoredOrderConversion(String(productId), orderId, input.variant || null)
+      )
+      .catch((err) => console.warn("[SPONSORED CONVERSION WARN]", err));
+  }
+
   return {
     success: true,
     isDuplicate: false,
