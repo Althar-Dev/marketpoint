@@ -1,9 +1,21 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bell, BellRing, CheckCircle2, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { doc } from "firebase/firestore";
+import {
+  Bell,
+  BellRing,
+  CheckCircle2,
+  Loader2,
+  ShieldCheck,
+  Smartphone,
+  LogIn,
+  AlertCircle,
+} from "lucide-react";
+import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -19,8 +31,6 @@ interface RestockAlertButtonProps {
   productId: string;
   productTitle: string;
   variantName?: string;
-  userId?: string | null;
-  defaultPhone?: string | null;
   className?: string;
   compact?: boolean;
 }
@@ -29,60 +39,63 @@ export function RestockAlertButton({
   productId,
   productTitle,
   variantName,
-  userId,
-  defaultPhone,
   className,
   compact = false,
 }: RestockAlertButtonProps) {
+  const pathname = usePathname();
+  const { user, loading: isUserLoading } = useUser();
+  const db = useFirestore();
   const { toast } = useToast();
+
   const [open, setOpen] = useState(false);
-  const [phone, setPhone] = useState(defaultPhone || "");
   const [submitting, setSubmitting] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
 
-  useEffect(() => {
-    if (defaultPhone && !phone) setPhone(defaultPhone);
-  }, [defaultPhone, phone]);
+  const userDocRef = useMemoFirebase(() => {
+    if (!db || !user?.uid) return null;
+    return doc(db, "users", user.uid);
+  }, [db, user?.uid]);
+  const { data: userData, loading: isProfileLoading } = useDoc(userDocRef);
+
+  const accountPhone = String(
+    userData?.phoneNumber || userData?.phone || userData?.whatsapp || user?.phoneNumber || ""
+  ).trim();
+  const isPhoneVerified = Boolean(accountPhone) && userData?.phoneVerified !== false;
 
   useEffect(() => {
-    if (!productId || (!userId && !defaultPhone)) return;
+    if (!productId || !user?.uid || !isPhoneVerified) {
+      setSubscribed(false);
+      return;
+    }
     const params = new URLSearchParams({
       productId: String(productId),
       variantName: variantName || "",
-      userId: userId || "",
-      phone: defaultPhone || "",
+      userId: user.uid,
+      phone: accountPhone,
     });
     fetch(`/api/products/restock-alert?${params.toString()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.success && data.subscribed) setSubscribed(true);
-        else setSubscribed(false);
+        setSubscribed(Boolean(data?.success && data.subscribed));
       })
-      .catch(() => {});
-  }, [productId, variantName, userId, defaultPhone]);
+      .catch(() => { });
+  }, [productId, variantName, user?.uid, accountPhone, isPhoneVerified]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = phone.trim();
-    if (!cleaned) {
-      toast({
-        variant: "destructive",
-        title: "Nomor WhatsApp diperlukan",
-        description: "Masukkan nomor WhatsApp aktif Anda (contoh: 081234567890).",
-      });
-      return;
-    }
+  const handleActivate = async () => {
+    if (!user || !isPhoneVerified) return;
 
     setSubmitting(true);
     try {
+      const token = await user.getIdToken();
       const res = await fetch("/api/products/restock-alert", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           productId,
           variantName: variantName || "",
-          userId: userId || null,
-          phone: cleaned,
         }),
       });
       const data = await res.json();
@@ -107,6 +120,8 @@ export function RestockAlertButton({
     }
   };
 
+  const loginHref = `/login?redirect=${encodeURIComponent(pathname || "/")}`;
+
   return (
     <>
       <Button
@@ -130,7 +145,7 @@ export function RestockAlertButton({
           <>
             <Bell className="w-4 h-4 shrink-0" />
             <span className="truncate">
-              {compact ? "Ingatkan via WA" : "Ingatkan via WA saat Restock"}
+              {compact ? "Ingatkan" : "Ingatkan saat Restock"}
             </span>
           </>
         )}
@@ -144,7 +159,7 @@ export function RestockAlertButton({
               <span>Ingatkan via WhatsApp</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500 dark:text-neutral-400 leading-relaxed">
-              Bot WhatsApp MarketPointID akan otomatis mengirim pesan begitu stok{" "}
+              Bot WhatsApp MarketPointID akan mengirim notifikasi otomatis begitu stok{" "}
               <strong className="text-slate-800 dark:text-neutral-200">
                 {productTitle}
                 {variantName ? ` (${variantName})` : ""}
@@ -153,28 +168,94 @@ export function RestockAlertButton({
             </DialogDescription>
           </DialogHeader>
 
-          {subscribed ? (
+          {isUserLoading || (user && isProfileLoading) ? (
+            <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-500">
+              <Loader2 className="w-4 h-4 animate-spin text-[#00AA5B]" />
+              <span>Memeriksa status akun...</span>
+            </div>
+          ) : !user ? (
+            <div className="space-y-3 pt-1">
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 flex items-start gap-2.5 text-xs text-slate-600 dark:text-neutral-300 leading-relaxed">
+                <LogIn className="w-4 h-4 text-[#00AA5B] shrink-0 mt-0.5" />
+                <span>
+                  Silakan masuk ke akun MarketPointID Anda terlebih dahulu untuk mengaktifkan pengingat restock via WhatsApp.
+                </span>
+              </div>
+              <DialogFooter className="flex flex-row justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setOpen(false)}
+                  className="h-9 rounded-xl text-xs font-semibold"
+                >
+                  Nanti Saja
+                </Button>
+                <Button
+                  asChild
+                  className="h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white text-xs font-bold"
+                >
+                  <Link href={loginHref}>Masuk Akun</Link>
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : !isPhoneVerified ? (
+            <div className="space-y-3 pt-1">
+              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  Nomor HP/WhatsApp Anda belum ditambahkan atau belum terverifikasi di profil akun. Tambahkan dan verifikasi nomor HP terlebih dahulu agar kami bisa mengirim notifikasi restock.
+                </span>
+              </div>
+              <DialogFooter className="flex flex-row justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setOpen(false)}
+                  className="h-9 rounded-xl text-xs font-semibold"
+                >
+                  Batal
+                </Button>
+                <Button
+                  asChild
+                  className="h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white text-xs font-bold gap-1.5"
+                >
+                  <Link href="/settings/profile">
+                    <Smartphone className="w-3.5 h-3.5" />
+                    <span>Atur Nomor HP</span>
+                  </Link>
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : subscribed ? (
             <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-[#00AA5B]/30 flex items-start gap-2.5 text-xs text-emerald-800 dark:text-emerald-200">
               <CheckCircle2 className="w-4 h-4 text-[#00AA5B] shrink-0 mt-0.5" />
               <span>
-                Nomor WhatsApp Anda sudah terdaftar! Anda akan langsung dihubungi saat penjual mengisi ulang stok.
+                Pengingat sudah aktif untuk nomor terverifikasi{" "}
+                <strong>{accountPhone}</strong>. Anda akan langsung dihubungi saat stok diisi ulang.
               </span>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-3 pt-1">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-neutral-300">
-                  Nomor WhatsApp Aktif
-                </label>
-                <Input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Contoh: 081234567890"
-                  className="h-10 rounded-xl text-sm"
-                  autoFocus
-                />
+            <div className="space-y-3 pt-1">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-800 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#00AA5B] flex items-center justify-center shrink-0">
+                    <Smartphone className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10.5px] text-slate-500 dark:text-neutral-400">
+                      Nomor WhatsApp Terverifikasi
+                    </p>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {accountPhone}
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-[#00AA5B] border border-[#00AA5B]/25 shrink-0">
+                  <ShieldCheck className="w-3 h-3" />
+                  Terverifikasi
+                </span>
               </div>
+
               <DialogFooter className="flex flex-row justify-end gap-2 pt-1">
                 <Button
                   type="button"
@@ -185,7 +266,8 @@ export function RestockAlertButton({
                   Batal
                 </Button>
                 <Button
-                  type="submit"
+                  type="button"
+                  onClick={handleActivate}
                   disabled={submitting}
                   className="h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white text-xs font-bold gap-1.5"
                 >
@@ -193,7 +275,7 @@ export function RestockAlertButton({
                   <span>Aktifkan Pengingat</span>
                 </Button>
               </DialogFooter>
-            </form>
+            </div>
           )}
         </DialogContent>
       </Dialog>

@@ -323,13 +323,13 @@ export default function ProductDetailPage() {
         setProduct((prev: any) =>
           prev
             ? {
-                ...prev,
-                stockCount: fresh.stockCount,
-                salesCount: fresh.salesCount,
-                soldCount: fresh.soldCount,
-                sold: fresh.sold,
-                attributes: fresh.attributes ?? prev.attributes,
-              }
+              ...prev,
+              stockCount: fresh.stockCount,
+              salesCount: fresh.salesCount,
+              soldCount: fresh.soldCount,
+              sold: fresh.sold,
+              attributes: fresh.attributes ?? prev.attributes,
+            }
             : fresh
         );
         if (Array.isArray(fresh.attributes?.variants)) {
@@ -371,10 +371,10 @@ export default function ProductDetailPage() {
               : null;
           const matchedVariant = urlVariant
             ? data.product.attributes.variants.find(
-                (v: any) =>
-                  String(v?.name || "").trim().toLowerCase() ===
-                  urlVariant.trim().toLowerCase()
-              )
+              (v: any) =>
+                String(v?.name || "").trim().toLowerCase() ===
+                urlVariant.trim().toLowerCase()
+            )
             : null;
           setSelectedVariant(matchedVariant || data.product.attributes.variants[0]);
         }
@@ -527,10 +527,10 @@ export default function ProductDetailPage() {
 
     const pOwn = Boolean(
       user?.uid &&
-        (user.uid === product.sellerId ||
-          user.uid === product.shopId ||
-          user.uid === shop?.ownerId ||
-          user.uid === shop?.id)
+      (user.uid === product.sellerId ||
+        user.uid === product.shopId ||
+        user.uid === shop?.ownerId ||
+        user.uid === shop?.id)
     );
     if (pOwn) {
       toast({
@@ -543,7 +543,7 @@ export default function ProductDetailPage() {
 
     const vStock =
       selectedVariant &&
-      (selectedVariant.stockCount !== undefined || selectedVariant.stock !== undefined)
+        (selectedVariant.stockCount !== undefined || selectedVariant.stock !== undefined)
         ? Number(selectedVariant.stockCount ?? selectedVariant.stock ?? 0)
         : null;
     const effStock = vStock !== null ? vStock : Number(product.stockCount || 0);
@@ -567,8 +567,8 @@ export default function ProductDetailPage() {
         ? vBasePrice
         : activeFlashSale.originalPrice
       : product.discountPrice
-      ? Number(product.discountPrice)
-      : null;
+        ? Number(product.discountPrice)
+        : null;
     const effCurrentPrice = activeFlashSale
       ? selectedVariant
         ? Math.max(100, Math.round(vBasePrice * (1 - activeFlashSale.discountPercentage / 100)))
@@ -852,8 +852,8 @@ export default function ProductDetailPage() {
     ? (activeFlashSale.variantName
       ? activeFlashSale.discountPrice
       : selectedVariant
-      ? Math.max(100, Math.round(basePrice * (1 - (activeFlashSale.discountPercentage / 100))))
-      : activeFlashSale.discountPrice)
+        ? Math.max(100, Math.round(basePrice * (1 - (activeFlashSale.discountPercentage / 100))))
+        : activeFlashSale.discountPrice)
     : basePrice;
 
   const hasDiscount = Boolean(activeFlashSale) || originalPrice > currentPrice;
@@ -2135,9 +2135,7 @@ export default function ProductDetailPage() {
                   <RestockAlertButton
                     productId={String(product.id)}
                     productTitle={product.title}
-                    variantName={activeVariant?.name || ""}
-                    userId={user?.uid || null}
-                    defaultPhone={(user as any)?.phoneNumber || null}
+                    variantName={selectedVariant?.name || ""}
                   />
                 </>
               ) : (
@@ -2208,38 +2206,38 @@ export default function ProductDetailPage() {
         <>
           <div className="sm:hidden mt-6 -mx-3.5 h-2 bg-[#F2F4F7] dark:bg-[#171717]" aria-hidden="true" />
           <section className="mt-6 sm:mt-10 sm:pt-8 sm:border-t sm:border-dashed sm:border-slate-300 dark:sm:border-neutral-700 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Store className="w-5 h-5 text-[#00AA5B]" />
-              <h2 className="text-base sm:text-lg font-black text-[#212121]">
-                Lainnya di toko ini
-              </h2>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Store className="w-5 h-5 text-[#00AA5B]" />
+                <h2 className="text-base sm:text-lg font-black text-[#212121]">
+                  Lainnya di toko ini
+                </h2>
+              </div>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-xl border-border text-xs font-bold text-foreground hover:bg-muted/30"
+              >
+                <Link href={`/${shop?.slug || product?.shopSlug || product?.shopId || 'marketpoint'}`}>
+                  Lihat Semua <ChevronRight className="w-3.5 h-3.5 ml-1 text-muted-foreground" />
+                </Link>
+              </Button>
             </div>
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-8 rounded-xl border-border text-xs font-bold text-foreground hover:bg-muted/30"
-            >
-              <Link href={`/${shop?.slug || product?.shopSlug || product?.shopId || 'marketpoint'}`}>
-                Lihat Semua <ChevronRight className="w-3.5 h-3.5 ml-1 text-muted-foreground" />
-              </Link>
-            </Button>
-          </div>
 
-          <ProductGrid
-            products={otherShopProducts.map((item: any) => ({
-              ...item,
-              shopName: shop?.name || shop?.shopName || product?.shopName || "Toko Seller",
-              shopSlug: shop?.slug || product?.shopSlug || product?.shopId || "marketpoint",
-              shopLogoUrl: shop?.logoUrl || shop?.logo || shop?.avatar || product?.shopLogoUrl || "",
-              shopIsVerified: isVerified,
-              shopIsOfficial: isOfficial,
-              shopFlashSales: Array.isArray(shop?.flashSales) ? shop.flashSales : [],
-              shopVouchers: Array.isArray(shop?.vouchers) ? shop.vouchers : [],
-            }))}
-            nowTime={Date.now()}
-          />
+            <ProductGrid
+              products={otherShopProducts.map((item: any) => ({
+                ...item,
+                shopName: shop?.name || shop?.shopName || product?.shopName || "Toko Seller",
+                shopSlug: shop?.slug || product?.shopSlug || product?.shopId || "marketpoint",
+                shopLogoUrl: shop?.logoUrl || shop?.logo || shop?.avatar || product?.shopLogoUrl || "",
+                shopIsVerified: isVerified,
+                shopIsOfficial: isOfficial,
+                shopFlashSales: Array.isArray(shop?.flashSales) ? shop.flashSales : [],
+                shopVouchers: Array.isArray(shop?.vouchers) ? shop.vouchers : [],
+              }))}
+              nowTime={Date.now()}
+            />
           </section>
         </>
       )}
@@ -2296,11 +2294,11 @@ export default function ProductDetailPage() {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({ type: "impression", campaignIds: sponsoredIds }),
-                        }).catch(() => {});
+                        }).catch(() => { });
                       }
                     }
                   })
-                  .catch(() => {})
+                  .catch(() => { })
                   .finally(() => setLoadingRecommended(false));
               }}
             >
@@ -2368,9 +2366,7 @@ export default function ProductDetailPage() {
             <RestockAlertButton
               productId={String(product.id)}
               productTitle={product.title}
-              variantName={activeVariant?.name || ""}
-              userId={user?.uid || null}
-              defaultPhone={(user as any)?.phoneNumber || null}
+              variantName={selectedVariant?.name || ""}
               compact
               className="flex-1"
             />
