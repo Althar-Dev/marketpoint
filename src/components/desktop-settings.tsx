@@ -1141,23 +1141,15 @@ export function DesktopSettings({
                                   )}
                                 </div>
                                 <button
-                                  onClick={() => {
-                                    setTempPhone(userData?.phoneNumber || userData?.phone || user?.phoneNumber || "");
-                                    setPhoneStep("input");
-                                    setPhoneOtpCode("");
-                                    setIsPhoneDialogOpen(true);
-                                  }}
+                                  onClick={() => router.push("/settings/profile/phone")}
                                   className="text-[11px] font-bold text-[#00AA5B] hover:underline transition-all"
                                 >
-                                  {userData?.phoneVerified === true ? "Ubah" : "Verifikasi WA"}
+                                  {userData?.phoneVerified === true ? "Ubah" : "Verifikasi WhatsApp"}
                                 </button>
                               </>
                             ) : (
                               <button
-                                onClick={() => {
-                                  setTempPhone("");
-                                  setIsPhoneDialogOpen(true);
-                                }}
+                                onClick={() => router.push("/settings/profile/phone")}
                                 className="text-[11px] font-bold text-[#00AA5B] hover:underline transition-all"
                               >
                                 Tambah nomor HP
@@ -1281,13 +1273,14 @@ export function DesktopSettings({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() => {
-                          setTempPhone(userData?.phoneNumber || userData?.phone || user?.phoneNumber || "");
-                          setIsPhoneDialogOpen(true);
-                        }}
+                        onClick={() => router.push("/settings/profile/phone")}
                         className="text-xs font-bold text-[#00AA5B] hover:bg-[#00AA5B]/10 rounded-xl h-8 px-3"
                       >
-                        {userData?.phoneNumber ? "Ubah" : "Tambah"}
+                        {userData?.phoneNumber
+                          ? userData?.phoneVerified === true
+                            ? "Ubah"
+                            : "Verifikasi WhatsApp"
+                          : "Tambah"}
                       </Button>
                     </div>
                   </div>
@@ -2397,7 +2390,7 @@ export function DesktopSettings({
                   className="h-9 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs"
                 >
                   {isSendingPhoneOtp ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
-                  Kirim OTP WA
+                  Kirim OTP
                 </Button>
               </div>
             </>

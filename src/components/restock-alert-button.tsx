@@ -219,7 +219,7 @@ export function RestockAlertButton({
                   asChild
                   className="h-9 px-4 rounded-xl bg-[#00AA5B] hover:bg-[#00944F] text-white text-xs font-bold gap-1.5"
                 >
-                  <Link href="/settings/profile">
+                  <Link href={`/settings/profile/phone?redirect=${encodeURIComponent(pathname || "/")}`}>
                     <Smartphone className="w-3.5 h-3.5" />
                     <span>Atur Nomor HP</span>
                   </Link>

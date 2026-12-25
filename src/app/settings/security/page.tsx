@@ -370,10 +370,10 @@ export default function SecurityPage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => router.push("/settings/profile")}
+                    onClick={() => router.push("/settings/profile/phone")}
                     className="text-[11px] font-bold text-[#00AA5B] hover:underline shrink-0"
                   >
-                    {phoneNumber ? "Verifikasi WA" : "Tambah HP"}
+                    {phoneNumber ? "Verifikasi WhatsApp" : "Tambah HP"}
                   </button>
                 )}
               </div>

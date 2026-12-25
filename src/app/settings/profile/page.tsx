@@ -227,7 +227,7 @@ export default function ProfileIdentityPage() {
             eventType: "phone_changed",
             newValue: verifiedPhone,
           }),
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       toast({
@@ -742,12 +742,7 @@ export default function ProfileIdentityPage() {
               {/* Row: Nomor HP */}
               <button
                 type="button"
-                onClick={() => {
-                  setTempPhone(phoneNumber);
-                  setPhoneStep("input");
-                  setPhoneOtpCode("");
-                  setIsPhoneDialogOpen(true);
-                }}
+                onClick={() => router.push("/settings/profile/phone")}
                 className="w-full px-5 py-3 flex items-center justify-between text-left hover:bg-slate-50/70 active:bg-slate-100/70 transition-colors"
               >
                 <span className="w-28 text-[13px] text-[#6C727C]">Nomor HP</span>
@@ -1112,7 +1107,7 @@ export default function ProfileIdentityPage() {
                     className="h-10 rounded-xl bg-[#00AA5B] hover:bg-[#00AA5B]/90 font-bold text-white text-xs shadow-xs"
                   >
                     {isSendingPhoneOtp ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
-                    Kirim OTP WA
+                    Kirim OTP
                   </Button>
                 </div>
               </>

@@ -426,7 +426,7 @@ export default function MerchantSetupPage() {
             status: "ACTIVE",
           }),
         })
-      ).catch(() => {});
+      ).catch(() => { });
 
       await setDoc(userRef, {
         hasShop: true,
@@ -582,7 +582,7 @@ export default function MerchantSetupPage() {
               <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${isWhatsappReady ? "bg-[#00AA5B] text-white" : "bg-slate-200 text-slate-600"}`}>
                 {isWhatsappReady ? <Check className="w-3 h-3" /> : "3"}
               </span>
-              Verifikasi WA
+              Verifikasi WhatsApp
             </span>
           </div>
 
