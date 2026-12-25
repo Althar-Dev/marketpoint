@@ -65,59 +65,7 @@ export default function OfficialPage() {
       try {
         const res = await fetch("/api/products");
         const data = await res.json();
-        let rawProducts = data.products || [];
-
-        const sMap: Record<string, any> = {};
-        if (db) {
-          try {
-            const shopsSnap = await getDocs(collection(db, "shops"));
-            shopsSnap.forEach((docSnap) => {
-              sMap[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
-            });
-          } catch (e) {
-            console.warn("Gagal mengambil profil toko:", e);
-          }
-        }
-
-        rawProducts = rawProducts.map((p: any) => {
-          const shop = sMap[p.shopId];
-          const isVerified = Boolean(
-            shop?.verified ||
-            shop?.isVerified ||
-            shop?.is_verified ||
-            shop?.subscription?.planId === "pro" ||
-            shop?.subscription?.planId === "prime" ||
-            shop?.subscription?.planId === "admin" ||
-            p.shopIsVerified
-          );
-          const isOfficial = Boolean(
-            shop?.official ||
-            shop?.isOfficial ||
-            shop?.is_official ||
-            shop?.subscription?.planId === "prime" ||
-            shop?.subscription?.planId === "admin" ||
-            shop?.slug === "marketpoint" ||
-            p.shopSlug === "marketpoint" ||
-            p.shopIsOfficial
-          );
-          return {
-            ...p,
-            shopName: shop?.name || shop?.shopName || p.shopName || "Toko Seller",
-            shopSlug: shop?.slug || p.shopSlug || p.shopId,
-            shopLogoUrl:
-              shop?.logoUrl ||
-              shop?.logo ||
-              shop?.avatar ||
-              shop?.photoUrl ||
-              p.shopLogoUrl ||
-              "",
-            shopIsVerified: isVerified,
-            shopIsOfficial: isOfficial,
-            shopFlashSales: Array.isArray(shop?.flashSales) ? shop.flashSales : [],
-            shopVouchers: Array.isArray(shop?.vouchers) ? shop.vouchers : [],
-            shopCity: shop?.city || shop?.province || p.shopCity || "",
-          };
-        });
+        const rawProducts = Array.isArray(data.products) ? data.products : [];
 
         const officialProducts = rawProducts.filter(
           (p: any) => p.shopIsOfficial || p.shopIsVerified

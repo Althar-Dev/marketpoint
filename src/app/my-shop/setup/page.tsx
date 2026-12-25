@@ -408,6 +408,26 @@ export default function MerchantSetupPage() {
         createdAt: serverTimestamp(),
       });
 
+      // Mirror new shop immediately to PostgreSQL shops table
+      user.getIdToken().then((token) =>
+        fetch("/api/shops", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            id: user.uid,
+            ownerId: user.uid,
+            name: shopName,
+            slug,
+            description,
+            whatsapp,
+            location: city || province || "",
+            logoUrl: finalLogoUrl,
+            bannerUrl: finalBannerUrl,
+            status: "ACTIVE",
+          }),
+        })
+      ).catch(() => {});
+
       await setDoc(userRef, {
         hasShop: true,
         hasOwnShop: true,

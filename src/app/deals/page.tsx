@@ -126,12 +126,13 @@ export default function DealsPage() {
     const fetchData = async () => {
       setLoading(true);
       try {
-        const [res, catRes] = await Promise.all([
+        const [res, catRes, shopsRes] = await Promise.all([
           fetch("/api/products"),
           fetch("/api/products?categories=true"),
+          fetch("/api/shops"),
         ]);
         const data = await res.json();
-        let rawProducts = data.products || [];
+        const rawProducts = data.products || [];
 
         if (catRes.ok) {
           const catData = await catRes.json();
@@ -147,72 +148,15 @@ export default function DealsPage() {
         }
 
         const sMap: Record<string, any> = {};
-        if (db) {
-          try {
-            const shopsSnap = await getDocs(collection(db, "shops"));
-            shopsSnap.forEach((docSnap) => {
-              sMap[docSnap.id] = docSnap.data();
-            });
-            setShopsMap(sMap);
-          } catch (e) {
-            console.warn("Gagal mengambil profil toko:", e);
+        if (shopsRes.ok) {
+          const shopsData = await shopsRes.json();
+          if (Array.isArray(shopsData?.shops)) {
+            for (const s of shopsData.shops) {
+              if (s?.id) sMap[s.id] = s;
+            }
           }
         }
-
-        rawProducts = rawProducts.map((p: any) => {
-          const shop = sMap[p.shopId];
-          const hasFlashSaleFeature = canShopUseFlashSale(
-            shop?.subscription?.planId,
-            shop?.subscription?.status,
-            shop?.subscription?.expiresAt
-          );
-          const isVerified = Boolean(
-            shop?.subscription?.planId &&
-            shop?.subscription?.planId !== "free" &&
-            shop?.subscription?.status !== "EXPIRED" &&
-            (shop?.isVerified ??
-              shop?.verified ??
-              shop?.is_verified ??
-              p.shopIsVerified ??
-              false)
-          );
-          const isOfficial = Boolean(
-            shop?.isOfficial ??
-            shop?.official ??
-            shop?.is_official ??
-            (shop?.slug === "marketpoint" || p.shopSlug === "marketpoint") ??
-            p.shopIsOfficial ??
-            false
-          );
-          return {
-            ...p,
-            shopName: shop?.name || shop?.shopName || p.shopName || "Toko Seller",
-            shopSlug: shop?.slug || p.shopSlug || p.shopId,
-            shopLogoUrl:
-              shop?.logoUrl ||
-              shop?.logo ||
-              shop?.avatar ||
-              shop?.photoUrl ||
-              p.shopLogoUrl ||
-              "",
-            shopIsVerified: isVerified,
-            shopIsOfficial: isOfficial,
-            shopFlashSales:
-              hasFlashSaleFeature && Array.isArray(shop?.flashSales)
-                ? shop.flashSales
-                : [],
-            shopVouchers:
-              canShopUseVouchers(
-                shop?.subscription?.planId,
-                shop?.subscription?.status,
-                shop?.subscription?.expiresAt
-              ) && Array.isArray(shop?.vouchers)
-                ? shop.vouchers
-                : [],
-            shopCity: shop?.city || shop?.province || p.shopCity || "",
-          };
-        });
-
+        setShopsMap(sMap);
         setProducts(rawProducts);
       } catch (err) {
         console.error("Gagal mengambil promo flash sale:", err);
@@ -222,7 +166,7 @@ export default function DealsPage() {
     };
 
     fetchData();
-  }, [db]);
+  }, []);
 
   const ongoingItems = useMemo(() => {
     return products

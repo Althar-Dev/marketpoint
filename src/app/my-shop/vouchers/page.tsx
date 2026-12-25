@@ -455,6 +455,13 @@ export default function MerchantVouchersPage() {
           vouchers: sanitizeForFirestore(updatedList),
           updatedAt: serverTimestamp(),
         });
+        user.getIdToken().then((token) =>
+          fetch("/api/shops", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ shopId: shopRef.id || user.uid, vouchers: sanitizeForFirestore(updatedList) }),
+          })
+        ).catch(() => {});
       }
 
       // 2. Mirror to subcollection if rules allow
@@ -520,6 +527,13 @@ export default function MerchantVouchersPage() {
         vouchers: sanitizeForFirestore(updatedList),
         updatedAt: serverTimestamp(),
       });
+      user.getIdToken().then((token) =>
+        fetch("/api/shops", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ shopId: shopRef.id || user.uid, vouchers: sanitizeForFirestore(updatedList) }),
+        })
+      ).catch(() => {});
 
       // 2. Try subcollection sync
       try {
@@ -554,6 +568,13 @@ export default function MerchantVouchersPage() {
         vouchers: sanitizeForFirestore(updatedList),
         updatedAt: serverTimestamp(),
       });
+      user.getIdToken().then((token) =>
+        fetch("/api/shops", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ shopId: shopRef.id || user.uid, vouchers: sanitizeForFirestore(updatedList) }),
+        })
+      ).catch(() => {});
 
       // 2. Try subcollection delete
       try {

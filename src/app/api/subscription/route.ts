@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getShopSubscription, updateShopSubscription } from "@/lib/database/subscription";
+import { patchShop } from "@/lib/database/shop-db";
 import { getPlatformSettings } from "@/lib/database/settings";
 import { deductUserBalance, addUserBalance } from "@/lib/database/balance";
 import { extractBearerToken, verifyAdminRequest, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
@@ -144,6 +145,24 @@ export async function POST(req: Request) {
     let subscription;
     try {
       subscription = await updateShopSubscription(shopId, planId as any, cycle);
+      // Sync badges & subscription status to PostgreSQL shops table
+      const isVerified = planId === "pro" || planId === "prime" || planId === "admin";
+      const isOfficial = planId === "prime" || planId === "admin";
+      await patchShop(shopId, {
+        isVerified,
+        verified: isVerified,
+        isOfficial,
+        official: isOfficial,
+        subscription: {
+          planId: subscription.planId,
+          planName: subscription.planName,
+          billingCycle: subscription.billingCycle,
+          maxProducts: subscription.maxProducts,
+          commissionRate: subscription.commissionRate,
+          status: subscription.status,
+          expiresAt: subscription.expiresAt || null,
+        },
+      }).catch((syncErr) => console.warn("[SUBSCRIPTION PG SHOP SYNC WARN]", syncErr));
     } catch (subErr) {
       if (chargedAmount > 0 && callerUid) {
         await addUserBalance(callerUid, chargedAmount).catch(() => {});

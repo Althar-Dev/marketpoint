@@ -106,124 +106,18 @@ function SearchContent() {
           })
           .catch(() => new Map<string, { ratingAvg: number; totalReviews: number }>());
 
-        const res = await fetch("/api/products");
+        const [res, shopsRes] = await Promise.all([
+          fetch("/api/products"),
+          fetch("/api/shops"),
+        ]);
         const data = await res.json();
-        let rawProducts = data.products && Array.isArray(data.products) ? data.products : [];
-
-        if (db) {
-          try {
-            const [shopsSnap, ratingsMap] = await Promise.all([
-              getDocs(collection(db, "shops")),
-              reviewRatingsPromise,
-            ]);
-            const shopsMap: Record<string, any> = {};
-            const shopDocs: any[] = [];
-
-            shopsSnap.forEach((docSnap) => {
-              const shopData = docSnap.data() || {};
-              shopsMap[docSnap.id] = shopData;
-
-              let shopCity = "";
-              const rawCity = shopData.city || shopData.location || shopData.district || shopData.province || shopData.address;
-              if (typeof rawCity === "string" && rawCity.trim().length > 0) {
-                shopCity = rawCity.trim();
-              } else if (rawCity && typeof rawCity === "object") {
-                shopCity = rawCity.city || rawCity.cityName || rawCity.district || rawCity.province || rawCity.address || "";
-              }
-
-              const isOfficial = Boolean(
-                shopData.official ||
-                shopData.isOfficial ||
-                shopData.is_official ||
-                shopData.isOfficialStore ||
-                shopData.subscription?.planId === "prime" ||
-                shopData.subscription?.planId === "admin" ||
-                shopData.slug === "marketpoint" ||
-                docSnap.id === "marketpoint" ||
-                docSnap.id === "7eiFB7ievpRHlVbdq049z3AhtT73"
-              );
-
-              const isVerified = Boolean(
-                shopData.verified ||
-                shopData.isVerified ||
-                shopData.is_verified ||
-                isOfficial ||
-                ["pro", "prime", "admin"].includes(shopData.subscription?.planId) ||
-                shopData.slug === "marketpoint" ||
-                docSnap.id === "marketpoint" ||
-                docSnap.id === "7eiFB7ievpRHlVbdq049z3AhtT73"
-              );
-
-              const shopStats =
-                ratingsMap.get(docSnap.id) ||
-                ratingsMap.get(docSnap.id.toLowerCase()) ||
-                ratingsMap.get(shopData.slug) ||
-                ratingsMap.get(shopData.slug?.toLowerCase()) ||
-                ratingsMap.get(shopData.ownerId) ||
-                ((docSnap.id === "marketpoint" || shopData.slug === "marketpoint" || isOfficial) ? ratingsMap.get("7eiFB7ievpRHlVbdq049z3AhtT73") : null) || {
-                  ratingAvg: Number(shopData.ratingAvg || shopData.rating || 0),
-                  totalReviews: Number(shopData.totalReviews || shopData.reviewCount || 0),
-                };
-
-              const finalRating = Number(shopStats.ratingAvg) || (isOfficial || shopData.slug === "marketpoint" ? 5.0 : 0);
-              const finalReviews = Number(shopStats.totalReviews) || (isOfficial || shopData.slug === "marketpoint" ? 2 : 0);
-
-              shopDocs.push({
-                ...shopData,
-                id: docSnap.id,
-                name: shopData.shopName || shopData.name || "Toko",
-                slug: shopData.slug || docSnap.id,
-                city: shopCity || "Jakarta Pusat",
-                logo: shopData.logoUrl || shopData.photoURL || shopData.logo,
-                isVerified,
-                isOfficial,
-                ratingAvg: finalRating,
-                totalReviews: finalReviews,
-              });
-            });
-
-            const extractString = (val: any): string => {
-              if (!val) return "";
-              if (typeof val === "string") return val;
-              if (typeof val === "object") {
-                if (typeof val.city === "string" && val.city) return val.city;
-                if (typeof val.province === "string" && val.province) return val.province;
-                if (typeof val.district === "string" && val.district) return val.district;
-                if (typeof val.address === "string" && val.address) return val.address;
-                if (typeof val.name === "string" && val.name) return val.name;
-              }
-              return "";
-            };
-
-            rawProducts = rawProducts.map((p: any) => {
-              const shop = shopsMap[p.shopId];
-              const realName = extractString(shop?.shopName) || extractString(shop?.name) || extractString(shop?.title) || extractString(shop?.slug);
-              const fallbackName = typeof p.shopName === "string" && p.shopName && p.shopName !== "MarketPointID Seller"
-                ? p.shopName
-                : (p.shopId ? `Toko ${p.shopId.substring(0, 6)}` : "Toko Seller");
-
-              const rawCity = extractString(shop?.city) || extractString(shop?.province) || extractString(shop?.location) || extractString(shop?.address) || extractString(p.shopCity);
-
-              return {
-                ...p,
-                shopName: realName || fallbackName,
-                shopLogoUrl: shop?.logoUrl || shop?.logo || shop?.avatar || shop?.photoUrl || p.shopLogoUrl || "",
-                shopIsVerified: shop?.isVerified ?? shop?.verified ?? shop?.is_verified ?? p.shopIsVerified ?? false,
-                shopIsOfficial: shop?.isOfficial ?? shop?.official ?? shop?.is_official ?? p.shopIsOfficial ?? false,
-                shopCity: rawCity || "Jakarta Pusat",
-              };
-            });
-
-            if (isSubscribed) {
-              setFirestoreShops(shopDocs);
-            }
-          } catch (err) {
-            console.error("Error fetching Firestore shops in search:", err);
-          }
-        }
+        const rawProducts = data.products && Array.isArray(data.products) ? data.products : [];
+        const shopsJson = shopsRes.ok ? await shopsRes.json() : { shops: [] };
+        const shopDocs = Array.isArray(shopsJson?.shops) ? shopsJson.shops : [];
 
         if (isSubscribed) {
           setAllProducts(rawProducts);
+          setFirestoreShops(shopDocs);
         }
       } catch (err) {
         console.error("Error loading search products:", err);
@@ -238,7 +132,7 @@ function SearchContent() {
     return () => {
       isSubscribed = false;
     };
-  }, [db]);
+  }, []);
 
   // Live autocomplete suggestions when overlay is open
   useEffect(() => {

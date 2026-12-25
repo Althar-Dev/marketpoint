@@ -193,58 +193,9 @@ export default function MarketPage() {
     try {
       const res = await fetch("/api/products");
       const data = await res.json();
-      if (res.ok && data.products) {
-        let rawProducts = data.products;
-
-        // Fetch real shop profiles from Firestore
-        try {
-          if (db) {
-            const shopsSnap = await getDocs(collection(db, "shops"));
-            const shopsMap: Record<string, any> = {};
-            shopsSnap.forEach((docSnap) => {
-              shopsMap[docSnap.id] = docSnap.data();
-            });
-
-            const extractString = (val: any): string => {
-              if (!val) return "";
-              if (typeof val === "string") return val;
-              if (typeof val === "object") {
-                if (typeof val.city === "string" && val.city) return val.city;
-                if (typeof val.province === "string" && val.province) return val.province;
-                if (typeof val.district === "string" && val.district) return val.district;
-                if (typeof val.address === "string" && val.address) return val.address;
-                if (typeof val.name === "string" && val.name) return val.name;
-              }
-              return "";
-            };
-
-            rawProducts = rawProducts.map((p: any) => {
-              const shop = shopsMap[p.shopId];
-              const realName = extractString(shop?.shopName) || extractString(shop?.name) || extractString(shop?.title) || extractString(shop?.slug);
-              const fallbackName = typeof p.shopName === "string" && p.shopName && p.shopName !== "MarketPointID Seller"
-                ? p.shopName
-                : (p.shopId ? `Toko ${p.shopId.substring(0, 6)}` : "Toko Seller");
-
-              const rawCity = extractString(shop?.city) || extractString(shop?.province) || extractString(shop?.location) || extractString(shop?.address) || extractString(p.shopCity);
-
-              return {
-                ...p,
-                shopName: realName || fallbackName,
-                shopSlug: shop?.slug || p.shopSlug || p.shopId,
-                shopLogoUrl: shop?.logoUrl || shop?.logo || shop?.avatar || shop?.photoUrl || p.shopLogoUrl || "",
-                shopIsVerified: Boolean(shop?.verified || shop?.isVerified || shop?.is_verified || shop?.subscription?.planId === "pro" || shop?.subscription?.planId === "prime" || shop?.subscription?.planId === "admin" || p.shopIsVerified),
-                shopIsOfficial: Boolean(shop?.official || shop?.isOfficial || shop?.is_official || shop?.subscription?.planId === "prime" || shop?.subscription?.planId === "admin" || shop?.slug === "marketpoint" || p.shopSlug === "marketpoint" || p.shopIsOfficial),
-                shopCity: rawCity,
-                shopFlashSales: Array.isArray(shop?.flashSales) ? shop.flashSales : [],
-                shopVouchers: Array.isArray(shop?.vouchers) ? shop.vouchers : [],
-              };
-            });
-          }
-        } catch (e) {
-          console.warn("⚠️ Gagal mengambil profil toko dari Firestore:", e);
-        }
-
-        setProducts(rawProducts);
+      if (res.ok && Array.isArray(data.products)) {
+        // /api/products already enriches shopName, shopSlug, shopLogoUrl, badges, flashSales & vouchers from PostgreSQL
+        setProducts(data.products);
       }
     } catch (err) {
       console.error("Gagal mengambil produk beranda:", err);

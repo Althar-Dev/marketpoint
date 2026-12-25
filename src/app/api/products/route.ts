@@ -11,6 +11,8 @@ import {
 } from "@/lib/database/product";
 import { query } from "@/lib/database/db";
 import { getActiveSponsoredMap } from "@/lib/database/sponsored-db";
+import { getShopsMapByIds, getShopByIdOrSlug } from "@/lib/database/shop-db";
+import { canShopUseFlashSale, canShopUseVouchers } from "@/lib/subscription-plans";
 import { extractBearerToken, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
 import { deleteR2ObjectsByUrls } from "@/lib/r2-cleanup";
 
@@ -23,7 +25,11 @@ async function attachRealSoldCounts(products: any[], includeSingleTxTimestamps =
     const ids = products.map((p) => String(p.id)).filter(Boolean);
     if (ids.length === 0) return products;
 
-    const [soldRes, sponsoredMap] = await Promise.all([
+    const shopIds = Array.from(
+      new Set(products.map((p) => String(p.shopId || "")).filter(Boolean))
+    );
+
+    const [soldRes, sponsoredMap, shopsMap] = await Promise.all([
       query(
         `
         SELECT
@@ -38,6 +44,7 @@ async function attachRealSoldCounts(products: any[], includeSingleTxTimestamps =
         [ids]
       ),
       getActiveSponsoredMap(),
+      getShopsMapByIds(shopIds).catch(() => new Map()),
     ]);
 
     const soldMap = new Map<string, number>();
@@ -78,6 +85,19 @@ async function attachRealSoldCounts(products: any[], includeSingleTxTimestamps =
         dbSold
       );
       const sponsoredInfo = sponsoredMap.get(pid);
+      const shop = shopsMap.get(String(p.shopId || ""));
+      const planId = shop?.subscription?.planId;
+      const planStatus = shop?.subscription?.status;
+      const planExpires = shop?.subscription?.expiresAt;
+      const isOfficial = Boolean(
+        shop?.isOfficial || shop?.official || planId === "prime" || planId === "admin" || p.shopIsOfficial
+      );
+      const isVerified = Boolean(
+        shop?.isVerified || shop?.verified || isOfficial || planId === "pro" || p.shopIsVerified
+      );
+      const hasFsFeature = shop ? canShopUseFlashSale(planId, planStatus, planExpires) : false;
+      const hasVoucherFeature = shop ? canShopUseVouchers(planId, planStatus, planExpires) : false;
+
       return {
         ...p,
         salesCount: mergedSold,
@@ -87,6 +107,17 @@ async function attachRealSoldCounts(products: any[], includeSingleTxTimestamps =
         sponsoredCampaignId: sponsoredInfo?.campaignId || null,
         sponsoredEndsAt: sponsoredInfo?.endsAt || null,
         sponsoredVariantName: sponsoredInfo?.variantName || null,
+        ...(shop
+          ? {
+              shopName: shop.name || p.shopName || "Toko Seller",
+              shopSlug: shop.slug || p.shopSlug || shop.id,
+              shopLogoUrl: shop.logoUrl || p.shopLogoUrl || "",
+              shopIsVerified: isVerified,
+              shopIsOfficial: isOfficial,
+              shopFlashSales: hasFsFeature && Array.isArray(shop.flashSales) ? shop.flashSales : [],
+              shopVouchers: hasVoucherFeature && Array.isArray(shop.vouchers) ? shop.vouchers : [],
+            }
+          : {}),
         ...(includeSingleTxTimestamps ? { soldTransactions: txMap.get(pid) || [] } : {}),
       };
     });
@@ -224,36 +255,12 @@ export async function GET(req: Request) {
     if (shopId) {
       let products = await getProductsByShop(shopId);
 
-      // If no products found, shopId might be a shop slug rather than shop UID
+      // If no products found, shopId might be a shop slug rather than shop UID — resolve from PostgreSQL shops
       if (products.length === 0) {
         try {
-          const { firebaseConfig } = await import("@/firebase/config");
-          const firestoreQueryUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents:runQuery?key=${firebaseConfig.apiKey}`;
-          const queryRes = await fetch(firestoreQueryUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              structuredQuery: {
-                from: [{ collectionId: "shops" }],
-                where: {
-                  fieldFilter: {
-                    field: { fieldPath: "slug" },
-                    op: "EQUAL",
-                    value: { stringValue: shopId }
-                  }
-                },
-                limit: 1
-              }
-            })
-          });
-
-          if (queryRes.ok) {
-            const queryData = await queryRes.json();
-            const docName = queryData[0]?.document?.name;
-            const resolvedShopId = docName ? docName.split("/").pop() : null;
-            if (resolvedShopId && resolvedShopId !== shopId) {
-              products = await getProductsByShop(resolvedShopId);
-            }
+          const resolvedShop = await getShopByIdOrSlug(shopId);
+          if (resolvedShop?.id && resolvedShop.id !== shopId) {
+            products = await getProductsByShop(resolvedShop.id);
           }
         } catch (slugErr) {
           console.warn("[API PRODUCTS SLUG RESOLVE WARN]", slugErr);

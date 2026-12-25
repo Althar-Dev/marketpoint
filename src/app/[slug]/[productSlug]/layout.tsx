@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import React from "react";
 import { getProductById } from "@/lib/database/product";
+import { getShopByIdOrSlug } from "@/lib/database/shop-db";
 import {
   SITE_URL,
   SITE_NAME,
@@ -35,6 +36,19 @@ function formatSlugLabel(slug: string): string {
     .trim();
 }
 
+async function resolveShopDisplayName(
+  shopId?: string | null,
+  slug?: string
+): Promise<string> {
+  try {
+    const shop = await getShopByIdOrSlug(shopId || slug || "");
+    if (shop?.name && shop.name.trim()) return shop.name.trim();
+  } catch {
+    // Fallback to formatted slug
+  }
+  return formatSlugLabel(slug || "");
+}
+
 function stripHtmlToPlainText(html: string = "", maxLen = 158): string {
   const clean = html
     .replace(/<[^>]+>/g, " ")
@@ -66,7 +80,7 @@ export async function generateMetadata({
     product = null;
   }
 
-  const shopLabel = formatSlugLabel(slug);
+  const shopLabel = await resolveShopDisplayName(product?.shopId, slug);
 
   if (!product) {
     const fallbackTitle = formatSlugLabel(productSlug);
@@ -168,7 +182,7 @@ export default async function ShopProductLayout({
     product = null;
   }
 
-  const shopLabel = formatSlugLabel(slug);
+  const shopLabel = await resolveShopDisplayName(product?.shopId, slug);
   let productJsonLd: Record<string, any> | null = null;
 
   if (product) {

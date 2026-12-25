@@ -541,6 +541,13 @@ export default function MerchantFlashSalePage() {
         flashSales: sanitizeForFirestore(updatedList),
         updatedAt: serverTimestamp(),
       });
+      user.getIdToken().then((token) =>
+        fetch("/api/shops", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ shopId: shopRef.id || user.uid, flashSales: sanitizeForFirestore(updatedList) }),
+        })
+      ).catch(() => {});
 
       toast({
         title: editingSession ? "Sesi Diperbarui!" : "Sesi Flash Sale Dibuat!",
@@ -573,6 +580,13 @@ export default function MerchantFlashSalePage() {
         flashSales: sanitizeForFirestore(updatedList),
         updatedAt: serverTimestamp(),
       });
+      user.getIdToken().then((token) =>
+        fetch("/api/shops", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ shopId: shopRef.id || user.uid, flashSales: sanitizeForFirestore(updatedList) }),
+        })
+      ).catch(() => {});
 
       toast({
         title: newStatus === "ACTIVE" ? "Flash Sale Diaktifkan" : "Flash Sale Dinonaktifkan",
@@ -599,6 +613,13 @@ export default function MerchantFlashSalePage() {
         flashSales: sanitizeForFirestore(updatedList),
         updatedAt: serverTimestamp(),
       });
+      user.getIdToken().then((token) =>
+        fetch("/api/shops", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ shopId: shopRef.id || user.uid, flashSales: sanitizeForFirestore(updatedList) }),
+        })
+      ).catch(() => {});
 
       toast({
         title: "Sesi Dihapus",

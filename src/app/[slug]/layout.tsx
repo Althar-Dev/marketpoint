@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import React from "react";
 import { notFound } from "next/navigation";
-import { firebaseConfig } from "@/firebase/config";
+import { getShopByIdOrSlug } from "@/lib/database/shop-db";
 import {
   SITE_URL,
   SITE_NAME,
@@ -76,50 +76,13 @@ async function findShopBySlugServer(slug: string): Promise<ShopSeoMeta | null> {
   }
 
   try {
-    const projectId = firebaseConfig.projectId || "marketpointid";
-    const apiKey = firebaseConfig.apiKey;
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery?key=${apiKey}`;
-
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        structuredQuery: {
-          from: [{ collectionId: "shops" }],
-          where: {
-            fieldFilter: {
-              field: { fieldPath: "slug" },
-              op: "EQUAL",
-              value: { stringValue: cleanSlug },
-            },
-          },
-          limit: 1,
-        },
-      }),
-      next: { revalidate: 30 },
-    });
-
-    if (!res.ok) {
-      // Fail open only if Firestore REST temporarily errors, so valid shops aren't wrongly 404'd
-      return { slug: cleanSlug };
-    }
-
-    const rows = await res.json();
-    const doc = Array.isArray(rows) ? rows[0]?.document : null;
-    if (!doc?.name) {
-      return null;
-    }
-
-    const fields = doc.fields || {};
+    const shop = await getShopByIdOrSlug(cleanSlug);
+    if (!shop) return null;
     return {
-      slug: fields.slug?.stringValue || cleanSlug,
-      name: fields.shopName?.stringValue || fields.name?.stringValue || undefined,
-      description: fields.description?.stringValue || fields.bio?.stringValue || undefined,
-      logoUrl:
-        fields.logoUrl?.stringValue ||
-        fields.logo?.stringValue ||
-        fields.photoURL?.stringValue ||
-        undefined,
+      slug: shop.slug || cleanSlug,
+      name: shop.name || undefined,
+      description: shop.description || undefined,
+      logoUrl: shop.logoUrl || undefined,
     };
   } catch {
     return { slug: cleanSlug };

@@ -1,113 +1,208 @@
 import { NextResponse } from "next/server";
-import { query, initDatabaseSchema } from "@/lib/database/db";
+import { query } from "@/lib/database/db";
+import {
+  getAllShops,
+  getShopByIdOrSlug,
+  upsertShop,
+  patchShop,
+  deleteShopById,
+  syncAllShopsFromFirestore,
+} from "@/lib/database/shop-db";
+import {
+  extractBearerToken,
+  verifyFirebaseIdToken,
+  verifyAdminRequest,
+  verifyShopAuthorization,
+} from "@/lib/server-auth";
 
-export async function GET() {
+export const dynamic = "force-dynamic";
+
+async function getRatingMap(): Promise<Map<string, { ratingAvg: number; totalReviews: number }>> {
+  const ratingMap = new Map<string, { ratingAvg: number; totalReviews: number }>();
   try {
-    const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "marketpointid";
-    
-    // 1. Fetch real shops from Firestore REST API
-    let firestoreShops: any[] = [];
-    try {
-      const fsRes = await fetch(
-        `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/shops`,
-        { cache: "no-store" }
-      );
-      if (fsRes.ok) {
-        const fsData = await fsRes.json();
-        if (fsData.documents && Array.isArray(fsData.documents)) {
-          firestoreShops = fsData.documents.map((doc: any) => {
-            const fields = doc.fields || {};
-            const docId = doc.name.split("/").pop();
-            let city = fields.city?.stringValue || fields.location?.stringValue || fields.district?.stringValue || fields.province?.stringValue || fields.address?.stringValue || "Jakarta Pusat";
-            if (typeof city !== "string" || !city.trim()) {
-              city = "Jakarta Pusat";
-            }
-            return {
-              id: docId,
-              name: fields.shopName?.stringValue || fields.name?.stringValue || docId,
-              slug: fields.slug?.stringValue || docId,
-              city: city,
-              logo: fields.logoUrl?.stringValue || fields.photoURL?.stringValue || fields.logo?.stringValue,
-              isVerified: fields.isVerified?.booleanValue ?? true,
-              isOfficial: fields.isOfficial?.booleanValue ?? (docId === "marketpoint" || (fields.isOfficialStore?.booleanValue ?? true)),
-            };
-          });
-        }
-      }
-    } catch (fsErr) {
-      console.warn("[FIRESTORE REST API WARN]", fsErr);
+    const reviewRes = await query(`
+      SELECT shop_id as "shopId", ROUND(AVG(rating), 1)::float as "ratingAvg", COUNT(id)::int as "totalReviews"
+      FROM reviews
+      GROUP BY shop_id
+    `);
+    for (const r of reviewRes.rows || []) {
+      ratingMap.set(String(r.shopId), {
+        ratingAvg: Number(r.ratingAvg) || 0,
+        totalReviews: Number(r.totalReviews) || 0,
+      });
     }
+  } catch (err) {
+    console.warn("[API SHOPS RATINGS WARN]", err);
+  }
+  return ratingMap;
+}
 
-    // 2. Fetch distinct shops from PostgreSQL products table
-    let dbShops: any[] = [];
-    try {
-      await initDatabaseSchema();
-      const res = await query(`
-        SELECT DISTINCT p.shop_id as "slug"
-        FROM products p
-        WHERE p.status = 'ACTIVE'
-      `);
-      if (res.rows && Array.isArray(res.rows)) {
-        dbShops = res.rows.map((r: any) => {
-          const formattedName = r.slug
-            .split("-")
-            .map((w: string) => w.charAt(0).toUpperCase() + w.slice(1))
-            .join(" ");
-          return {
-            id: r.slug,
-            name: formattedName,
-            slug: r.slug,
-            city: r.slug === "marketpoint" ? "Jakarta Pusat" : "Jakarta Pusat",
-            isVerified: true,
-            isOfficial: r.slug === "marketpoint" || r.slug.includes("official")
-          };
-        });
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const idOrSlug = searchParams.get("id") || searchParams.get("slug");
+
+    if (idOrSlug) {
+      const [shop, ratingMap] = await Promise.all([
+        getShopByIdOrSlug(idOrSlug),
+        getRatingMap(),
+      ]);
+      if (!shop) {
+        return NextResponse.json({ success: false, error: "Toko tidak ditemukan." }, { status: 404 });
       }
-    } catch (dbErr) {
-      console.warn("[DB SHOPS QUERY WARN]", dbErr);
-    }
-
-    // 3. Fetch aggregated rating & review counts per shop
-    const ratingMap = new Map<string, { ratingAvg: number; totalReviews: number }>();
-    try {
-      const reviewRes = await query(`
-        SELECT shop_id as "shopId", ROUND(AVG(rating), 1)::float as "ratingAvg", COUNT(id)::int as "totalReviews"
-        FROM reviews
-        GROUP BY shop_id
-      `);
-      if (reviewRes.rows && Array.isArray(reviewRes.rows)) {
-        for (const r of reviewRes.rows) {
-          ratingMap.set(r.shopId, {
-            ratingAvg: Number(r.ratingAvg) || 0,
-            totalReviews: Number(r.totalReviews) || 0,
-          });
-        }
-      }
-    } catch (revErr) {
-      console.warn("[DB REVIEWS STATS WARN]", revErr);
-    }
-
-    // Merge Firestore shops & DB shops by unique slug
-    const shopsMap = new Map();
-    for (const shop of [...firestoreShops, ...dbShops]) {
-      if (shop.slug && !shopsMap.has(shop.slug)) {
-        const stats = ratingMap.get(shop.id) || ratingMap.get(shop.slug) || { ratingAvg: 0, totalReviews: 0 };
-        const isOfficial = Boolean(shop.isOfficial || shop.slug === "marketpoint" || shop.id === "marketpoint");
-        const isVerified = Boolean(shop.isVerified || isOfficial);
-        shopsMap.set(shop.slug, {
+      const stats = ratingMap.get(shop.id) || ratingMap.get(shop.slug) || { ratingAvg: 0, totalReviews: 0 };
+      return NextResponse.json({
+        success: true,
+        shop: {
           ...shop,
-          isOfficial,
-          isVerified,
           ratingAvg: stats.ratingAvg,
           totalReviews: stats.totalReviews,
-        });
+        },
+      });
+    }
+
+    const [shops, ratingMap] = await Promise.all([getAllShops(), getRatingMap()]);
+    const enriched = shops.map((shop) => {
+      const stats = ratingMap.get(shop.id) || ratingMap.get(shop.slug) || { ratingAvg: 0, totalReviews: 0 };
+      const isOfficial = Boolean(shop.isOfficial || shop.official || shop.slug === "marketpoint" || shop.id === "marketpoint");
+      const isVerified = Boolean(shop.isVerified || shop.verified || isOfficial);
+      return {
+        ...shop,
+        isOfficial,
+        official: isOfficial,
+        isVerified,
+        verified: isVerified,
+        city: shop.location || shop.extraData?.city || "Indonesia",
+        ratingAvg: stats.ratingAvg,
+        totalReviews: stats.totalReviews,
+      };
+    });
+
+    return NextResponse.json({ success: true, shops: enriched });
+  } catch (err: any) {
+    console.error("[API SHOPS GET ERROR]", err);
+    return NextResponse.json({ success: true, shops: [] });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const action = searchParams.get("action");
+
+    // Admin force-sync all shops from Firestore -> PostgreSQL
+    if (action === "sync") {
+      const adminAuth = await verifyAdminRequest(req);
+      if (!adminAuth.authorized) {
+        return NextResponse.json(
+          { success: false, error: adminAuth.error || "Akses admin diperlukan." },
+          { status: 403 }
+        );
+      }
+      const result = await syncAllShopsFromFirestore();
+      return NextResponse.json({
+        success: true,
+        ...result,
+        message: `Berhasil menyinkronkan ${result.synced} toko dari Firestore ke PostgreSQL.`,
+      });
+    }
+
+    const token = extractBearerToken(req);
+    if (!token) {
+      return NextResponse.json({ success: false, error: "Autentikasi diperlukan." }, { status: 401 });
+    }
+    const auth = await verifyFirebaseIdToken(token);
+    if (!auth.valid || !auth.uid) {
+      return NextResponse.json({ success: false, error: "Token autentikasi tidak valid." }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const shopId = String(body.id || body.shopId || auth.uid).trim();
+
+    if (!auth.isAdmin && shopId !== auth.uid) {
+      const access = await verifyShopAuthorization(auth.uid, shopId, undefined, token);
+      if (!access.authorized) {
+        return NextResponse.json({ success: false, error: "Akses ditolak." }, { status: 403 });
       }
     }
 
-    const shops = Array.from(shopsMap.values());
-    return NextResponse.json({ success: true, shops });
+    const saved = await upsertShop({
+      ...body,
+      id: shopId,
+      ownerId: body.ownerId || auth.uid,
+    });
+
+    return NextResponse.json({ success: true, shop: saved });
   } catch (err: any) {
-    console.error("[SHOPS API ERROR]", err);
-    return NextResponse.json({ success: true, shops: [] });
+    console.error("[API SHOPS POST ERROR]", err);
+    return NextResponse.json(
+      { success: false, error: err?.message || "Gagal menyimpan data toko." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const token = extractBearerToken(req);
+    if (!token) {
+      return NextResponse.json({ success: false, error: "Autentikasi diperlukan." }, { status: 401 });
+    }
+    const auth = await verifyFirebaseIdToken(token);
+    if (!auth.valid || !auth.uid) {
+      return NextResponse.json({ success: false, error: "Token autentikasi tidak valid." }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const shopId = String(body.id || body.shopId || "").trim();
+    if (!shopId) {
+      return NextResponse.json({ success: false, error: "Parameter shopId wajib diisi." }, { status: 400 });
+    }
+
+    const isAdminReq = auth.isAdmin || (await verifyAdminRequest(req)).authorized;
+    if (!isAdminReq && shopId !== auth.uid) {
+      const access = await verifyShopAuthorization(auth.uid, shopId, "products", token);
+      if (!access.authorized) {
+        return NextResponse.json({ success: false, error: "Akses ditolak untuk mengubah toko ini." }, { status: 403 });
+      }
+    }
+
+    const { id: _id, shopId: _sid, ...patch } = body;
+    // Prevent non-admins from self-granting official/verified flags unless updating via subscription
+    if (!isAdminReq && !patch._allowBadgeSync) {
+      delete patch.isOfficial;
+      delete patch.official;
+      delete patch.isVerified;
+      delete patch.verified;
+    }
+    delete patch._allowBadgeSync;
+
+    const updated = await patchShop(shopId, patch);
+    return NextResponse.json({ success: true, shop: updated });
+  } catch (err: any) {
+    console.error("[API SHOPS PATCH ERROR]", err);
+    return NextResponse.json(
+      { success: false, error: err?.message || "Gagal memperbarui data toko." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const adminAuth = await verifyAdminRequest(req);
+    if (!adminAuth.authorized) {
+      return NextResponse.json({ success: false, error: "Akses admin diperlukan." }, { status: 403 });
+    }
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id") || "";
+    if (!id) {
+      return NextResponse.json({ success: false, error: "Parameter id wajib diisi." }, { status: 400 });
+    }
+    const deleted = await deleteShopById(id);
+    return NextResponse.json({ success: true, deleted });
+  } catch (err: any) {
+    console.error("[API SHOPS DELETE ERROR]", err);
+    return NextResponse.json({ success: false, error: err?.message || "Gagal menghapus toko." }, { status: 500 });
   }
 }

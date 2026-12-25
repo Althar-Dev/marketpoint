@@ -274,6 +274,13 @@ export default function MerchantSettingsPage() {
         ...shopData,
         updatedAt: serverTimestamp(),
       });
+      user.getIdToken().then((token) =>
+        fetch("/api/shops", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ shopId: activeShopId || user.uid, ...shopData }),
+        })
+      ).catch(() => {});
       toast({
         title: "Berhasil Diperbarui",
         description: "Informasi toko Anda telah berhasil disimpan.",
