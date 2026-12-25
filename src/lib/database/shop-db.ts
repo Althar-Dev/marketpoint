@@ -114,13 +114,68 @@ export async function initShopsTable(): Promise<void> {
   return initPromise;
 }
 
+function extractLocationString(val: any): string {
+  if (!val) return "";
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    return trimmed === "[object Object]" ? "" : trimmed;
+  }
+  if (typeof val === "object") {
+    const candidate =
+      val.city || val.cityName || val.district || val.province || val.address || "";
+    return typeof candidate === "string" ? candidate.trim() : "";
+  }
+  return "";
+}
+
 function mapShopRow(row: any): ShopRecord {
   const extra =
     row.extra_data && typeof row.extra_data === "object" ? row.extra_data : {};
   const name = String(row.name || extra.shopName || "Toko Seller");
   const logoUrl = String(row.logo_url || extra.avatar || "");
-  const isVerified = Boolean(row.is_verified);
-  const isOfficial = Boolean(row.is_official);
+  const cleanLocation =
+    extractLocationString(row.location) ||
+    extractLocationString(extra.city) ||
+    extractLocationString(extra.location) ||
+    extractLocationString(extra.province) ||
+    "Indonesia";
+
+  // Prefer authoritative PostgreSQL shop_subscriptions row when joined
+  const subFromTable = row.sub_plan_id
+    ? {
+        planId: String(row.sub_plan_id),
+        planName: String(row.sub_plan_name || row.sub_plan_id),
+        billingCycle: String(row.sub_billing_cycle || "monthly"),
+        maxProducts: Number(row.sub_max_products ?? 5),
+        status: String(row.sub_status || "ACTIVE"),
+        expiresAt: row.sub_expires_at
+          ? new Date(row.sub_expires_at).toISOString()
+          : null,
+      }
+    : null;
+
+  const effectiveSub = subFromTable || row.subscription || null;
+  const subPlanId = String(effectiveSub?.planId || "").toLowerCase();
+  const subStatus = String(effectiveSub?.status || "").toUpperCase();
+  const subExpiresMs = effectiveSub?.expiresAt
+    ? new Date(effectiveSub.expiresAt).getTime()
+    : null;
+  const isSubActive =
+    Boolean(subPlanId) &&
+    subPlanId !== "free" &&
+    subStatus !== "EXPIRED" &&
+    subStatus !== "CANCELLED" &&
+    (subExpiresMs === null || subExpiresMs > Date.now());
+
+  const isOfficial = Boolean(
+    row.is_official ||
+      (isSubActive && (subPlanId === "prime" || subPlanId === "admin"))
+  );
+  const isVerified = Boolean(
+    row.is_verified ||
+      isOfficial ||
+      (isSubActive && (subPlanId === "pro" || subPlanId === "prime" || subPlanId === "admin"))
+  );
 
   return {
     ...extra,
@@ -134,7 +189,8 @@ function mapShopRow(row: any): ShopRecord {
     logo: logoUrl,
     bannerUrl: String(row.banner_url || ""),
     category: String(row.category || ""),
-    location: String(row.location || ""),
+    location: cleanLocation,
+    city: cleanLocation,
     status: String(row.status || "ACTIVE"),
     verified: isVerified,
     isVerified,
@@ -142,13 +198,26 @@ function mapShopRow(row: any): ShopRecord {
     isOfficial,
     flashSales: Array.isArray(row.flash_sales) ? row.flash_sales : [],
     vouchers: Array.isArray(row.vouchers) ? row.vouchers : [],
-    subscription: row.subscription || null,
+    subscription: effectiveSub,
     socialLinks: row.social_links || null,
     extraData: extra,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString(),
   };
 }
+
+const SHOP_SELECT_WITH_SUB = `
+  SELECT
+    s.*,
+    sub.plan_id AS sub_plan_id,
+    sub.plan_name AS sub_plan_name,
+    sub.billing_cycle AS sub_billing_cycle,
+    sub.max_products AS sub_max_products,
+    sub.status AS sub_status,
+    sub.expires_at AS sub_expires_at
+  FROM shops s
+  LEFT JOIN shop_subscriptions sub ON sub.shop_id = s.id
+`;
 
 /**
  * Upsert a shop object (either from Firestore migration or from Seller/Admin API) into PostgreSQL.
@@ -164,7 +233,11 @@ export async function upsertShop(input: Record<string, any> & { id: string }): P
   const logoUrl = String(input.logoUrl || input.logo || input.avatar || "");
   const bannerUrl = String(input.bannerUrl || input.banner || "");
   const category = String(input.category || "");
-  const location = String(input.location || input.city || "");
+  const location =
+    extractLocationString(input.location) ||
+    extractLocationString(input.city) ||
+    extractLocationString(input.province) ||
+    "";
   const status = String(input.status || "ACTIVE").toUpperCase();
   const isVerified = Boolean(
     input.isVerified ?? input.verified ?? input.is_verified ?? false
@@ -332,7 +405,7 @@ async function ensureShopsPopulated(): Promise<void> {
 
 export async function getAllShops(): Promise<ShopRecord[]> {
   await ensureShopsPopulated();
-  const res = await query(`SELECT * FROM shops ORDER BY created_at DESC`);
+  const res = await query(`${SHOP_SELECT_WITH_SUB} ORDER BY s.created_at DESC`);
   return (res.rows || []).map(mapShopRow);
 }
 
@@ -343,9 +416,9 @@ export async function getShopsMapByIds(shopIds?: string[]): Promise<Map<string, 
   if (shopIds && shopIds.length > 0) {
     const cleanIds = Array.from(new Set(shopIds.map((s) => String(s || "").trim()).filter(Boolean)));
     if (cleanIds.length === 0) return map;
-    res = await query(`SELECT * FROM shops WHERE id = ANY($1::varchar[])`, [cleanIds]);
+    res = await query(`${SHOP_SELECT_WITH_SUB} WHERE s.id = ANY($1::varchar[])`, [cleanIds]);
   } else {
-    res = await query(`SELECT * FROM shops`);
+    res = await query(`${SHOP_SELECT_WITH_SUB}`);
   }
   for (const row of res.rows || []) {
     const shop = mapShopRow(row);
@@ -361,7 +434,7 @@ export async function getShopByIdOrSlug(idOrSlug: string): Promise<ShopRecord | 
   if (!key) return null;
 
   const res = await query(
-    `SELECT * FROM shops WHERE id = $1 OR LOWER(slug) = LOWER($1) LIMIT 1`,
+    `${SHOP_SELECT_WITH_SUB} WHERE s.id = $1 OR LOWER(s.slug) = LOWER($1) LIMIT 1`,
     [key]
   );
   if (res.rows?.length > 0) {

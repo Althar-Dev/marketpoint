@@ -47,6 +47,7 @@ import {
 } from "lucide-react";
 import { ProductChatModal } from "@/components/product-chat-modal";
 import { ProductGrid } from "@/components/product-grid";
+import { LazyViewportSection } from "@/components/lazy-viewport-section";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -122,6 +123,8 @@ export default function ProductDetailPage() {
   const descContentRef = useRef<HTMLDivElement>(null);
   const [otherShopProducts, setOtherShopProducts] = useState<any[]>([]);
   const [recommendedProducts, setRecommendedProducts] = useState<any[]>([]);
+  const [loadingRecommended, setLoadingRecommended] = useState(false);
+  const recommendedFetchedRef = useRef(false);
   const [rankingSeed] = useState<number>(() => Math.floor(Math.random() * 1_000_000_000));
 
   useEffect(() => {
@@ -272,37 +275,6 @@ export default function ProductDetailPage() {
         })
         .catch(() => { });
 
-      // Fetch similar / recommended products across marketplace (smart ranking + Sponsored interleaving)
-      fetch("/api/products")
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.success && Array.isArray(data.products)) {
-            const candidates = data.products.filter(
-              (p: any) => String(p.id) !== String(product.id) && String(p.id) !== String(id)
-            );
-            const sameCatId = product.categoryId ? Number(product.categoryId) : null;
-            const ranked = rankProductsSmart(candidates, {
-              seed: rankingSeed + 13,
-              preferCategoryId: sameCatId,
-              sponsoredStep: 4,
-            });
-            const topRecs = ranked.slice(0, 12);
-            setRecommendedProducts(topRecs);
-
-            const sponsoredIds = topRecs
-              .filter((p: any) => p.isSponsored && p.sponsoredCampaignId)
-              .map((p: any) => String(p.sponsoredCampaignId));
-            if (sponsoredIds.length > 0) {
-              fetch("/api/sponsored/track", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ type: "impression", campaignIds: sponsoredIds }),
-              }).catch(() => {});
-            }
-          }
-        })
-        .catch(() => { });
-
       // Fetch real-time shop rating from PostgreSQL reviews
       fetch(`/api/reviews?shopId=${encodeURIComponent(product.shopId)}&limit=1`)
         .then((res) => res.json())
@@ -335,10 +307,59 @@ export default function ProductDetailPage() {
     }
   }, [id]);
 
+  // Real-time stock & sales sync every 20s + on tab focus (preserves selected variant)
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    const refreshLiveStock = async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      try {
+        const res = await fetch(`/api/products?id=${id}`, { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const data = await res.json();
+        if (!data?.product || !active) return;
+        const fresh = data.product;
+        setProduct((prev: any) =>
+          prev
+            ? {
+                ...prev,
+                stockCount: fresh.stockCount,
+                salesCount: fresh.salesCount,
+                soldCount: fresh.soldCount,
+                sold: fresh.sold,
+                attributes: fresh.attributes ?? prev.attributes,
+              }
+            : fresh
+        );
+        if (Array.isArray(fresh.attributes?.variants)) {
+          setSelectedVariant((prevVar: any) => {
+            if (!prevVar) return prevVar;
+            const match = fresh.attributes.variants.find(
+              (v: any) =>
+                String(v?.name || "").trim().toLowerCase() ===
+                String(prevVar?.name || "").trim().toLowerCase()
+            );
+            return match || prevVar;
+          });
+        }
+      } catch {
+        // Silent background refresh
+      }
+    };
+
+    const interval = setInterval(refreshLiveStock, 20000);
+    window.addEventListener("focus", refreshLiveStock);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener("focus", refreshLiveStock);
+    };
+  }, [id]);
+
   const fetchProduct = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/products?id=${id}`);
+      const res = await fetch(`/api/products?id=${id}`, { cache: "no-store" });
       const data = await res.json();
       if (res.ok && data.product) {
         setProduct(data.product);
@@ -2206,8 +2227,8 @@ export default function ProductDetailPage() {
         </>
       )}
 
-      {/* Rekomendasi / Produk Serupa (Prioritas Bersponsor) */}
-      {recommendedProducts.length > 0 && (
+      {/* Rekomendasi / Produk Serupa (Lazy-loaded ONLY when user scrolls near bottom!) */}
+      {product && (
         <>
           <div className="sm:hidden mt-6 -mx-3.5 h-2 bg-[#F2F4F7] dark:bg-[#171717]" aria-hidden="true" />
           <section className="mt-6 sm:mt-10 sm:pt-8 sm:border-t sm:border-dashed sm:border-slate-300 dark:sm:border-neutral-700 space-y-4">
@@ -2227,10 +2248,64 @@ export default function ProductDetailPage() {
               </Link>
             </div>
 
-            <ProductGrid
-              products={recommendedProducts}
-              nowTime={Date.now()}
-            />
+            <LazyViewportSection
+              rootMargin="0px"
+              skeletonCount={6}
+              onVisible={() => {
+                if (recommendedFetchedRef.current) return;
+                recommendedFetchedRef.current = true;
+                setLoadingRecommended(true);
+                fetch("/api/products?limit=24&offset=0")
+                  .then((res) => res.json())
+                  .then((data) => {
+                    if (data?.success && Array.isArray(data.products)) {
+                      const candidates = data.products.filter(
+                        (p: any) => String(p.id) !== String(product.id) && String(p.id) !== String(id)
+                      );
+                      const sameCatId = product.categoryId ? Number(product.categoryId) : null;
+                      const ranked = rankProductsSmart(candidates, {
+                        seed: rankingSeed + 13,
+                        preferCategoryId: sameCatId,
+                        sponsoredStep: 4,
+                      });
+                      const topRecs = ranked.slice(0, 12);
+                      setRecommendedProducts(topRecs);
+
+                      const sponsoredIds = topRecs
+                        .filter((p: any) => p.isSponsored && p.sponsoredCampaignId)
+                        .map((p: any) => String(p.sponsoredCampaignId));
+                      if (sponsoredIds.length > 0) {
+                        fetch("/api/sponsored/track", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ type: "impression", campaignIds: sponsoredIds }),
+                        }).catch(() => {});
+                      }
+                    }
+                  })
+                  .catch(() => {})
+                  .finally(() => setLoadingRecommended(false));
+              }}
+            >
+              {loadingRecommended && recommendedProducts.length === 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3 md:gap-4">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div key={idx} className="rounded-xl border border-slate-200/70 dark:border-neutral-800 bg-white dark:bg-[#141414] overflow-hidden">
+                      <Skeleton className="aspect-square w-full rounded-none" />
+                      <div className="p-2.5 space-y-2">
+                        <Skeleton className="h-3 w-4/5 rounded" />
+                        <Skeleton className="h-3.5 w-1/2 rounded" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : recommendedProducts.length > 0 ? (
+                <ProductGrid
+                  products={recommendedProducts}
+                  nowTime={Date.now()}
+                />
+              ) : null}
+            </LazyViewportSection>
           </section>
         </>
       )}

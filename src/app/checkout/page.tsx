@@ -410,7 +410,7 @@ function CheckoutContent() {
     const fetchProductData = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/products?id=${productId}`);
+        const res = await fetch(`/api/products?id=${productId}`, { cache: "no-store" });
         const data = await res.json();
         if (res.ok && data.product) {
           setProduct(data.product);

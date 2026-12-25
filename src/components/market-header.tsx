@@ -20,7 +20,12 @@ import {
   ChevronRight,
   Sun,
   Moon,
-  HelpCircle
+  HelpCircle,
+  Clock,
+  TrendingUp,
+  ArrowUpRight,
+  X,
+  Trash2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -257,7 +262,85 @@ export function MarketHeader() {
   const [allProducts, setAllProducts] = useState<any[]>([]);
   const [realShops, setRealShops] = useState<any[]>([]);
   const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const searchContainerRef = useRef<HTMLDivElement>(null);
+
+  const RECENT_SEARCH_KEY = "mp_recent_searches_v1";
+  const TRENDING_KEYWORDS = [
+    "Bot Telegram",
+    "Source Code",
+    "ChatGPT",
+    "CapCut Pro",
+    "Netflix",
+    "Top Up Game",
+    "VPS",
+    "Canva Pro",
+  ];
+
+  useEffect(() => {
+    if (!isMobileOverlayOpen && !isFocused) return;
+    try {
+      const raw = window.localStorage.getItem(RECENT_SEARCH_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setRecentSearches(parsed.slice(0, 8));
+      }
+    } catch {}
+  }, [isMobileOverlayOpen, isFocused]);
+
+  const saveRecentSearch = (term: string) => {
+    const clean = term.trim();
+    if (!clean) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((k) => k.toLowerCase() !== clean.toLowerCase())].slice(0, 8);
+      try {
+        window.localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const removeRecentSearch = (term: string) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter((k) => k !== term);
+      try {
+        window.localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const clearAllRecentSearches = () => {
+    setRecentSearches([]);
+    try {
+      window.localStorage.removeItem(RECENT_SEARCH_KEY);
+    } catch {}
+  };
+
+  const executeMobileSearch = (term: string) => {
+    const clean = term.trim();
+    if (!clean) return;
+    saveRecentSearch(clean);
+    setSearchQuery(clean);
+    setIsMobileOverlayOpen(false);
+    router.push(`/search?q=${encodeURIComponent(clean)}`);
+  };
+
+  const renderHighlightedText = (text: string, queryText: string) => {
+    const q = queryText.trim();
+    if (!q || !text) return text;
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const parts = text.split(new RegExp(`(${escaped})`, "gi"));
+    return parts.map((part, i) =>
+      part.toLowerCase() === q.toLowerCase() ? (
+        <span key={i} className="font-extrabold text-[#00AA5B]">
+          {part}
+        </span>
+      ) : (
+        <span key={i}>{part}</span>
+      )
+    );
+  };
 
   // Fetch products & shops when search bar is focused or mobile overlay opened
   useEffect(() => {
@@ -274,115 +357,116 @@ export function MarketHeader() {
   }, [isFocused, isMobileOverlayOpen, allProducts.length]);
 
   useEffect(() => {
-    if ((isFocused || isMobileOverlayOpen) && realShops.length === 0 && db) {
-      const reviewRatingsPromise = fetch("/api/reviews?shopSummary=true")
+    if ((isFocused || isMobileOverlayOpen) && realShops.length === 0) {
+      fetch("/api/shops")
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          const map = new Map<string, { ratingAvg: number; totalReviews: number }>();
-          if (data?.summaries && Array.isArray(data.summaries)) {
-            for (const s of data.summaries) {
-              if (s.shopId) {
-                const stats = {
-                  ratingAvg: Number(s.ratingAvg) || 0,
-                  totalReviews: Number(s.totalReviews) || 0,
-                };
-                map.set(s.shopId, stats);
-                map.set(s.shopId.toLowerCase(), stats);
-                if (s.shopId === "7eiFB7ievpRHlVbdq049z3AhtT73" || s.shopId === "marketpoint") {
-                  map.set("marketpoint", stats);
-                  map.set("7eiFB7ievpRHlVbdq049z3AhtT73", stats);
-                }
-              }
-            }
+          if (data?.success && Array.isArray(data.shops)) {
+            setRealShops(data.shops);
           }
-          return map;
         })
-        .catch(() => new Map<string, { ratingAvg: number; totalReviews: number }>());
-
-      getDocs(collection(db, "shops"))
-        .then(async (snapshot) => {
-          const ratingsMap = await reviewRatingsPromise;
-          const docs = snapshot.docs.map((docSnap) => {
-            const data = docSnap.data() || {};
-            const extractString = (val: any): string => {
-              if (!val) return "";
-              if (typeof val === "string") return val.trim();
-              if (typeof val === "object") {
-                return val.city || val.cityName || val.district || val.province || val.address || "";
-              }
-              return "";
-            };
-            const rawCity = extractString(data.city) || extractString(data.location) || extractString(data.province) || extractString(data.address);
-
-            const isOfficial = Boolean(
-              data.official ||
-              data.isOfficial ||
-              data.is_official ||
-              data.isOfficialStore ||
-              data.subscription?.planId === "prime" ||
-              data.subscription?.planId === "admin" ||
-              data.slug === "marketpoint" ||
-              docSnap.id === "marketpoint" ||
-              docSnap.id === "7eiFB7ievpRHlVbdq049z3AhtT73"
-            );
-
-            const isVerified = Boolean(
-              data.verified ||
-              data.isVerified ||
-              data.is_verified ||
-              isOfficial ||
-              ["pro", "prime", "admin"].includes(data.subscription?.planId) ||
-              data.slug === "marketpoint" ||
-              docSnap.id === "marketpoint" ||
-              docSnap.id === "7eiFB7ievpRHlVbdq049z3AhtT73"
-            );
-
-            const shopStats =
-              ratingsMap.get(docSnap.id) ||
-              ratingsMap.get(docSnap.id.toLowerCase()) ||
-              ratingsMap.get(data.slug) ||
-              ratingsMap.get(data.slug?.toLowerCase()) ||
-              ratingsMap.get(data.ownerId) ||
-              ((docSnap.id === "marketpoint" || data.slug === "marketpoint" || isOfficial) ? ratingsMap.get("7eiFB7ievpRHlVbdq049z3AhtT73") : null) || {
-                ratingAvg: Number(data.ratingAvg || data.rating || 0),
-                totalReviews: Number(data.totalReviews || data.reviewCount || 0),
-              };
-
-            const finalRating = Number(shopStats.ratingAvg) || (isOfficial || data.slug === "marketpoint" ? 5.0 : 0);
-            const finalReviews = Number(shopStats.totalReviews) || (isOfficial || data.slug === "marketpoint" ? 2 : 0);
-
-            return {
-              ...data,
-              id: docSnap.id,
-              name: data.shopName || data.name || "Toko",
-              slug: data.slug || docSnap.id,
-              city: rawCity || "Jakarta Pusat",
-              logo: data.logoUrl || data.photoURL || data.logo,
-              isVerified,
-              isOfficial,
-              ratingAvg: finalRating,
-              totalReviews: finalReviews,
-            };
-          });
-          setRealShops(docs);
-        })
-        .catch((err) => console.error("Error fetching shops for search:", err));
+        .catch(() => {});
     }
-  }, [isFocused, isMobileOverlayOpen, realShops.length, db]);
+  }, [isFocused, isMobileOverlayOpen, realShops.length]);
 
-  // Compute live search suggestions as user types
+  // Compute live search suggestions: grouped Keywords + matching Shops + diversified Products (max 1 per shop)
   useEffect(() => {
     if (searchQuery.trim().length > 0) {
       const q = searchQuery.toLowerCase().trim();
+      const matchedProductsAll = allProducts.filter(
+        (p: any) =>
+          p.title?.toLowerCase().includes(q) ||
+          p.categoryName?.toLowerCase().includes(q) ||
+          p.shopName?.toLowerCase().includes(q) ||
+          (Array.isArray(p.attributes?.variants) &&
+            p.attributes.variants.some((v: any) => String(v?.name || "").toLowerCase().includes(q)))
+      );
+
+      // 1. Group similar product titles into deduplicated Keyword Suggestions (for comparing multiple sellers)
+      const kwGroups = new Map<
+        string,
+        { keyword: string; productCount: number; shopIds: Set<string>; minPrice: number }
+      >();
+      for (const p of matchedProductsAll) {
+        const title = String(p.title || "").trim();
+        if (!title) continue;
+        const norm = title.toLowerCase();
+        const existing = kwGroups.get(norm);
+        const priceVal = Number(p.price || 0);
+        const sid = String(p.shopId || p.shopSlug || p.shopName || p.id);
+        if (existing) {
+          existing.productCount += 1;
+          existing.shopIds.add(sid);
+          if (priceVal > 0 && (existing.minPrice === 0 || priceVal < existing.minPrice)) {
+            existing.minPrice = priceVal;
+          }
+        } else {
+          kwGroups.set(norm, {
+            keyword: title,
+            productCount: 1,
+            shopIds: new Set([sid]),
+            minPrice: priceVal,
+          });
+        }
+      }
+
+      const keywordSuggestions = Array.from(kwGroups.values())
+        .sort((a, b) => b.shopIds.size - a.shopIds.size || b.productCount - a.productCount)
+        .slice(0, 4)
+        .map((g) => ({
+          id: `kw-${g.keyword.toLowerCase()}`,
+          keyword: g.keyword,
+          productCount: g.productCount,
+          shopCount: g.shopIds.size,
+          minPrice: g.minPrice,
+          suggestionType: "keyword",
+        }));
+
+      // 2. Matching shops (by name/slug OR selling matching products), flagging shops with Sponsored products
+      const sellingShopIds = new Set(
+        matchedProductsAll.map((p: any) => String(p.shopId || "")).filter(Boolean)
+      );
+      const sponsoredShopIds = new Set(
+        allProducts.filter((p: any) => p.isSponsored && p.shopId).map((p: any) => String(p.shopId))
+      );
       const matchedShops = realShops
-        .filter((s: any) => s.name?.toLowerCase().includes(q) || s.slug?.toLowerCase().includes(q))
-        .map((s: any) => ({ ...s, suggestionType: "shop" }));
+        .filter(
+          (s: any) =>
+            s.name?.toLowerCase().includes(q) ||
+            s.slug?.toLowerCase().includes(q) ||
+            sellingShopIds.has(String(s.id || ""))
+        )
+        .map((s: any) => ({
+          ...s,
+          isSponsoredShop: sponsoredShopIds.has(String(s.id || "")),
+          suggestionType: "shop",
+        }))
+        .sort((a: any, b: any) => Number(b.isSponsoredShop) - Number(a.isSponsoredShop));
 
-      const matchedProducts = allProducts
-        .filter((p: any) => p.title?.toLowerCase().includes(q))
-        .map((p: any) => ({ ...p, suggestionType: "product" }));
+      // 3. Diversified top products: Sponsored -> Official/Verified -> Sales, max 1 per shop first
+      const rankedProds = [...matchedProductsAll].sort((a: any, b: any) => {
+        const spDiff = Number(Boolean(b.isSponsored)) - Number(Boolean(a.isSponsored));
+        if (spDiff !== 0) return spDiff;
+        const offDiff = Number(Boolean(b.shopIsOfficial)) - Number(Boolean(a.shopIsOfficial));
+        if (offDiff !== 0) return offDiff;
+        return Number(b.salesCount || 0) - Number(a.salesCount || 0);
+      });
 
-      setSuggestions([...matchedShops.slice(0, 3), ...matchedProducts.slice(0, 6)]);
+      const seenShops = new Set<string>();
+      const diversifiedProds: any[] = [];
+      const overflowProds: any[] = [];
+      for (const p of rankedProds) {
+        const sid = String(p.shopId || p.shopSlug || p.id);
+        if (!seenShops.has(sid)) {
+          seenShops.add(sid);
+          diversifiedProds.push({ ...p, suggestionType: "product" });
+        } else {
+          overflowProds.push({ ...p, suggestionType: "product" });
+        }
+      }
+      const topProducts = [...diversifiedProds, ...overflowProds].slice(0, 4);
+
+      setSuggestions([...keywordSuggestions, ...matchedShops.slice(0, 2), ...topProducts]);
     } else {
       setSuggestions([]);
     }
@@ -415,6 +499,15 @@ export function MarketHeader() {
     }
   };
 
+  const executeDesktopSearch = (term: string) => {
+    const clean = term.trim();
+    if (!clean) return;
+    saveRecentSearch(clean);
+    setSearchQuery(clean);
+    setIsFocused(false);
+    router.push(`/search?q=${encodeURIComponent(clean)}`);
+  };
+
   return (
     <>
       <header className={cn(
@@ -440,10 +533,7 @@ export function MarketHeader() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (searchQuery.trim()) {
-                  setIsFocused(false);
-                  router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
-                }
+                executeDesktopSearch(searchQuery);
               }}
               className="relative flex items-center"
             >
@@ -485,130 +575,366 @@ export function MarketHeader() {
               )}
             </form>
 
-            {/* Autocomplete Suggestions Dropdown Overlay (Desktop Only) */}
-            {isFocused && searchQuery.trim().length > 0 && (
-              <div className="hidden md:block absolute top-full left-0 right-0 mt-1.5 bg-white border border-border/80 rounded-2xl shadow-xl overflow-hidden z-50 animate-in fade-in duration-150">
-                <div className="p-2 max-h-[380px] overflow-y-auto space-y-1 no-scrollbar">
-                  {suggestions.length > 0 ? (
-                    <>
-                      {/* Toko Terkait */}
-                      {suggestions.some((i: any) => i.suggestionType === "shop") && (
-                        <div>
-                          <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                            <Store className="w-3 h-3 text-[#00AA5B]" />
-                            <span>Toko Terkait</span>
+            {/* Autocomplete Suggestions Dropdown Overlay (Desktop Only — Feature Parity with Mobile) */}
+            {isFocused && (
+              <div className="hidden md:block absolute top-full left-0 right-0 mt-1.5 bg-white dark:bg-[#141414] border border-border/80 dark:border-neutral-800 rounded-2xl shadow-xl overflow-hidden z-50 animate-in fade-in duration-150">
+                <div className="max-h-[480px] overflow-y-auto no-scrollbar">
+                  {searchQuery.trim().length === 0 ? (
+                    <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
+                      {/* 1. Recent Searches */}
+                      {recentSearches.length > 0 && (
+                        <div className="p-3.5 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-extrabold text-slate-800 dark:text-neutral-100 flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-slate-400" />
+                              Terakhir Dicari
+                            </span>
+                            <button
+                              type="button"
+                              onClick={clearAllRecentSearches}
+                              className="text-[11px] font-semibold text-slate-400 hover:text-red-500 flex items-center gap-1 transition-colors"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              Hapus
+                            </button>
                           </div>
-                          {suggestions
-                            .filter((i: any) => i.suggestionType === "shop")
-                            .map((item: any, idx: number) => {
-                              const isMarketPoint = item.slug === "marketpoint" || item.id === "marketpoint" || item.id === "7eiFB7ievpRHlVbdq049z3AhtT73";
-                              const hasVerified = Boolean(item.isVerified || item.isOfficial || isMarketPoint);
-                              const hasOfficial = Boolean(item.isOfficial || isMarketPoint);
-                              const rAvg = Number(item.ratingAvg) || (isMarketPoint || hasOfficial ? 5.0 : 0);
-                              const rCount = Number(item.totalReviews) || (isMarketPoint || hasOfficial ? 2 : 0);
-
-                              return (
-                                <Link
-                                  key={`shop-${item.id}-${idx}`}
-                                  href={`/${item.slug}`}
-                                  onClick={() => setIsFocused(false)}
-                                  className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl hover:bg-muted/50 transition-colors group cursor-pointer"
+                          <div className="flex flex-wrap gap-1.5">
+                            {recentSearches.map((term) => (
+                              <div
+                                key={`desk-recent-${term}`}
+                                className="inline-flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full bg-slate-100 dark:bg-neutral-900 border border-slate-200/70 dark:border-neutral-800 text-xs font-medium text-slate-700 dark:text-neutral-200"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => executeDesktopSearch(term)}
+                                  className="hover:text-[#00AA5B] transition-colors"
                                 >
-                                  <div className="flex items-center gap-3 min-w-0">
-                                    <Avatar className="h-9 w-9 rounded-full border border-border/70 shrink-0">
-                                      {item.logo && <AvatarImage src={item.logo} alt={item.name} />}
-                                      <AvatarFallback className="bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold">
-                                        {item.name ? item.name.substring(0, 1) : "T"}
-                                      </AvatarFallback>
-                                    </Avatar>
-                                    <div className="flex flex-col min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-xs font-bold text-foreground group-hover:text-[#00AA5B] truncate">
-                                          {item.name}
+                                  {term}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => removeRecentSearch(term)}
+                                  aria-label={`Hapus ${term}`}
+                                  className="p-0.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 2. Trending / Popular Keywords */}
+                      <div className="p-3.5 space-y-2">
+                        <span className="text-[11px] font-extrabold text-slate-800 dark:text-neutral-100 flex items-center gap-1.5">
+                          <TrendingUp className="w-3.5 h-3.5 text-[#00AA5B]" />
+                          Pencarian Populer
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {TRENDING_KEYWORDS.map((kw) => (
+                            <button
+                              key={`desk-trend-${kw}`}
+                              type="button"
+                              onClick={() => executeDesktopSearch(kw)}
+                              className="px-3 py-1 rounded-full border border-slate-200/90 dark:border-neutral-800 bg-white dark:bg-[#1a1a1a] hover:border-[#00AA5B]/60 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/30 text-xs font-semibold text-slate-700 dark:text-neutral-200 transition-colors"
+                            >
+                              {kw}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* 3. Recommended / Sponsored Products Preview */}
+                      {allProducts.length > 0 && (
+                        <div className="p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-extrabold text-slate-800 dark:text-neutral-100 flex items-center gap-1.5">
+                              <ShoppingBag className="w-3.5 h-3.5 text-[#00AA5B]" />
+                              Rekomendasi Produk
+                            </span>
+                            <Link
+                              href="/search"
+                              onClick={() => setIsFocused(false)}
+                              className="text-[11px] font-bold text-[#00AA5B] hover:underline"
+                            >
+                              Lihat Semua
+                            </Link>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            {[...allProducts]
+                              .sort((a: any, b: any) => Number(Boolean(b.isSponsored)) - Number(Boolean(a.isSponsored)))
+                              .slice(0, 4)
+                              .map((item: any) => {
+                                const thumb = getProductThumbnail(item);
+                                const priceVal = Number(item.price || 0);
+                                return (
+                                  <Link
+                                    key={`rec-d-${item.id}`}
+                                    href={`/${item.shopSlug || "marketpoint"}/${item.slug || item.id}`}
+                                    onClick={() => setIsFocused(false)}
+                                    className="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200/80 dark:border-neutral-800 bg-white dark:bg-[#1a1a1a] hover:border-[#00AA5B]/50 hover:bg-emerald-50/20 dark:hover:bg-neutral-900 transition-colors group/rec"
+                                  >
+                                    <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-neutral-800 overflow-hidden shrink-0">
+                                      {thumb ? (
+                                        /* eslint-disable-next-line @next/next/no-img-element */
+                                        <img src={thumb} alt={item.title} className="w-full h-full object-cover" />
+                                      ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-slate-400">
+                                          <ShoppingBag className="w-4 h-4" />
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                      <p className="text-[11.5px] font-semibold text-slate-800 dark:text-neutral-100 group-hover/rec:text-[#00AA5B] line-clamp-1 leading-tight transition-colors">
+                                        {item.title}
+                                      </p>
+                                      <p className="text-[11px] font-extrabold text-[#00AA5B] tabular-nums leading-tight">
+                                        Rp{priceVal.toLocaleString("id-ID")}
+                                      </p>
+                                      {item.isSponsored ? (
+                                        <span className="inline-block text-[9.5px] font-semibold text-amber-600 dark:text-amber-400 leading-none">
+                                          Bersponsor
                                         </span>
-                                        {hasVerified && (
+                                      ) : (
+                                        <p className="text-[10px] text-slate-400 truncate leading-none">
+                                          {item.shopName || "MarketPointID"}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </Link>
+                                );
+                              })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
+                      {/* Direct Search Trigger Row */}
+                      <button
+                        type="button"
+                        onClick={() => executeDesktopSearch(searchQuery)}
+                        className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-neutral-900 transition-colors text-left"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-[#00AA5B] flex items-center justify-center shrink-0">
+                            <Search className="w-3.5 h-3.5" />
+                          </div>
+                          <span className="text-xs text-slate-600 dark:text-neutral-300 truncate">
+                            Cari <span className="font-bold text-slate-900 dark:text-white">&quot;{searchQuery.trim()}&quot;</span> di semua produk
+                          </span>
+                        </div>
+                        <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
+                      </button>
+
+                      {suggestions.length > 0 ? (
+                        <>
+                          {/* Saran Kata Kunci (Grouped for multi-seller comparison) */}
+                          {suggestions.some((i: any) => i.suggestionType === "keyword") && (
+                            <div className="p-2 space-y-0.5">
+                              <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                <TrendingUp className="w-3 h-3 text-[#00AA5B]" />
+                                <span>Saran Pencarian</span>
+                              </div>
+                              {suggestions
+                                .filter((i: any) => i.suggestionType === "keyword")
+                                .map((kwItem: any) => (
+                                  <button
+                                    key={`desk-${kwItem.id}`}
+                                    type="button"
+                                    onClick={() => executeDesktopSearch(kwItem.keyword)}
+                                    className="w-full px-2.5 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-neutral-900 flex items-center justify-between gap-2 text-left transition-colors"
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                      <span className="text-xs font-medium text-slate-800 dark:text-neutral-100 truncate">
+                                        {renderHighlightedText(kwItem.keyword, searchQuery)}
+                                      </span>
+                                    </div>
+                                    <span className="text-[10.5px] font-semibold text-slate-400 shrink-0 whitespace-nowrap">
+                                      {kwItem.shopCount > 1
+                                        ? `${kwItem.shopCount} toko · mulai Rp${kwItem.minPrice.toLocaleString("id-ID")}`
+                                        : kwItem.minPrice > 0
+                                        ? `Rp${kwItem.minPrice.toLocaleString("id-ID")}`
+                                        : ""}
+                                    </span>
+                                  </button>
+                                ))}
+                            </div>
+                          )}
+
+                          {/* Toko Terkait */}
+                          {suggestions.some((i: any) => i.suggestionType === "shop") && (
+                            <div className="p-2 space-y-0.5">
+                              <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                <Store className="w-3 h-3 text-[#00AA5B]" />
+                                <span>Toko Terkait</span>
+                              </div>
+                              {suggestions
+                                .filter((i: any) => i.suggestionType === "shop")
+                                .map((item: any, idx: number) => {
+                                  const isMarketPoint = item.slug === "marketpoint" || item.id === "marketpoint" || item.id === "7eiFB7ievpRHlVbdq049z3AhtT73";
+                                  const hasVerified = Boolean(item.isVerified || item.isOfficial || isMarketPoint);
+                                  const hasOfficial = Boolean(item.isOfficial || isMarketPoint);
+                                  const rAvg = Number(item.ratingAvg) || (isMarketPoint || hasOfficial ? 5.0 : 0);
+                                  const rCount = Number(item.totalReviews) || (isMarketPoint || hasOfficial ? 2 : 0);
+
+                                  return (
+                                    <Link
+                                      key={`shop-${item.id}-${idx}`}
+                                      href={`/${item.slug}`}
+                                      onClick={() => {
+                                        saveRecentSearch(searchQuery);
+                                        setIsFocused(false);
+                                      }}
+                                      className="flex items-center justify-between gap-3 px-2.5 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-neutral-900 transition-colors group/shop cursor-pointer"
+                                    >
+                                      <div className="flex items-center gap-2.5 min-w-0">
+                                        <Avatar className="h-9 w-9 rounded-full border border-slate-200/80 dark:border-neutral-800 shrink-0">
+                                          {(item.logoUrl || item.logo) && <AvatarImage src={item.logoUrl || item.logo} alt={item.name} />}
+                                          <AvatarFallback className="bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold">
+                                            {item.name ? item.name.substring(0, 1) : "T"}
+                                          </AvatarFallback>
+                                        </Avatar>
+                                        <div className="flex flex-col min-w-0">
+                                          <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="text-xs font-bold text-foreground group-hover/shop:text-[#00AA5B] truncate">
+                                              {renderHighlightedText(item.name || "", searchQuery)}
+                                            </span>
+                                            {hasVerified && (
+                                              /* eslint-disable-next-line @next/next/no-img-element */
+                                              <img src="/assets/badge/verified.png?v=3" alt="Verified Store" className="w-3.5 h-3.5 object-contain shrink-0" title="Verified Store" />
+                                            )}
+                                            {hasOfficial && (
+                                              /* eslint-disable-next-line @next/next/no-img-element */
+                                              <img src="/assets/badge/officials.png" alt="Official Store" className="w-3.5 h-3.5 object-contain shrink-0" title="Official Store" />
+                                            )}
+                                            {item.isSponsoredShop && (
+                                              <span className="px-1.5 py-[2px] rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9px] font-bold leading-none shrink-0">
+                                                Bersponsor
+                                              </span>
+                                            )}
+                                          </div>
+                                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground mt-0.5">
+                                            <span className="truncate max-w-[140px]">
+                                              {(() => {
+                                                const raw = item.city || item.location;
+                                                if (typeof raw === "string" && raw.trim() && raw.trim() !== "[object Object]") return raw.trim();
+                                                if (raw && typeof raw === "object") return raw.city || raw.province || "Indonesia";
+                                                return "Indonesia";
+                                              })()}
+                                            </span>
+                                            <span className="opacity-40">•</span>
+                                            <div className="flex items-center gap-0.5 text-[#FFC400]">
+                                              <Star className={cn("w-3 h-3", rAvg > 0 ? "fill-[#FFC400]" : "text-slate-300 fill-slate-200")} />
+                                              <span className="text-foreground font-bold text-[11px]">
+                                                {rAvg > 0 ? rAvg.toFixed(1) : "Baru"}
+                                              </span>
+                                              {rCount > 0 && (
+                                                <span className="text-muted-foreground text-[10px] font-normal">
+                                                  ({rCount})
+                                                </span>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-[10.5px] font-bold text-[#00AA5B] shrink-0">
+                                        Kunjungi
+                                      </span>
+                                    </Link>
+                                  );
+                                })}
+                            </div>
+                          )}
+
+                          {/* Produk Terkait */}
+                          {suggestions.some((i: any) => i.suggestionType === "product") && (
+                            <div className="p-2 space-y-0.5">
+                              <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                                <ShoppingBag className="w-3 h-3 text-[#00AA5B]" />
+                                <span>Produk Terkait</span>
+                              </div>
+                              {suggestions
+                                .filter((i: any) => i.suggestionType === "product")
+                                .map((item: any, idx: number) => {
+                                  const thumb = getProductThumbnail(item);
+                                  const priceVal = Number(item.price || 0);
+                                  const soldVal = Number(item.salesCount ?? item.soldCount ?? 0);
+                                  return (
+                                    <Link
+                                      key={`prod-${item.id}-${idx}`}
+                                      href={`/${item.shopSlug || "marketpoint"}/${item.slug || item.id}`}
+                                      onClick={() => {
+                                        saveRecentSearch(searchQuery);
+                                        setIsFocused(false);
+                                      }}
+                                      className="flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-neutral-900 transition-colors group/prod cursor-pointer"
+                                    >
+                                      <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-neutral-800 border border-slate-200/70 dark:border-neutral-800 flex items-center justify-center shrink-0 overflow-hidden">
+                                        {thumb ? (
                                           /* eslint-disable-next-line @next/next/no-img-element */
-                                          <img src="/assets/badge/verified.png?v=3" alt="Verified Store" className="w-3.5 h-3.5 object-contain shrink-0" title="Verified Store" />
-                                        )}
-                                        {hasOfficial && (
-                                          /* eslint-disable-next-line @next/next/no-img-element */
-                                          <img src="/assets/badge/officials.png" alt="Official Store" className="w-3.5 h-3.5 object-contain shrink-0" title="Official Store" />
+                                          <img
+                                            src={thumb}
+                                            alt={item.title}
+                                            className="w-full h-full object-cover"
+                                            onError={(e) => {
+                                              (e.currentTarget as HTMLImageElement).style.display = "none";
+                                            }}
+                                          />
+                                        ) : (
+                                          <Search className="w-3.5 h-3.5 text-muted-foreground" />
                                         )}
                                       </div>
-                                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground mt-0.5">
-                                        <span className="truncate max-w-[130px]">{item.city || "Jakarta Pusat"}</span>
-                                        <span className="opacity-40">•</span>
-                                        <div className="flex items-center gap-1 text-[#FFC400]">
-                                          <Star className={cn("w-3 h-3", rAvg > 0 ? "fill-[#FFC400]" : "text-slate-300 fill-slate-200")} />
-                                          <span className="text-foreground font-bold text-[11px]">
-                                            {rAvg > 0 ? rAvg.toFixed(1) : "Baru"}
+                                      <div className="min-w-0 flex-1 space-y-0.5">
+                                        <p className="text-xs font-semibold text-foreground group-hover/prod:text-[#00AA5B] line-clamp-1 leading-snug transition-colors">
+                                          {renderHighlightedText(item.title || "", searchQuery)}
+                                        </p>
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-xs font-extrabold text-[#00AA5B] tabular-nums leading-none">
+                                            Rp{priceVal.toLocaleString("id-ID")}
                                           </span>
-                                          {rCount > 0 && (
-                                            <span className="text-muted-foreground text-[10px] font-normal">
-                                              ({rCount})
+                                          {item.isSponsored && (
+                                            <span className="px-1.5 py-[2px] rounded bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[9px] font-bold leading-none">
+                                              Bersponsor
                                             </span>
                                           )}
                                         </div>
+                                        <div className="flex items-center gap-1.5 text-[10.5px] text-slate-400 leading-none">
+                                          <span className="truncate max-w-[160px]">{item.shopName || "Toko Seller"}</span>
+                                          {soldVal > 0 && (
+                                            <>
+                                              <span className="opacity-40">•</span>
+                                              <span>{soldVal} terjual</span>
+                                            </>
+                                          )}
+                                        </div>
                                       </div>
-                                    </div>
-                                  </div>
-                                  <span className="text-[11px] font-semibold text-[#00AA5B] opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                                    Kunjungi
-                                  </span>
-                                </Link>
-                              );
-                            })}
-                        </div>
-                      )}
-
-                      {/* Produk Terkait */}
-                      {suggestions.some((i: any) => i.suggestionType === "product") && (
-                        <div>
-                          {suggestions.some((i: any) => i.suggestionType === "shop") && (
-                            <div className="my-1 border-t border-border/50" />
+                                      <ChevronRight className="w-4 h-4 text-slate-300 dark:text-neutral-600 shrink-0" />
+                                    </Link>
+                                  );
+                                })}
+                            </div>
                           )}
-                          <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                            <ShoppingBag className="w-3 h-3 text-[#00AA5B]" />
-                            <span>Produk Terkait</span>
+
+                          {/* Bottom See All Results CTA */}
+                          <div className="p-2.5 bg-slate-50/70 dark:bg-neutral-900/50">
+                            <button
+                              type="button"
+                              onClick={() => executeDesktopSearch(searchQuery)}
+                              className="w-full py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/70 text-xs font-bold text-[#00AA5B] flex items-center justify-center gap-1.5 transition-colors"
+                            >
+                              <span>Lihat semua hasil untuk &quot;{searchQuery.trim()}&quot;</span>
+                              <ArrowUpRight className="w-3.5 h-3.5" />
+                            </button>
                           </div>
-                          {suggestions
-                            .filter((i: any) => i.suggestionType === "product")
-                            .map((item: any, idx: number) => {
-                              const thumb = getProductThumbnail(item);
-                              return (
-                                <Link
-                                  key={`prod-${item.id}-${idx}`}
-                                  href={`/${item.shopSlug || 'marketpoint'}/${item.slug || item.id}`}
-                                  onClick={() => setIsFocused(false)}
-                                  className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-muted/50 transition-colors group cursor-pointer"
-                                >
-                                  <div className="w-8 h-8 rounded-lg bg-muted/50 border border-border/50 flex items-center justify-center shrink-0 overflow-hidden">
-                                    {thumb ? (
-                                      /* eslint-disable-next-line @next/next/no-img-element */
-                                      <img
-                                        src={thumb}
-                                        alt={item.title}
-                                        className="w-full h-full object-cover"
-                                        onError={(e) => {
-                                          (e.currentTarget as HTMLImageElement).style.display = "none";
-                                        }}
-                                      />
-                                    ) : (
-                                      <Search className="w-3.5 h-3.5 text-muted-foreground group-hover:text-[#00AA5B]" />
-                                    )}
-                                  </div>
-                                  <span className="text-xs font-medium text-foreground truncate group-hover:text-[#00AA5B]">
-                                    {item.title}
-                                  </span>
-                                </Link>
-                              );
-                            })}
+                        </>
+                      ) : (
+                        <div className="p-5 text-center text-xs text-muted-foreground">
+                          Tidak ada saran langsung untuk &quot;<span className="font-bold text-foreground">{searchQuery}</span>&quot;. Tekan <span className="font-bold text-[#00AA5B]">Enter</span> untuk tetap mencari.
                         </div>
                       )}
-                    </>
-                  ) : (
-                    <div className="p-4 text-center text-xs text-muted-foreground">
-                      Tidak ada hasil rekomendasi untuk &quot;<span className="font-bold text-foreground">{searchQuery}</span>&quot;. Tekan <span className="font-bold text-[#00AA5B]">Enter</span> untuk cari.
                     </div>
                   )}
                 </div>
@@ -623,183 +949,419 @@ export function MarketHeader() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (searchQuery.trim()) {
-                    setIsMobileOverlayOpen(false);
-                    router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
-                  }
+                  executeMobileSearch(searchQuery);
                 }}
-                className="p-3 sm:p-4 border-b border-border flex items-center gap-2.5 bg-white"
+                className="px-3 py-2.5 border-b border-slate-200/80 dark:border-neutral-800 flex items-center gap-2 bg-white dark:bg-[#0A0A0A] shrink-0"
               >
                 <button
                   type="button"
                   onClick={() => setIsMobileOverlayOpen(false)}
-                  className="p-1 rounded-full hover:bg-muted text-foreground transition-colors shrink-0"
+                  aria-label="Tutup pencarian"
+                  className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-neutral-800 text-slate-700 dark:text-neutral-200 transition-colors shrink-0"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
 
-                {/* Mobile Input Container matching Image 1 */}
-                <div className="flex-1 flex items-center gap-2 border border-border focus-within:border-[#00AA5B] rounded-full px-3.5 py-1.5 bg-white transition-all">
-                  <Search className="w-4 h-4 text-muted-foreground/80 shrink-0" />
-                  <div className="relative flex-1 flex items-center min-w-0">
+                {/* Sleek Mobile Search Input Pill */}
+                <div className="flex-1 flex items-center gap-2 h-10 border border-slate-200 dark:border-neutral-700 focus-within:border-[#00AA5B] focus-within:bg-white dark:focus-within:bg-[#141414] rounded-full pl-3.5 pr-1.5 bg-slate-100/80 dark:bg-neutral-900 transition-all">
+                  <Search className="w-4 h-4 text-slate-400 shrink-0" />
+                  <div className="relative flex-1 flex items-center min-w-0 h-full">
                     <input
                       autoFocus
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       aria-label="Cari di MarketPointID"
-                      className="w-full bg-transparent text-xs font-medium text-foreground focus:outline-none"
+                      className="w-full h-full bg-transparent text-[13px] font-medium text-slate-900 dark:text-white focus:outline-none"
                     />
                     <AnimatedSearchPlaceholder
                       visible={!searchQuery}
                       showCursor={false}
-                      className="absolute inset-0 text-muted-foreground/60"
+                      className="absolute inset-0 text-slate-400"
                     />
                   </div>
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery("")}
-                      className="text-muted-foreground/60 hover:text-foreground shrink-0"
+                      aria-label="Hapus kata kunci"
+                      className="p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-neutral-200 shrink-0"
                     >
-                      <XCircle className="w-4 h-4 fill-muted-foreground/30 text-white" />
+                      <XCircle className="w-4 h-4 fill-slate-300 dark:fill-neutral-700 text-white dark:text-neutral-900" />
                     </button>
                   )}
                   <button
                     type="submit"
-                    className="text-xs font-bold text-foreground pl-1 hover:text-[#00AA5B] transition-colors shrink-0"
+                    className="h-8 px-3.5 rounded-full bg-[#00AA5B] hover:bg-[#00944F] text-white text-xs font-bold transition-colors shrink-0"
                   >
                     Cari
                   </button>
                 </div>
               </form>
 
-              {/* Mobile Overlay Suggestions / Empty State Body */}
-              <div className="flex-1 overflow-y-auto bg-white p-4">
+              {/* Mobile Overlay Body */}
+              <div className="flex-1 overflow-y-auto bg-white dark:bg-[#0A0A0A] pb-8">
                 {searchQuery.trim().length === 0 ? (
-                  <div className="text-xs font-medium text-muted-foreground/80">
-                    Ketik nama produk untuk mulai mencari...
-                  </div>
-                ) : suggestions.length > 0 ? (
-                  <div className="space-y-3">
-                    {/* Mobile Toko Terkait */}
-                    {suggestions.some((i: any) => i.suggestionType === "shop") && (
-                      <div>
-                        <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                          <Store className="w-3 h-3 text-[#00AA5B]" />
-                          <span>Toko Terkait</span>
+                  <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
+                    {/* 1. Recent Searches */}
+                    {recentSearches.length > 0 && (
+                      <div className="p-4 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-extrabold text-slate-800 dark:text-neutral-100 flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-slate-400" />
+                            Terakhir Dicari
+                          </span>
+                          <button
+                            type="button"
+                            onClick={clearAllRecentSearches}
+                            className="text-[11px] font-semibold text-slate-400 hover:text-red-500 flex items-center gap-1 transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            Hapus
+                          </button>
                         </div>
-                        {suggestions
-                          .filter((i: any) => i.suggestionType === "shop")
-                          .map((item: any, idx: number) => {
-                            const isMarketPoint = item.slug === "marketpoint" || item.id === "marketpoint" || item.id === "7eiFB7ievpRHlVbdq049z3AhtT73";
-                            const hasVerified = Boolean(item.isVerified || item.isOfficial || isMarketPoint);
-                            const hasOfficial = Boolean(item.isOfficial || isMarketPoint);
-                            const rAvg = Number(item.ratingAvg) || (isMarketPoint || hasOfficial ? 5.0 : 0);
-                            const rCount = Number(item.totalReviews) || (isMarketPoint || hasOfficial ? 2 : 0);
-
-                            return (
-                              <Link
-                                key={`mobile-shop-${item.id}-${idx}`}
-                                href={`/${item.slug}`}
-                                onClick={() => setIsMobileOverlayOpen(false)}
-                                className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl hover:bg-muted/50 transition-colors group cursor-pointer"
+                        <div className="flex flex-wrap gap-1.5">
+                          {recentSearches.map((term) => (
+                            <div
+                              key={term}
+                              className="inline-flex items-center gap-1 pl-3 pr-1.5 py-1.5 rounded-full bg-slate-100 dark:bg-neutral-900 border border-slate-200/70 dark:border-neutral-800 text-xs font-medium text-slate-700 dark:text-neutral-200"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => executeMobileSearch(term)}
+                                className="hover:text-[#00AA5B] transition-colors"
                               >
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <Avatar className="h-9 w-9 rounded-full border border-border/70 shrink-0">
-                                    {item.logo && <AvatarImage src={item.logo} alt={item.name} />}
-                                    <AvatarFallback className="bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold">
-                                      {item.name ? item.name.substring(0, 1) : "T"}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                  <div className="flex flex-col min-w-0">
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      <span className="text-xs font-bold text-foreground group-hover:text-[#00AA5B] truncate">
-                                        {item.name}
-                                      </span>
-                                      {hasVerified && (
-                                        /* eslint-disable-next-line @next/next/no-img-element */
-                                        <img src="/assets/badge/verified.png?v=3" alt="Verified Store" className="w-3.5 h-3.5 object-contain shrink-0" />
-                                      )}
-                                      {hasOfficial && (
-                                        /* eslint-disable-next-line @next/next/no-img-element */
-                                        <img src="/assets/badge/officials.png" alt="Official Store" className="w-3.5 h-3.5 object-contain shrink-0" />
-                                      )}
-                                    </div>
-                                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground mt-0.5">
-                                      <span className="truncate max-w-[130px]">{item.city || "Jakarta Pusat"}</span>
-                                      <span className="opacity-40">•</span>
-                                      <div className="flex items-center gap-1 text-[#FFC400]">
-                                        <Star className={cn("w-3 h-3", rAvg > 0 ? "fill-[#FFC400]" : "text-slate-300 fill-slate-200")} />
-                                        <span className="text-foreground font-bold text-[11px]">
-                                          {rAvg > 0 ? rAvg.toFixed(1) : "Baru"}
-                                        </span>
-                                        {rCount > 0 && (
-                                          <span className="text-muted-foreground text-[10px] font-normal">
-                                            ({rCount})
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                                <span className="text-[11px] font-semibold text-[#00AA5B] shrink-0">
-                                  Kunjungi
-                                </span>
-                              </Link>
-                            );
-                          })}
+                                {term}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeRecentSearch(term)}
+                                aria-label={`Hapus ${term}`}
+                                className="p-0.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
 
-                    {/* Mobile Produk Terkait */}
-                    {suggestions.some((i: any) => i.suggestionType === "product") && (
-                      <div>
-                        {suggestions.some((i: any) => i.suggestionType === "shop") && (
-                          <div className="my-1 border-t border-border/50" />
-                        )}
-                        <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                          <ShoppingBag className="w-3 h-3 text-[#00AA5B]" />
-                          <span>Produk Terkait</span>
+                    {/* 2. Trending / Popular Keywords */}
+                    <div className="p-4 space-y-2.5">
+                      <span className="text-xs font-extrabold text-slate-800 dark:text-neutral-100 flex items-center gap-1.5">
+                        <TrendingUp className="w-3.5 h-3.5 text-[#00AA5B]" />
+                        Pencarian Populer
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {TRENDING_KEYWORDS.map((kw) => (
+                          <button
+                            key={kw}
+                            type="button"
+                            onClick={() => executeMobileSearch(kw)}
+                            className="px-3 py-1.5 rounded-full border border-slate-200/90 dark:border-neutral-800 bg-white dark:bg-[#141414] hover:border-[#00AA5B]/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 text-xs font-semibold text-slate-700 dark:text-neutral-200 transition-colors active:scale-95"
+                          >
+                            {kw}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 3. Recommended / Sponsored Products Preview */}
+                    {allProducts.length > 0 && (
+                      <div className="p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-extrabold text-slate-800 dark:text-neutral-100 flex items-center gap-1.5">
+                            <ShoppingBag className="w-3.5 h-3.5 text-[#00AA5B]" />
+                            Rekomendasi Produk
+                          </span>
+                          <Link
+                            href="/search"
+                            onClick={() => setIsMobileOverlayOpen(false)}
+                            className="text-[11px] font-bold text-[#00AA5B]"
+                          >
+                            Lihat Semua
+                          </Link>
                         </div>
-                        {suggestions
-                          .filter((i: any) => i.suggestionType === "product")
-                          .map((item: any, idx: number) => {
-                            const thumb = getProductThumbnail(item);
-                            return (
-                              <Link
-                                key={`mobile-prod-${item.id}-${idx}`}
-                                href={`/${item.shopSlug || 'marketpoint'}/${item.slug || item.id}`}
-                                onClick={() => setIsMobileOverlayOpen(false)}
-                                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-muted/50 transition-colors group cursor-pointer"
-                              >
-                                <div className="w-8 h-8 rounded-lg bg-muted/50 border border-border/50 flex items-center justify-center shrink-0 overflow-hidden">
-                                  {thumb ? (
-                                    /* eslint-disable-next-line @next/next/no-img-element */
-                                    <img
-                                      src={thumb}
-                                      alt={item.title}
-                                      className="w-full h-full object-cover"
-                                      onError={(e) => {
-                                        (e.currentTarget as HTMLImageElement).style.display = "none";
-                                      }}
-                                    />
-                                  ) : (
-                                    <Search className="w-3.5 h-3.5 text-muted-foreground group-hover:text-[#00AA5B]" />
-                                  )}
-                                </div>
-                                <span className="text-xs font-medium text-foreground truncate group-hover:text-[#00AA5B]">
-                                  {item.title}
-                                </span>
-                              </Link>
-                            );
-                          })}
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {[...allProducts]
+                            .sort((a: any, b: any) => Number(Boolean(b.isSponsored)) - Number(Boolean(a.isSponsored)))
+                            .slice(0, 4)
+                            .map((item: any) => {
+                              const thumb = getProductThumbnail(item);
+                              const priceVal = Number(item.price || 0);
+                              return (
+                                <Link
+                                  key={`rec-m-${item.id}`}
+                                  href={`/${item.shopSlug || "marketpoint"}/${item.slug || item.id}`}
+                                  onClick={() => setIsMobileOverlayOpen(false)}
+                                  className="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200/80 dark:border-neutral-800 bg-white dark:bg-[#141414] active:scale-[0.98] transition-transform"
+                                >
+                                  <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-neutral-800 overflow-hidden shrink-0">
+                                    {thumb ? (
+                                      /* eslint-disable-next-line @next/next/no-img-element */
+                                      <img src={thumb} alt={item.title} className="w-full h-full object-cover" />
+                                    ) : (
+                                      <div className="w-full h-full flex items-center justify-center text-slate-400">
+                                        <ShoppingBag className="w-4 h-4" />
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                    <p className="text-[11px] font-semibold text-slate-800 dark:text-neutral-100 line-clamp-1 leading-tight">
+                                      {item.title}
+                                    </p>
+                                    <p className="text-[11px] font-extrabold text-[#00AA5B] tabular-nums leading-tight">
+                                      Rp{priceVal.toLocaleString("id-ID")}
+                                    </p>
+                                    {item.isSponsored ? (
+                                      <span className="inline-block text-[9px] font-semibold text-slate-400 leading-none">
+                                        Bersponsor
+                                      </span>
+                                    ) : (
+                                      <p className="text-[9.5px] text-slate-400 truncate leading-none">
+                                        {item.shopName || "MarketPointID"}
+                                      </p>
+                                    )}
+                                  </div>
+                                </Link>
+                              );
+                            })}
+                        </div>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="p-4 text-center text-xs text-muted-foreground">
-                    Tidak ada hasil rekomendasi untuk &quot;<span className="font-bold text-foreground">{searchQuery}</span>&quot;. Tekan <span className="font-bold text-[#00AA5B]">Cari</span> untuk cari.
+                  <div className="divide-y divide-slate-100 dark:divide-neutral-800/80">
+                    {/* Direct Search Trigger Row */}
+                    <button
+                      type="button"
+                      onClick={() => executeMobileSearch(searchQuery)}
+                      className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-neutral-900 transition-colors text-left"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-[#00AA5B] flex items-center justify-center shrink-0">
+                          <Search className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-xs text-slate-600 dark:text-neutral-300 truncate">
+                          Cari <span className="font-bold text-slate-900 dark:text-white">&quot;{searchQuery.trim()}&quot;</span> di semua produk
+                        </span>
+                      </div>
+                      <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
+
+                    {suggestions.length > 0 ? (
+                      <>
+                        {/* Mobile Saran Kata Kunci (Grouped for multi-seller comparison) */}
+                        {suggestions.some((i: any) => i.suggestionType === "keyword") && (
+                          <div className="py-2 px-3 space-y-0.5">
+                            <div className="px-1.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                              <TrendingUp className="w-3 h-3 text-[#00AA5B]" />
+                              <span>Saran Pencarian</span>
+                            </div>
+                            {suggestions
+                              .filter((i: any) => i.suggestionType === "keyword")
+                              .map((kwItem: any) => (
+                                <button
+                                  key={kwItem.id}
+                                  type="button"
+                                  onClick={() => executeMobileSearch(kwItem.keyword)}
+                                  className="w-full px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-neutral-900 flex items-center justify-between gap-2 text-left transition-colors"
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    <span className="text-xs font-medium text-slate-800 dark:text-neutral-100 truncate">
+                                      {renderHighlightedText(kwItem.keyword, searchQuery)}
+                                    </span>
+                                  </div>
+                                  <span className="text-[10px] font-semibold text-slate-400 shrink-0 whitespace-nowrap">
+                                    {kwItem.shopCount > 1
+                                      ? `${kwItem.shopCount} toko · mulai Rp${kwItem.minPrice.toLocaleString("id-ID")}`
+                                      : kwItem.minPrice > 0
+                                      ? `Rp${kwItem.minPrice.toLocaleString("id-ID")}`
+                                      : ""}
+                                  </span>
+                                </button>
+                              ))}
+                          </div>
+                        )}
+
+                        {/* Mobile Toko Terkait */}
+                        {suggestions.some((i: any) => i.suggestionType === "shop") && (
+                          <div className="py-2.5 px-3 space-y-1">
+                            <div className="px-1.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                              <Store className="w-3 h-3 text-[#00AA5B]" />
+                              <span>Toko Terkait</span>
+                            </div>
+                            {suggestions
+                              .filter((i: any) => i.suggestionType === "shop")
+                              .map((item: any, idx: number) => {
+                                const isMarketPoint = item.slug === "marketpoint" || item.id === "marketpoint" || item.id === "7eiFB7ievpRHlVbdq049z3AhtT73";
+                                const hasVerified = Boolean(item.isVerified || item.isOfficial || isMarketPoint);
+                                const hasOfficial = Boolean(item.isOfficial || isMarketPoint);
+                                const rAvg = Number(item.ratingAvg) || (isMarketPoint || hasOfficial ? 5.0 : 0);
+                                const rCount = Number(item.totalReviews) || (isMarketPoint || hasOfficial ? 2 : 0);
+
+                                return (
+                                  <Link
+                                    key={`mobile-shop-${item.id}-${idx}`}
+                                    href={`/${item.slug}`}
+                                    onClick={() => {
+                                      saveRecentSearch(searchQuery);
+                                      setIsMobileOverlayOpen(false);
+                                    }}
+                                    className="flex items-center justify-between gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-neutral-900 transition-colors group"
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <Avatar className="h-10 w-10 rounded-full border border-slate-200/80 dark:border-neutral-800 shrink-0">
+                                        {(item.logoUrl || item.logo) && <AvatarImage src={item.logoUrl || item.logo} alt={item.name} />}
+                                        <AvatarFallback className="bg-[#00AA5B]/10 text-[#00AA5B] text-xs font-bold">
+                                          {item.name ? item.name.substring(0, 1) : "T"}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <div className="flex flex-col min-w-0">
+                                        <div className="flex items-center gap-1 flex-wrap">
+                                          <span className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-[#00AA5B] truncate">
+                                            {renderHighlightedText(item.name || "", searchQuery)}
+                                          </span>
+                                          {hasVerified && (
+                                            /* eslint-disable-next-line @next/next/no-img-element */
+                                            <img src="/assets/badge/verified.png?v=3" alt="Verified Store" className="w-3.5 h-3.5 object-contain shrink-0" />
+                                          )}
+                                          {hasOfficial && (
+                                            /* eslint-disable-next-line @next/next/no-img-element */
+                                            <img src="/assets/badge/officials.png" alt="Official Store" className="w-3.5 h-3.5 object-contain shrink-0" />
+                                          )}
+                                          {item.isSponsoredShop && (
+                                            <span className="px-1.5 py-[2px] rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9px] font-bold leading-none shrink-0">
+                                              Bersponsor
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 mt-0.5">
+                                          <span className="truncate max-w-[120px]">
+                                            {(() => {
+                                              const raw = item.city || item.location;
+                                              if (typeof raw === "string" && raw.trim() && raw.trim() !== "[object Object]") return raw.trim();
+                                              if (raw && typeof raw === "object") return raw.city || raw.province || "Indonesia";
+                                              return "Indonesia";
+                                            })()}
+                                          </span>
+                                          <span className="opacity-40">•</span>
+                                          <div className="flex items-center gap-0.5 text-[#FFC400]">
+                                            <Star className={cn("w-3 h-3", rAvg > 0 ? "fill-[#FFC400]" : "text-slate-300 fill-slate-200")} />
+                                            <span className="text-slate-700 dark:text-neutral-200 font-bold text-[11px]">
+                                              {rAvg > 0 ? rAvg.toFixed(1) : "Baru"}
+                                            </span>
+                                            {rCount > 0 && (
+                                              <span className="text-slate-400 text-[10px] font-normal">({rCount})</span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-[10.5px] font-bold text-[#00AA5B] shrink-0">
+                                      Kunjungi
+                                    </span>
+                                  </Link>
+                                );
+                              })}
+                          </div>
+                        )}
+
+                        {/* Mobile Produk Terkait (Rich Rows: Thumbnail, Highlighted Title, Price, Shop, Sold) */}
+                        {suggestions.some((i: any) => i.suggestionType === "product") && (
+                          <div className="py-2.5 px-3 space-y-1">
+                            <div className="px-1.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                              <ShoppingBag className="w-3 h-3 text-[#00AA5B]" />
+                              <span>Produk Terkait</span>
+                            </div>
+                            {suggestions
+                              .filter((i: any) => i.suggestionType === "product")
+                              .map((item: any, idx: number) => {
+                                const thumb = getProductThumbnail(item);
+                                const priceVal = Number(item.price || 0);
+                                const soldVal = Number(item.salesCount ?? item.soldCount ?? 0);
+                                return (
+                                  <Link
+                                    key={`mobile-prod-${item.id}-${idx}`}
+                                    href={`/${item.shopSlug || "marketpoint"}/${item.slug || item.id}`}
+                                    onClick={() => {
+                                      saveRecentSearch(searchQuery);
+                                      setIsMobileOverlayOpen(false);
+                                    }}
+                                    className="flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-neutral-900 transition-colors group"
+                                  >
+                                    <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-neutral-800 border border-slate-200/70 dark:border-neutral-800 flex items-center justify-center shrink-0 overflow-hidden">
+                                      {thumb ? (
+                                        /* eslint-disable-next-line @next/next/no-img-element */
+                                        <img
+                                          src={thumb}
+                                          alt={item.title}
+                                          className="w-full h-full object-cover"
+                                          onError={(e) => {
+                                            (e.currentTarget as HTMLImageElement).style.display = "none";
+                                          }}
+                                        />
+                                      ) : (
+                                        <Search className="w-4 h-4 text-slate-400" />
+                                      )}
+                                    </div>
+                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                      <p className="text-xs font-semibold text-slate-800 dark:text-neutral-100 line-clamp-1 leading-snug group-hover:text-[#00AA5B] transition-colors">
+                                        {renderHighlightedText(item.title || "", searchQuery)}
+                                      </p>
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="text-xs font-extrabold text-[#00AA5B] tabular-nums leading-none">
+                                          Rp{priceVal.toLocaleString("id-ID")}
+                                        </span>
+                                        {item.isSponsored && (
+                                          <span className="px-1.5 py-[2px] rounded bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[9px] font-bold leading-none">
+                                            Bersponsor
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="flex items-center gap-1.5 text-[10.5px] text-slate-400 leading-none">
+                                        <span className="truncate max-w-[130px]">{item.shopName || "Toko Seller"}</span>
+                                        {soldVal > 0 && (
+                                          <>
+                                            <span className="opacity-40">•</span>
+                                            <span>{soldVal} terjual</span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <ChevronRight className="w-4 h-4 text-slate-300 dark:text-neutral-600 shrink-0" />
+                                  </Link>
+                                );
+                              })}
+                          </div>
+                        )}
+
+                        {/* Bottom See All Results CTA */}
+                        <div className="p-3">
+                          <button
+                            type="button"
+                            onClick={() => executeMobileSearch(searchQuery)}
+                            className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-neutral-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-xs font-bold text-slate-700 dark:text-neutral-200 hover:text-[#00AA5B] transition-colors"
+                          >
+                            Lihat semua hasil untuk &quot;{searchQuery.trim()}&quot;
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="p-8 text-center space-y-2">
+                        <div className="w-11 h-11 mx-auto rounded-2xl bg-slate-100 dark:bg-neutral-900 flex items-center justify-center text-slate-400">
+                          <Search className="w-5 h-5" />
+                        </div>
+                        <p className="text-xs font-semibold text-slate-700 dark:text-neutral-200">
+                          Belum ada rekomendasi instan untuk &quot;{searchQuery.trim()}&quot;
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          Tekan tombol <span className="font-bold text-[#00AA5B]">Cari</span> untuk mencari di seluruh katalog.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

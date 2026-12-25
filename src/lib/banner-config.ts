@@ -18,9 +18,15 @@ export const DESKTOP_BANNER_ITEMS = [
     requiresFlashSale: true,
   },
   {
+    id: "slide-sponsored",
+    label: "Produk Pilihan & Bersponsor",
+    description: "Hanya muncul otomatis jika sedang ada produk Bersponsor aktif.",
+    mascot: "/assets/mascot/pointing-you.png",
+  },
+  {
     id: "slide-official",
     label: "Official Store & Escrow",
-    description: "Banner ungu menampilkan produk dari toko Official / Verified.",
+    description: "Banner ungu khusus menampilkan produk dari toko Official Store.",
     mascot: "/assets/mascot/cool-shades-folded-sparkle.png",
   },
   {

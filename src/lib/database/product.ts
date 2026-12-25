@@ -578,11 +578,49 @@ export async function updateProduct(input: UpdateProductInput): Promise<DigitalP
 }
 
 /**
- * Get all active products across all shops for public market listing
+ * Count active products (for server-side pagination metadata)
  */
-export async function getAllActiveProducts(categoryId?: number, limit = 60): Promise<DigitalProduct[]> {
+export async function countActiveProducts(categoryId?: number, search?: string): Promise<number> {
   try {
     await ensureSchema();
+    let sql = `
+      SELECT COUNT(*)::int AS total
+      FROM products p
+      LEFT JOIN categories c ON p.category_id = c.id
+      WHERE p.status = 'ACTIVE'
+    `;
+    const params: any[] = [];
+
+    if (categoryId && !isNaN(Number(categoryId))) {
+      params.push(Number(categoryId));
+      sql += ` AND p.category_id = $${params.length}`;
+    }
+    if (search && search.trim()) {
+      params.push(`%${search.trim()}%`);
+      sql += ` AND (p.title ILIKE $${params.length} OR p.description ILIKE $${params.length} OR c.name ILIKE $${params.length})`;
+    }
+
+    const res = await query(sql, params);
+    return Number(res.rows?.[0]?.total || 0);
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Get active products across all shops with optional category, search, limit, and offset pagination
+ */
+export async function getAllActiveProducts(
+  categoryId?: number,
+  limit = 60,
+  offset = 0,
+  search?: string
+): Promise<DigitalProduct[]> {
+  try {
+    await ensureSchema();
+
+    const safeLimit = Math.min(120, Math.max(1, Number(limit) || 60));
+    const safeOffset = Math.max(0, Number(offset) || 0);
 
     const runQuery = async () => {
       let sql = `
@@ -606,7 +644,17 @@ export async function getAllActiveProducts(categoryId?: number, limit = 60): Pro
         sql += ` AND p.category_id = $${params.length}`;
       }
 
-      sql += ` ORDER BY p.created_at DESC LIMIT ${limit}`;
+      if (search && search.trim()) {
+        params.push(`%${search.trim()}%`);
+        sql += ` AND (p.title ILIKE $${params.length} OR p.description ILIKE $${params.length} OR c.name ILIKE $${params.length})`;
+      }
+
+      params.push(safeLimit);
+      const limitIdx = params.length;
+      params.push(safeOffset);
+      const offsetIdx = params.length;
+
+      sql += ` ORDER BY p.created_at DESC LIMIT $${limitIdx} OFFSET $${offsetIdx}`;
 
       const res = await query(sql, params);
       const products = res.rows;

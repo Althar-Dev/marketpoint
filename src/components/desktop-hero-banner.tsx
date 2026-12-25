@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Gamepad2, Smartphone, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrency } from "@/lib/locale-currency";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -29,6 +30,7 @@ interface DesktopHeroBannerProps {
   products?: BannerProduct[];
   flashSaleProducts?: BannerProduct[];
   enabledSlides?: Record<string, boolean>;
+  isLoading?: boolean;
 }
 
 interface MiniCardItem {
@@ -49,6 +51,7 @@ export function DesktopHeroBanner({
   products = [],
   flashSaleProducts = [],
   enabledSlides,
+  isLoading = false,
 }: DesktopHeroBannerProps) {
   // Infinite loop track: [cloneLast, ...slides, cloneFirst], real slides live at indices 1..slides.length
   const [trackIndex, setTrackIndex] = useState(1);
@@ -91,7 +94,7 @@ export function DesktopHeroBanner({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "click", campaignId: card.sponsoredCampaignId }),
       keepalive: true,
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   const slides = useMemo(() => {
@@ -102,10 +105,13 @@ export function DesktopHeroBanner({
 
     const flashCards: MiniCardItem[] = flashSaleProducts.slice(0, 3).map(mapToMiniCard);
 
-    const officialList = sortedBySponsored.filter((p) => p.shopIsOfficial || p.shopIsVerified);
-    const officialCards: MiniCardItem[] = (
-      officialList.length > 0 ? officialList.slice(0, 3) : sortedBySponsored.slice(0, 3)
-    ).map(mapToMiniCard);
+    // Strictly Sponsored products for the dedicated Sponsored banner slide
+    const sponsoredList = products.filter((p) => Boolean(p.isSponsored));
+    const sponsoredCards: MiniCardItem[] = sponsoredList.slice(0, 3).map(mapToMiniCard);
+
+    // Strictly Official Store only (distinct from Verified-only shops)
+    const officialList = sortedBySponsored.filter((p) => Boolean(p.shopIsOfficial));
+    const officialCards: MiniCardItem[] = officialList.slice(0, 3).map(mapToMiniCard);
 
     const topupCards: MiniCardItem[] = [
       {
@@ -163,6 +169,18 @@ export function DesktopHeroBanner({
         cards: flashCards,
       },
       {
+        id: "slide-sponsored",
+        title: "Produk Pilihan & Bersponsor",
+        subtitle: "Rekomendasi produk digital unggulan dari penjual pilihan di MarketPointID.",
+        ctaLabel: "Jelajahi Produk",
+        ctaHref: "/search",
+        ctaTextClass: "text-[#B45309]",
+        mascot: "/assets/mascot/pointing-you.png",
+        bgClass: "bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#F59E0B]",
+        glowClass: "bg-yellow-200/30",
+        cards: sponsoredCards,
+      },
+      {
         id: "slide-official",
         title: "Official Store & Garansi Escrow Aman",
         subtitle: "Transaksi produk digital original dilindungi sistem Escrow MarketPointID.",
@@ -194,6 +212,8 @@ export function DesktopHeroBanner({
       // Flash Sale slide ONLY appears on desktop and when there is at least 1 active Flash Sale product
       // (mobile already has its own dedicated MobileFlashSaleSection)
       if (s.id === "slide-flash" && (isMobile || flashSaleProducts.length === 0)) return false;
+      // Sponsored slide ONLY appears when there is at least 1 active Sponsored product
+      if (s.id === "slide-sponsored" && sponsoredCards.length === 0) return false;
       return true;
     });
   }, [products, flashSaleProducts, cheapestPrice, formatPrice, enabledSlides, isMobile]);
@@ -362,8 +382,8 @@ export function DesktopHeroBanner({
                       </Link>
                     </div>
 
-                    {/* Mobile / Tablet: Multi-Product Compact Strip */}
-                    {slide.cards.length > 0 && (
+                    {/* Mobile / Tablet: Multi-Product Compact Strip (or Skeleton while loading) */}
+                    {slide.cards.length > 0 ? (
                       <div className="flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar pt-1">
                         {slide.cards.slice(0, 3).map((card) => (
                           <Link
@@ -424,12 +444,27 @@ export function DesktopHeroBanner({
                           </Link>
                         ))}
                       </div>
-                    )}
+                    ) : isLoading && slide.id !== "slide-topup" ? (
+                      <div className="flex lg:hidden items-center gap-2 overflow-hidden pt-1">
+                        {[1, 2].map((i) => (
+                          <div
+                            key={`mob-skel-${i}`}
+                            className="h-[64px] w-[158px] sm:w-[178px] rounded-xl bg-white/95 dark:bg-[#141414] shadow-sm flex items-stretch overflow-hidden shrink-0"
+                          >
+                            <Skeleton className="w-[64px] h-full rounded-none shrink-0" />
+                            <div className="flex-1 p-2 flex flex-col justify-center gap-1.5">
+                              <Skeleton className="h-2.5 w-4/5 rounded" />
+                              <Skeleton className="h-3 w-3/5 rounded" />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
 
-                {/* Right: 3 Clickable Live Product Cards (Horizontal for Top Up, Vertical for Products) */}
-                {slide.cards.length > 0 && (
+                {/* Right: 3 Clickable Live Product Cards (Horizontal for Top Up, Vertical for Products, or Skeleton while loading) */}
+                {slide.cards.length > 0 ? (
                   slide.id === "slide-topup" ? (
                     <div className="hidden lg:grid grid-cols-3 gap-2.5 shrink-0 w-[560px] xl:w-[600px]">
                       {slide.cards.map((card) => (
@@ -533,7 +568,22 @@ export function DesktopHeroBanner({
                       ))}
                     </div>
                   )
-                )}
+                ) : isLoading && slide.id !== "slide-topup" ? (
+                  <div className="hidden lg:grid grid-cols-3 gap-2.5 shrink-0 w-[408px] xl:w-[444px]">
+                    {[1, 2, 3].map((i) => (
+                      <div
+                        key={`desk-skel-${i}`}
+                        className="flex flex-col rounded-2xl bg-white/95 dark:bg-[#141414] shadow-[0_6px_20px_rgba(0,0,0,0.16)] overflow-hidden"
+                      >
+                        <Skeleton className="w-full aspect-square rounded-none" />
+                        <div className="px-2.5 py-2 space-y-1.5">
+                          <Skeleton className="h-3 w-4/5 rounded" />
+                          <Skeleton className="h-3 w-3/5 rounded" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             </div>
           ))}

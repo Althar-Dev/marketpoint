@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PromoPriceBadge, CouponPriceIcon } from "@/components/promo-price-badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrency } from "@/lib/locale-currency";
 import { getProductActiveFlashSale, getProductUpcomingFlashSale } from "@/lib/flash-sale";
 import { Star, Store, Clock, MoreVertical, MoreHorizontal, Heart, Loader2, Zap } from "lucide-react";
@@ -60,6 +61,7 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [checkedWishlist, setCheckedWishlist] = useState(false);
   const [savingWishlist, setSavingWishlist] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
   const { currency, formatPrice } = useCurrency();
 
   const flashSaleInfo = getProductActiveFlashSale(
@@ -329,11 +331,19 @@ export function ProductCard({ product, nowTime, showUpcomingBadge }: ProductCard
           onClick={handleSponsoredClick}
           className="relative aspect-square w-full bg-muted/20 overflow-hidden rounded-t-xl block"
         >
+          {!imgLoaded && (
+            <Skeleton className="absolute inset-0 w-full h-full rounded-none z-[1]" />
+          )}
           <Image
             src={imageUrl}
             alt={product.title}
             fill
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
+            onLoad={() => setImgLoaded(true)}
+            onError={() => setImgLoaded(true)}
+            className={cn(
+              "object-cover transition-all duration-500 group-hover:scale-105",
+              imgLoaded ? "opacity-100" : "opacity-0"
+            )}
           />
 
           {/* Official Store badge overlay */}

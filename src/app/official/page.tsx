@@ -68,7 +68,7 @@ export default function OfficialPage() {
         const rawProducts = Array.isArray(data.products) ? data.products : [];
 
         const officialProducts = rawProducts.filter(
-          (p: any) => p.shopIsOfficial || p.shopIsVerified
+          (p: any) => Boolean(p.shopIsOfficial)
         );
 
         setProducts(officialProducts);

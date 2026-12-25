@@ -65,6 +65,7 @@ import { getProductActiveFlashSale, formatCountdown } from "@/lib/flash-sale";
 import { PromoPriceBadge } from "@/components/promo-price-badge";
 import { ProductCard } from "@/components/product-card";
 import { ProductGrid } from "@/components/product-grid";
+import { LazyViewportSection } from "@/components/lazy-viewport-section";
 import { MobileHomeQuickBar } from "@/components/mobile-home-quick-bar";
 import { MobileFlashSaleSection, MobileFlashSaleSkeleton } from "@/components/mobile-flash-sale-section";
 import { DesktopHeroBanner } from "@/components/desktop-hero-banner";
@@ -161,6 +162,8 @@ export default function MarketPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [dbCategories, setDbCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+  const [hasMoreProducts, setHasMoreProducts] = useState(false);
+  const [isLoadingMoreProducts, setIsLoadingMoreProducts] = useState(false);
   const [nowTime, setNowTime] = useState<number>(() => Date.now());
   const [rankingSeed] = useState<number>(() => Math.floor(Math.random() * 1_000_000_000));
 
@@ -188,14 +191,17 @@ export default function MarketPage() {
     }
   };
 
+  const HOME_PAGE_BATCH = 18;
+
   const fetchProducts = async () => {
     setIsLoadingProducts(true);
     try {
-      const res = await fetch("/api/products");
+      const res = await fetch(`/api/products?limit=${HOME_PAGE_BATCH}&offset=0`);
       const data = await res.json();
       if (res.ok && Array.isArray(data.products)) {
         // /api/products already enriches shopName, shopSlug, shopLogoUrl, badges, flashSales & vouchers from PostgreSQL
         setProducts(data.products);
+        setHasMoreProducts(Boolean(data.pagination?.hasMore));
       }
     } catch (err) {
       console.error("Gagal mengambil produk beranda:", err);
@@ -203,6 +209,30 @@ export default function MarketPage() {
       setIsLoadingProducts(false);
     }
   };
+
+  const fetchMoreProducts = useCallback(async () => {
+    if (isLoadingMoreProducts || !hasMoreProducts) return;
+    setIsLoadingMoreProducts(true);
+    try {
+      const nextOffset = products.length;
+      const res = await fetch(`/api/products?limit=${HOME_PAGE_BATCH}&offset=${nextOffset}`);
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.products)) {
+        setProducts((prev) => {
+          const seen = new Set(prev.map((p: any) => String(p.id)));
+          const fresh = data.products.filter((p: any) => !seen.has(String(p.id)));
+          return [...prev, ...fresh];
+        });
+        setHasMoreProducts(Boolean(data.pagination?.hasMore));
+      } else {
+        setHasMoreProducts(false);
+      }
+    } catch (err) {
+      console.error("Gagal memuat produk berikutnya:", err);
+    } finally {
+      setIsLoadingMoreProducts(false);
+    }
+  }, [isLoadingMoreProducts, hasMoreProducts, products.length]);
 
   const activeFlashSales = useMemo(() => {
     return products
@@ -621,6 +651,7 @@ export default function MarketPage() {
               flashSaleVariant: fs.flashSale?.variantName || null,
             }))}
             enabledSlides={desktopBannerConfig}
+            isLoading={isLoadingProducts}
           />
         </section>
 
@@ -900,7 +931,17 @@ export default function MarketPage() {
                 </Link>
               </div>
             ) : (
-              <ProductGrid products={filteredProducts} nowTime={nowTime} />
+              <LazyViewportSection rootMargin="0px" skeletonCount={6}>
+                <ProductGrid
+                  products={filteredProducts}
+                  nowTime={nowTime}
+                  initialCount={18}
+                  batchSize={18}
+                  hasMoreServer={hasMoreProducts}
+                  loadingMoreServer={isLoadingMoreProducts}
+                  onLoadMoreServer={fetchMoreProducts}
+                />
+              </LazyViewportSection>
             )}
           </div>
         </section>

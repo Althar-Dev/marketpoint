@@ -115,44 +115,136 @@ export async function deliverProductLicense(
         // Tangani Lisensi berdasarkan tipe stok
         if (product.stockType === "SINGLE_USE") {
           const client = await getClient();
+          const qtyToAllocate = Math.max(1, quantity);
           try {
             await client.query("BEGIN");
 
-            // Ambil key yang belum terpakai sebanyak kuantitas
-            const keyRes = await client.query(
-              `
-              SELECT id, license_key 
-              FROM product_license_keys 
-              WHERE product_id = $1 AND is_used = FALSE 
-              ORDER BY id ASC 
-              LIMIT $2 
-              FOR UPDATE SKIP LOCKED
-            `,
-              [product.id, Math.max(1, quantity)]
+            // Lock product row for atomic stock_count + per-variant stock update
+            const prodLockRes = await client.query(
+              `SELECT attributes, stock_count FROM products WHERE id = $1 FOR UPDATE`,
+              [product.id]
             );
+            const lockedRow = prodLockRes.rows?.[0];
+            const currentAttrs =
+              lockedRow?.attributes && typeof lockedRow.attributes === "object"
+                ? JSON.parse(JSON.stringify(lockedRow.attributes))
+                : null;
+            const variantsArr: any[] = Array.isArray(currentAttrs?.variants)
+              ? currentAttrs.variants
+              : [];
 
-            if (keyRes.rows.length > 0) {
-              const ids = keyRes.rows.map((r) => r.id);
-              allocatedKeys = keyRes.rows.map((r) => r.license_key);
+            // Find matching variant (case-insensitive) if product has variants
+            const targetVarNorm = String(variant || "").trim().toLowerCase();
+            let matchedVarIdx = -1;
+            if (variantsArr.length > 0) {
+              if (targetVarNorm) {
+                matchedVarIdx = variantsArr.findIndex(
+                  (v: any) => String(v?.name || "").trim().toLowerCase() === targetVarNorm
+                );
+              }
+              if (matchedVarIdx === -1 && variantsArr.length === 1) {
+                matchedVarIdx = 0;
+              }
+            }
 
-              // Tandai key sebagai terpakai
-              await client.query(
+            // 1. Prefer variant-specific licenseKeys if stored inside attributes.variants[idx]
+            if (
+              matchedVarIdx !== -1 &&
+              Array.isArray(variantsArr[matchedVarIdx].licenseKeys) &&
+              variantsArr[matchedVarIdx].licenseKeys.length > 0
+            ) {
+              const varKeys: string[] = variantsArr[matchedVarIdx].licenseKeys
+                .map((k: any) => String(k || "").trim())
+                .filter(Boolean);
+              const taken = varKeys.slice(0, qtyToAllocate);
+              const remaining = varKeys.slice(taken.length);
+              allocatedKeys = taken;
+              variantsArr[matchedVarIdx].licenseKeys = remaining;
+              variantsArr[matchedVarIdx].stockCount = remaining.length;
+
+              // Also mark matching keys as used in product_license_keys table
+              if (taken.length > 0) {
+                await client.query(
+                  `
+                  UPDATE product_license_keys
+                  SET is_used = TRUE, used_at = CURRENT_TIMESTAMP, order_id = $1
+                  WHERE id IN (
+                    SELECT id FROM product_license_keys
+                    WHERE product_id = $2 AND is_used = FALSE AND license_key = ANY($3::text[])
+                    LIMIT $4
+                  )
+                `,
+                  [orderId, product.id, taken, taken.length]
+                );
+              }
+            } else {
+              // 2. Fallback: allocate from product_license_keys table
+              const keyRes = await client.query(
                 `
-                UPDATE product_license_keys 
-                SET is_used = TRUE, used_at = CURRENT_TIMESTAMP, order_id = $1 
-                WHERE id = ANY($2)
+                SELECT id, license_key
+                FROM product_license_keys
+                WHERE product_id = $1 AND is_used = FALSE
+                ORDER BY id ASC
+                LIMIT $2
+                FOR UPDATE SKIP LOCKED
               `,
-                [orderId, ids]
+                [product.id, qtyToAllocate]
               );
 
-              // Update stock_count dan sales_count pada tabel products
+              if (keyRes.rows.length > 0) {
+                const ids = keyRes.rows.map((r) => r.id);
+                allocatedKeys = keyRes.rows.map((r) => r.license_key);
+
+                await client.query(
+                  `
+                  UPDATE product_license_keys
+                  SET is_used = TRUE, used_at = CURRENT_TIMESTAMP, order_id = $1
+                  WHERE id = ANY($2)
+                `,
+                  [orderId, ids]
+                );
+              }
+
+              // Decrement numeric stockCount on matched variant if present
+              if (matchedVarIdx !== -1) {
+                const prevVarStock = Number(
+                  variantsArr[matchedVarIdx].stockCount ??
+                    variantsArr[matchedVarIdx].stock ??
+                    0
+                );
+                variantsArr[matchedVarIdx].stockCount = Math.max(0, prevVarStock - qtyToAllocate);
+              }
+            }
+
+            // Recompute total stock_count accurately
+            const decrementBy = allocatedKeys.length > 0 ? allocatedKeys.length : qtyToAllocate;
+            if (currentAttrs && variantsArr.length > 0) {
+              currentAttrs.variants = variantsArr;
+              const totalVarStock = variantsArr.reduce(
+                (sum: number, v: any) => sum + Math.max(0, Number(v?.stockCount ?? v?.stock ?? 0)),
+                0
+              );
               await client.query(
                 `
-                UPDATE products 
-                SET stock_count = GREATEST(0, stock_count - $1), sales_count = sales_count + $1, updated_at = CURRENT_TIMESTAMP
-                WHERE id = $2
+                UPDATE products
+                SET stock_count = $1,
+                    attributes = $2::jsonb,
+                    sales_count = sales_count + $3,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = $4
               `,
-                [ids.length, product.id]
+                [totalVarStock, JSON.stringify(currentAttrs), qtyToAllocate, product.id]
+              );
+            } else {
+              await client.query(
+                `
+                UPDATE products
+                SET stock_count = GREATEST(0, stock_count - $1),
+                    sales_count = sales_count + $2,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = $3
+              `,
+                [decrementBy, qtyToAllocate, product.id]
               );
             }
 

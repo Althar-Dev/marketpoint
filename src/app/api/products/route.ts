@@ -8,6 +8,7 @@ import {
   getCategories,
   getProductById,
   getAllActiveProducts,
+  countActiveProducts,
 } from "@/lib/database/product";
 import { query } from "@/lib/database/db";
 import { getActiveSponsoredMap } from "@/lib/database/sponsored-db";
@@ -15,6 +16,8 @@ import { getShopsMapByIds, getShopByIdOrSlug } from "@/lib/database/shop-db";
 import { canShopUseFlashSale, canShopUseVouchers } from "@/lib/subscription-plans";
 import { extractBearerToken, verifyFirebaseIdToken, verifyShopAuthorization } from "@/lib/server-auth";
 import { deleteR2ObjectsByUrls } from "@/lib/r2-cleanup";
+
+export const dynamic = "force-dynamic";
 
 /**
  * Attach real-time sold counts from PostgreSQL paid transactions onto product list.
@@ -109,14 +112,14 @@ async function attachRealSoldCounts(products: any[], includeSingleTxTimestamps =
         sponsoredVariantName: sponsoredInfo?.variantName || null,
         ...(shop
           ? {
-              shopName: shop.name || p.shopName || "Toko Seller",
-              shopSlug: shop.slug || p.shopSlug || shop.id,
-              shopLogoUrl: shop.logoUrl || p.shopLogoUrl || "",
-              shopIsVerified: isVerified,
-              shopIsOfficial: isOfficial,
-              shopFlashSales: hasFsFeature && Array.isArray(shop.flashSales) ? shop.flashSales : [],
-              shopVouchers: hasVoucherFeature && Array.isArray(shop.vouchers) ? shop.vouchers : [],
-            }
+            shopName: shop.name || p.shopName || "Toko Seller",
+            shopSlug: shop.slug || p.shopSlug || shop.id,
+            shopLogoUrl: shop.logoUrl || p.shopLogoUrl || "",
+            shopIsVerified: isVerified,
+            shopIsOfficial: isOfficial,
+            shopFlashSales: hasFsFeature && Array.isArray(shop.flashSales) ? shop.flashSales : [],
+            shopVouchers: hasVoucherFeature && Array.isArray(shop.vouchers) ? shop.vouchers : [],
+          }
           : {}),
         ...(includeSingleTxTimestamps ? { soldTransactions: txMap.get(pid) || [] } : {}),
       };
@@ -178,6 +181,9 @@ export async function GET(req: Request) {
     const productId = searchParams.get("id");
     const getCats = searchParams.get("categories");
     const categoryId = searchParams.get("categoryId");
+    const limitParam = searchParams.get("limit");
+    const offsetParam = searchParams.get("offset");
+    const qParam = searchParams.get("q") || undefined;
 
     // 1. Tokopedia-style Navigation Blocker:
     // If a user types this API URL directly into the browser address bar (document navigation),
@@ -249,7 +255,10 @@ export async function GET(req: Request) {
         return NextResponse.json({ success: false, error: "Produk tidak ditemukan." }, { status: 404 });
       }
       const [enriched] = await attachRealSoldCounts([product], true);
-      return NextResponse.json({ success: true, product: sanitizeProduct(enriched) });
+      return NextResponse.json(
+        { success: true, product: sanitizeProduct(enriched) },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
     }
 
     if (shopId) {
@@ -274,12 +283,28 @@ export async function GET(req: Request) {
       });
     }
 
-    // Default: Return public active products for homepage / market browsing
-    const products = await getAllActiveProducts(categoryId ? Number(categoryId) : undefined);
+    // Default: Return public active products for homepage / market browsing (supports ?limit=&offset=&q=)
+    const parsedCatId = categoryId ? Number(categoryId) : undefined;
+    const parsedLimit = limitParam ? Math.min(120, Math.max(1, Number(limitParam) || 24)) : 60;
+    const parsedOffset = offsetParam ? Math.max(0, Number(offsetParam) || 0) : 0;
+
+    const [products, totalCount] = await Promise.all([
+      getAllActiveProducts(parsedCatId, parsedLimit, parsedOffset, qParam),
+      limitParam !== null || offsetParam !== null
+        ? countActiveProducts(parsedCatId, qParam)
+        : Promise.resolve(null),
+    ]);
     const enrichedAllProducts = await attachRealSoldCounts(products);
+    const total = totalCount !== null ? totalCount : enrichedAllProducts.length;
     return NextResponse.json({
       success: true,
       products: enrichedAllProducts.map(sanitizeProduct),
+      pagination: {
+        limit: parsedLimit,
+        offset: parsedOffset,
+        total,
+        hasMore: parsedOffset + enrichedAllProducts.length < total,
+      },
     });
   } catch (error: any) {
     console.error("[API PRODUCTS GET ERROR]", error);

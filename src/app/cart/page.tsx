@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -21,6 +21,9 @@ import {
 } from "lucide-react";
 import { MarketHeader } from "@/components/market-header";
 import { MarketFooter } from "@/components/market-footer";
+import { ProductGrid } from "@/components/product-grid";
+import { LazyViewportSection } from "@/components/lazy-viewport-section";
+import { rankProductsSmart } from "@/lib/product-ranking";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -107,6 +110,89 @@ function CartPageSkeleton() {
       <div className="hidden lg:block lg:col-span-4">
         <Skeleton className="h-64 w-full rounded-2xl" />
       </div>
+    </div>
+  );
+}
+
+function CartRecommendedGrid({ cartProductIds }: { cartProductIds: string[] }) {
+  const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [seed] = useState(() => Math.floor(Math.random() * 100000));
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/products?limit=24");
+        const data = await res.json();
+        if (!cancelled && data?.success && Array.isArray(data.products)) {
+          setProducts(data.products);
+        }
+      } catch {
+        // Ignore network errors silently
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const recommended = useMemo(() => {
+    const exclude = new Set(cartProductIds.map(String));
+    const pool = products.filter((p) => !exclude.has(String(p.id)));
+    return rankProductsSmart(pool, {
+      seed,
+      sponsoredStep: 2,
+    }).slice(0, 6);
+  }, [products, cartProductIds, seed]);
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3 md:gap-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div
+            key={i}
+            className="rounded-xl border border-slate-200/70 dark:border-neutral-800 bg-white dark:bg-[#141414] overflow-hidden"
+          >
+            <Skeleton className="aspect-square w-full rounded-none" />
+            <div className="p-2.5 space-y-2">
+              <Skeleton className="h-3 w-full rounded" />
+              <Skeleton className="h-3 w-2/3 rounded" />
+              <Skeleton className="h-4 w-1/2 rounded" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (recommended.length === 0) return null;
+
+  const hasSponsored = recommended.some((p: any) => Boolean(p.isSponsored));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+          Mungkin Kamu Juga Suka
+        </h2>
+        <div className="flex items-center gap-2.5 shrink-0">
+          {hasSponsored && (
+            <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold leading-none">
+              Bersponsor
+            </span>
+          )}
+          <Link
+            href="/search"
+            className="text-xs font-bold text-[#00AA5B] hover:underline"
+          >
+            Lihat Semua
+          </Link>
+        </div>
+      </div>
+      <ProductGrid products={recommended} nowTime={Date.now()} />
     </div>
   );
 }
@@ -629,6 +715,13 @@ export default function CartPage() {
             </aside>
           </div>
         )}
+
+        {/* Lazy-loaded Recommended & Sponsored Products Section */}
+        <section className="pt-8 sm:pt-10 pb-6">
+          <LazyViewportSection rootMargin="0px" skeletonCount={6}>
+            <CartRecommendedGrid cartProductIds={items.map((i) => String(i.productId))} />
+          </LazyViewportSection>
+        </section>
       </main>
 
       {/* Mobile Fixed Bottom Checkout Bar */}
