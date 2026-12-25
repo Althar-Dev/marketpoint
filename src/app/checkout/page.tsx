@@ -1958,28 +1958,30 @@ function CheckoutContent() {
         </div>
       </main>
 
-      {/* POPUP / MODAL INVOICE PEMBAYARAN */}
+      {/* POPUP / MODAL INVOICE PEMBAYARAN (Bottom Sheet di Mobile, Modal Tengah di Desktop) */}
       <Dialog open={showInvoiceModal} onOpenChange={setShowInvoiceModal}>
         <DialogContent
-          className="max-w-lg rounded-3xl p-0 overflow-hidden border-border [&>button]:text-white [&>button]:hover:text-white [&>button]:bg-white/20 [&>button]:hover:bg-white/30 [&>button]:p-1.5 [&>button]:rounded-full [&>button]:top-5 [&>button]:right-5"
+          className="fixed bottom-0 top-auto left-0 right-0 translate-x-0 translate-y-0 w-full max-w-full rounded-t-3xl rounded-b-none border-x-0 border-b-0 max-h-[90dvh] flex flex-col gap-0 p-0 overflow-hidden border-border sm:top-[50%] sm:left-[50%] sm:bottom-auto sm:right-auto sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-lg sm:rounded-3xl sm:border sm:max-h-[90vh] data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom sm:data-[state=open]:slide-in-from-bottom-0 [&>button]:text-white [&>button]:hover:text-white [&>button]:bg-white/20 [&>button]:hover:bg-white/30 [&>button]:p-1.5 [&>button]:rounded-full [&>button]:top-4 [&>button]:right-4 sm:[&>button]:top-5 sm:[&>button]:right-5"
           onPointerDownOutside={(e) => e.preventDefault()}
           onInteractOutside={(e) => e.preventDefault()}
           onEscapeKeyDown={(e) => e.preventDefault()}
         >
           {/* DialogTitle tersembunyi untuk aksesibilitas screen reader */}
           <DialogTitle className="sr-only">Invoice Pembayaran</DialogTitle>
-          {/* Header Modal */}
-          <div className="bg-gradient-to-r from-emerald-600 to-[#00AA5B] p-6 text-white text-center relative">
+          {/* Header Modal / Bottom Sheet */}
+          <div className="bg-gradient-to-r from-emerald-600 to-[#00AA5B] px-5 pt-3 pb-5 sm:p-6 text-white text-center relative shrink-0">
+            {/* Mobile Drag Handle Pill */}
+            <div className="sm:hidden w-10 h-1 rounded-full bg-white/35 mx-auto mb-3" />
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-[11px] font-bold mb-2 backdrop-blur-xs">
               <Clock className="w-3.5 h-3.5 animate-pulse" /> Selesaikan dalam {formatTimer(timeLeft)}
             </div>
-            <h2 className="text-xl font-black">Menunggu Pembayaran</h2>
-            <p className="text-xs text-white/80 mt-1">
+            <h2 className="text-lg sm:text-xl font-black">Menunggu Pembayaran</h2>
+            <p className="text-xs text-white/80 mt-1 truncate">
               Nomor Pesanan: {invoiceData?.invoiceNumber}
             </p>
           </div>
 
-          <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto bg-white dark:bg-[#141414]">
+          <div className="p-5 sm:p-6 pb-8 sm:pb-6 space-y-5 flex-1 overflow-y-auto bg-white dark:bg-[#141414]">
             {/* Total Amount Box */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#1C1C1C] border border-slate-200/80 dark:border-white/[0.08] flex items-center justify-between">
               <div className="notranslate">
