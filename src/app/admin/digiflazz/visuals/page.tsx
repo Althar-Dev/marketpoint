@@ -34,6 +34,7 @@ import {
   FolderOpen
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useUser, useAuth } from "@/firebase";
 import { cn } from "@/lib/utils";
 
 interface BrandVisual {
@@ -173,6 +174,8 @@ const GRADIENT_PRESETS = [
 
 export default function DigiFlazzVisualsPage() {
   const { toast } = useToast();
+  const { user } = useUser();
+  const auth = useAuth();
 
   const iconFileInputRef = useRef<HTMLInputElement>(null);
   const bgFileInputRef = useRef<HTMLInputElement>(null);
@@ -296,8 +299,13 @@ export default function DigiFlazzVisualsPage() {
       formData.append("folder", `gallery/${category}`);
       formData.append("type", category);
 
+      const activeUser = user || auth?.currentUser;
+      const token = activeUser ? await activeUser.getIdToken() : "";
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
       const res = await fetch("/api/upload", {
         method: "POST",
+        headers,
         body: formData,
       });
 

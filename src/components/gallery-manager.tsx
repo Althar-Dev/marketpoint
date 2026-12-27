@@ -40,7 +40,7 @@ import {
   Server
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useUser } from "@/firebase";
+import { useUser, useAuth } from "@/firebase";
 
 export interface GalleryItem {
   id: string;
@@ -70,12 +70,14 @@ export function GalleryManager({
 }: GalleryManagerProps) {
   const { toast } = useToast();
   const { user } = useUser();
+  const auth = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const getAuthHeaders = async (): Promise<Record<string, string>> => {
-    if (!user) return {};
+    const activeUser = user || auth?.currentUser;
+    if (!activeUser) return {};
     try {
-      const token = await user.getIdToken();
+      const token = await activeUser.getIdToken();
       return token ? { Authorization: `Bearer ${token}` } : {};
     } catch {
       return {};

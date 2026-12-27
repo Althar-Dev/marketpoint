@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useRef } from "react";
 import { doc, setDoc } from "firebase/firestore";
-import { useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { useFirestore, useDoc, useMemoFirebase, useUser, useAuth } from "@/firebase";
 import { GalleryManager } from "@/components/gallery-manager";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,8 @@ const CARD_SOURCE_OPTIONS: Array<{ value: BannerCardSource; label: string }> = [
 
 export default function AdminGalleryBannerPage() {
   const db = useFirestore();
+  const { user } = useUser();
+  const auth = useAuth();
   const { toast } = useToast();
 
   const [saving, setSaving] = useState(false);
@@ -226,10 +228,16 @@ export default function AdminGalleryBannerPage() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("folder", "banners");
+      formData.append("folder", "gallery/banner");
+      formData.append("type", "banner");
+
+      const activeUser = user || auth?.currentUser;
+      const token = activeUser ? await activeUser.getIdToken() : "";
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
       const res = await fetch("/api/upload", {
         method: "POST",
+        headers,
         body: formData,
       });
       const data = await res.json();
