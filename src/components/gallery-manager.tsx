@@ -93,7 +93,62 @@ export function GalleryManager({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedPreview, setSelectedPreview] = useState<GalleryItem | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [dbSize, setDbSize] = useState<string>("0 KB");
+
+  const toggleSelectItem = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleToggleSelectAll = () => {
+    if (selectedIds.size === filteredItems.length && filteredItems.length > 0) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredItems.map((i) => i.id)));
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    setBulkDeleting(true);
+    try {
+      const headers = await getAuthHeaders();
+      const idsArray = Array.from(selectedIds);
+      const res = await fetch(`/api/admin/gallery`, {
+        method: "DELETE",
+        headers: {
+          ...headers,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ids: idsArray }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast({
+          title: "Hapus Massal Berhasil",
+          description: `${data.deletedCount ?? idsArray.length} gambar berhasil dihapus dari galeri.`,
+        });
+        setSelectedIds(new Set());
+        await fetchGalleryItems();
+      } else {
+        throw new Error(data.error || "Gagal menghapus item terpilih.");
+      }
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Gagal Hapus Massal",
+        description: err.message || "Terjadi kesalahan saat menghapus item terpilih.",
+      });
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -370,14 +425,72 @@ export function GalleryManager({
               )}
             </div>
 
-            <Button
-              onClick={() => fileInputRef.current?.click()}
-              variant="outline"
-              size="sm"
-              className="h-9 rounded-xl text-xs font-bold border-border/70 text-slate-700 bg-white hover:bg-slate-50 gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5 text-[#00AA5B]" /> Tambah Berkas
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {filteredItems.length > 0 && (
+                <Button
+                  type="button"
+                  onClick={handleToggleSelectAll}
+                  variant="outline"
+                  size="sm"
+                  className="h-9 rounded-xl text-xs font-bold border-border/70 text-slate-700 bg-white hover:bg-slate-50 gap-1.5"
+                >
+                  <Check className="w-3.5 h-3.5 text-[#00AA5B]" />
+                  {selectedIds.size === filteredItems.length && filteredItems.length > 0
+                    ? "Batal Semua"
+                    : "Pilih Semua"}
+                </Button>
+              )}
+
+              {selectedIds.size > 0 && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={bulkDeleting}
+                      className="h-9 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white gap-1.5"
+                    >
+                      {bulkDeleting ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                      Hapus ({selectedIds.size})
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent className="rounded-2xl max-w-md bg-white border border-border/80 p-5">
+                    <AlertDialogHeader>
+                      <AlertDialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <Trash2 className="w-5 h-5 text-red-500" /> Hapus {selectedIds.size} Gambar Terpilih?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription className="text-xs text-slate-600 leading-relaxed pt-1">
+                        Semua {selectedIds.size} berkas yang dipilih akan dihapus permanen dari database galeri. Tindakan ini tidak dapat dibatalkan.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="pt-3 gap-2">
+                      <AlertDialogCancel className="rounded-xl text-xs font-bold h-9 bg-slate-100 hover:bg-slate-200 text-slate-700 border-0">
+                        Batal
+                      </AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={handleBulkDelete}
+                        className="bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-xs h-9 px-4"
+                      >
+                        Ya, Hapus Semua
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              )}
+
+              <Button
+                onClick={() => fileInputRef.current?.click()}
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-xl text-xs font-bold border-border/70 text-slate-700 bg-white hover:bg-slate-50 gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#00AA5B]" /> Tambah Berkas
+              </Button>
+            </div>
           </div>
 
           {/* Upload Dropzone Banner */}
@@ -439,10 +552,16 @@ export function GalleryManager({
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4">
-              {filteredItems.map((item) => (
+              {filteredItems.map((item) => {
+                const isSelected = selectedIds.has(item.id);
+                return (
                 <div
                   key={item.id}
-                  className="group relative rounded-2xl border border-border/60 bg-white hover:border-[#00AA5B]/50 transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md flex flex-col justify-between"
+                  className={`group relative rounded-2xl border bg-white transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md flex flex-col justify-between ${
+                    isSelected
+                      ? "border-[#00AA5B] ring-2 ring-[#00AA5B]/25"
+                      : "border-border/60 hover:border-[#00AA5B]/50"
+                  }`}
                 >
                   {/* Checkerboard pattern for transparent PNG/SVG preview */}
                   <div
@@ -452,15 +571,36 @@ export function GalleryManager({
                       backgroundSize: "12px 12px",
                     }}
                   >
+                    {/* Bulk Selection Checkbox (Always visible on mobile & desktop) */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSelectItem(item.id);
+                      }}
+                      aria-label={isSelected ? `Batal pilih ${item.name}` : `Pilih ${item.name}`}
+                      className={`absolute top-2 left-2 z-20 w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all shadow-xs cursor-pointer ${
+                        isSelected
+                          ? "bg-[#00AA5B] border-[#00AA5B] text-white"
+                          : "bg-white/90 border-slate-300 text-transparent hover:border-[#00AA5B]"
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                    </button>
+
                     <img
                       src={item.url}
                       alt={item.name}
-                      className="w-full h-full object-cover filter drop-shadow-xs transition-transform duration-300 group-hover:scale-105"
+                      onClick={() => {
+                        if (selectedIds.size > 0) toggleSelectItem(item.id);
+                        else setSelectedPreview(item);
+                      }}
+                      className="w-full h-full object-cover filter drop-shadow-xs transition-transform duration-300 group-hover:scale-105 cursor-pointer"
                       loading="lazy"
                     />
 
-                    {/* Hover Overlay Action Bar */}
-                    <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2 p-2 backdrop-blur-2xs">
+                    {/* Hover Overlay Action Bar (Desktop) */}
+                    <div className="hidden md:flex absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 items-center justify-center gap-2 p-2 backdrop-blur-2xs">
                       <Button
                         size="icon"
                         variant="secondary"
@@ -521,23 +661,65 @@ export function GalleryManager({
                     </div>
                   </div>
 
-                  {/* Card Info Footer */}
-                  <div className="p-2.5 border-t border-border/40 bg-white space-y-1">
+                  {/* Card Info Footer (Always accessible Copy & Delete on Mobile & Desktop) */}
+                  <div className="p-2.5 border-t border-border/40 bg-white space-y-1.5">
                     <p className="text-[11px] font-bold text-slate-800 truncate" title={item.name}>
                       {item.name}
                     </p>
-                    <div className="flex items-center justify-between text-[9px] text-muted-foreground font-medium">
-                      <span>{formatFileSize(item.size)}</span>
-                      <button
-                        onClick={() => handleCopyUrl(item.url, item.id)}
-                        className="text-[#00AA5B] hover:underline font-bold flex items-center gap-0.5"
-                      >
-                        {copiedId === item.id ? "Tersalin!" : "Salin URL"}
-                      </button>
+                    <div className="flex items-center justify-between gap-1 text-[9.5px] text-muted-foreground font-medium">
+                      <span className="truncate">{formatFileSize(item.size)}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyUrl(item.url, item.id)}
+                          className="text-[#00AA5B] hover:underline font-bold flex items-center gap-0.5"
+                        >
+                          {copiedId === item.id ? "Tersalin!" : "Salin"}
+                        </button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <button
+                              type="button"
+                              disabled={deletingId === item.id}
+                              aria-label={`Hapus ${item.name}`}
+                              className="text-red-500 hover:text-red-700 font-bold inline-flex items-center gap-0.5"
+                            >
+                              {deletingId === item.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Trash2 className="w-3 h-3" />
+                              )}
+                              <span>Hapus</span>
+                            </button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent className="rounded-2xl max-w-md bg-white border border-border/80 p-5">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <Trash2 className="w-5 h-5 text-red-500" /> Hapus Gambar?
+                              </AlertDialogTitle>
+                              <AlertDialogDescription className="text-xs text-slate-600 leading-relaxed pt-1">
+                                Apakah Anda yakin ingin menghapus berkas <strong className="text-slate-900 font-mono">{item.name}</strong> dari database/gallery.db?
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter className="pt-3 gap-2">
+                              <AlertDialogCancel className="rounded-xl text-xs font-bold h-9 bg-slate-100 hover:bg-slate-200 text-slate-700 border-0">
+                                Batal
+                              </AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDeleteItem(item)}
+                                className="bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-xs h-9 px-4"
+                              >
+                                Ya, Hapus
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>

@@ -77,20 +77,39 @@ export async function DELETE(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
+    const idsParam = searchParams.get("ids");
 
-    if (!id) {
+    let targetIds: string[] = [];
+    if (idsParam) {
+      targetIds = idsParam.split(",").map((s) => s.trim()).filter(Boolean);
+    } else if (id) {
+      targetIds = [id];
+    } else {
+      const body = await req.json().catch(() => null);
+      if (Array.isArray(body?.ids)) {
+        targetIds = body.ids.map((s: any) => String(s).trim()).filter(Boolean);
+      }
+    }
+
+    if (targetIds.length === 0) {
       return NextResponse.json(
-        { success: false, error: "Missing item id parameter" },
+        { success: false, error: "Missing item id or ids parameter" },
         { status: 400 }
       );
     }
 
-    const deleted = await deleteGalleryItem(id);
+    let deletedCount = 0;
+    for (const targetId of targetIds) {
+      const ok = await deleteGalleryItem(targetId);
+      if (ok) deletedCount++;
+    }
+
     const dbSize = await getGalleryDbSizeAsync();
 
     return NextResponse.json({
       success: true,
-      deleted,
+      deleted: deletedCount > 0,
+      deletedCount,
       dbSize: dbSize.formatted,
     });
   } catch (error: any) {
