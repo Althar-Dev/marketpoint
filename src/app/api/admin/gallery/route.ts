@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import {
   getGalleryItems,
   addGalleryItem,
-  deleteGalleryItem,
+  deleteGalleryItemsByIds,
   getGalleryDbSizeAsync
 } from "@/lib/database/gallery-db";
+import { deleteR2ObjectsByUrls } from "@/lib/r2-cleanup";
 import { verifyAdminRequest } from "@/lib/server-auth";
 
 export async function GET(req: Request) {
@@ -98,10 +99,15 @@ export async function DELETE(req: Request) {
       );
     }
 
-    let deletedCount = 0;
-    for (const targetId of targetIds) {
-      const ok = await deleteGalleryItem(targetId);
-      if (ok) deletedCount++;
+    const { deletedCount, deletedUrls } = await deleteGalleryItemsByIds(targetIds);
+
+    // Also delete the physical files from Cloudflare R2
+    let r2DeletedCount = 0;
+    if (deletedUrls.length > 0) {
+      r2DeletedCount = await deleteR2ObjectsByUrls(deletedUrls).catch((e) => {
+        console.warn("[GALLERY R2 CLEANUP WARN]", e);
+        return 0;
+      });
     }
 
     const dbSize = await getGalleryDbSizeAsync();
@@ -110,6 +116,7 @@ export async function DELETE(req: Request) {
       success: true,
       deleted: deletedCount > 0,
       deletedCount,
+      r2DeletedCount,
       dbSize: dbSize.formatted,
     });
   } catch (error: any) {

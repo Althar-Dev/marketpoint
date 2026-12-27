@@ -115,6 +115,25 @@ export async function deleteGalleryItem(id: string): Promise<boolean> {
   return (res.rowCount || 0) > 0;
 }
 
+export async function deleteGalleryItemsByIds(
+  ids: string[]
+): Promise<{ deletedCount: number; deletedUrls: string[] }> {
+  const cleanIds = Array.from(new Set(ids.map((s) => String(s || "").trim()).filter(Boolean)));
+  if (cleanIds.length === 0) return { deletedCount: 0, deletedUrls: [] };
+  await initGalleryDb();
+  const res = await query(
+    `DELETE FROM gallery_items WHERE id = ANY($1::text[]) RETURNING url`,
+    [cleanIds]
+  );
+  const deletedUrls = (res.rows || [])
+    .map((r: any) => String(r.url || "").trim())
+    .filter(Boolean);
+  return {
+    deletedCount: res.rowCount || deletedUrls.length,
+    deletedUrls,
+  };
+}
+
 export async function getGalleryDbSizeAsync(): Promise<{ formatted: string; bytes: number }> {
   try {
     await initGalleryDb();
