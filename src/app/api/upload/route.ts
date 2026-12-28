@@ -37,9 +37,17 @@ const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
 
 export async function POST(req: Request) {
   try {
-    // 1. Rate Limiting
+    // 0. Check if requester is a verified Admin (Admins get high bulk-upload quota for 100+ gallery assets)
+    const hasAuthHeader = Boolean(req.headers.get('authorization'));
+    const preAdminAuth = hasAuthHeader ? await verifyAdminRequest(req) : { authorized: false, error: undefined };
+    const isVerifiedAdmin = Boolean(preAdminAuth.authorized);
+
+    // 1. Rate Limiting (500/min for verified Admin bulk uploads, 25/min for regular users)
     const clientIp = getClientIp(req);
-    const rl = checkRateLimit(`${clientIp}:upload`, { intervalMs: 60_000, maxRequests: 25 });
+    const rl = checkRateLimit(`${clientIp}:upload:${isVerifiedAdmin ? 'admin' : 'user'}`, {
+      intervalMs: 60_000,
+      maxRequests: isVerifiedAdmin ? 500 : 25,
+    });
     if (!rl.success) {
       return NextResponse.json(
         { error: 'Terlalu banyak permintaan unggah file. Silakan tunggu beberapa saat.' },
@@ -126,12 +134,14 @@ export async function POST(req: Request) {
 
     // 4. Protect gallery folder & SVG uploads (SVG can contain inline XSS scripts): Admin only
     if (folder.startsWith('gallery/') || extension === 'svg') {
-      const adminAuth = await verifyAdminRequest(req);
-      if (!adminAuth.authorized) {
-        return NextResponse.json(
-          { error: adminAuth.error || 'Hanya administrator yang diizinkan mengunggah ke galeri sistem atau format SVG.' },
-          { status: 403 }
-        );
+      if (!isVerifiedAdmin) {
+        const adminAuth = hasAuthHeader ? preAdminAuth : await verifyAdminRequest(req);
+        if (!adminAuth.authorized) {
+          return NextResponse.json(
+            { error: adminAuth.error || 'Hanya administrator yang diizinkan mengunggah ke galeri sistem atau format SVG.' },
+            { status: 403 }
+          );
+        }
       }
     }
 
