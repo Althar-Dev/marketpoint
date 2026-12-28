@@ -31,7 +31,9 @@ import {
   Plus,
   ExternalLink,
   Award,
-  FolderOpen
+  FolderOpen,
+  ChevronDown,
+  X
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useAuth } from "@/firebase";
@@ -186,6 +188,20 @@ export default function DigiFlazzVisualsPage() {
   const [uploadingBg, setUploadingBg] = useState(false);
 
   const [searchBrand, setSearchBrand] = useState("");
+  const [brandDropdownOpen, setBrandDropdownOpen] = useState(false);
+  const [brandDropdownQuery, setBrandDropdownQuery] = useState("");
+  const brandDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!brandDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (brandDropdownRef.current && !brandDropdownRef.current.contains(e.target as Node)) {
+        setBrandDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [brandDropdownOpen]);
 
   // Dynamic lists from catalog DB
   const [brandsList, setBrandsList] = useState<string[]>([]);
@@ -436,6 +452,22 @@ export default function DigiFlazzVisualsPage() {
     return merged || { brand: selectedBrandKey };
   }, [selectedBrandKey, brandVisuals]);
 
+  // O(1) lookup set for customized brands (avoids O(N^2) scans on every render)
+  const customizedBrandSet = useMemo(() => {
+    const s = new Set<string>();
+    for (const k of Object.keys(brandVisuals)) {
+      s.add(k.trim().toLowerCase());
+    }
+    return s;
+  }, [brandVisuals]);
+
+  const dropdownBrands = useMemo(() => {
+    const q = brandDropdownQuery.trim().toLowerCase();
+    const list = filteredBrands.filter((b) => typeof b === "string" && b.trim() !== "");
+    if (!q) return list;
+    return list.filter((b) => b.toLowerCase().includes(q));
+  }, [filteredBrands, brandDropdownQuery]);
+
   if (!mounted) {
     return (
       <main className="p-6 md:p-10 flex flex-col items-center justify-center min-h-[50vh] bg-white dark:bg-[#0A0A0A]">
@@ -592,36 +624,105 @@ export default function DigiFlazzVisualsPage() {
             </CardHeader>
 
             <CardContent className="p-4 md:p-5 space-y-5">
-              {/* Brand Selector Dropdown */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">Pilih Brand DigiFlazz</Label>
-                <Select value={selectedBrandKey || undefined} onValueChange={setSelectedBrandKey}>
-                  <SelectTrigger className="h-10 rounded-xl text-xs font-bold bg-slate-50/70 border-border/70">
-                    <SelectValue placeholder="Pilih Brand..." />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl max-h-60">
-                    {filteredBrands.filter((b) => typeof b === "string" && b.trim() !== "").map((b) => {
-                      const isCustomized = Boolean(
-                        brandVisuals[b] ||
-                        brandVisuals[b.toUpperCase()] ||
-                        Object.keys(brandVisuals).some((k) => k.toLowerCase() === b.toLowerCase())
-                      );
-                      return (
-                        <SelectItem key={b} value={b} className="text-xs font-semibold">
-                          <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-[#00AA5B]"></span>
-                            <span>{b}</span>
-                            {isCustomized && (
-                              <Badge variant="outline" className="text-[8px] font-bold py-0 px-1 bg-green-50 text-green-700 border-green-200">
-                                Customized
-                              </Badge>
-                            )}
-                          </div>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+              {/* Fast Searchable Brand Selector (Zero-Lag Replacement for Radix Select) */}
+              <div className="space-y-1.5" ref={brandDropdownRef}>
+                <Label className="text-xs font-bold text-slate-700 dark:text-neutral-200">
+                  Pilih Brand DigiFlazz
+                </Label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setBrandDropdownOpen((prev) => !prev)}
+                    className="w-full h-10 px-3.5 rounded-xl text-xs font-bold bg-slate-50/70 dark:bg-neutral-900 border border-border/70 flex items-center justify-between gap-2 hover:border-[#00AA5B]/60 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-2 h-2 rounded-full bg-[#00AA5B] shrink-0" />
+                      <span className="truncate text-slate-900 dark:text-white">
+                        {selectedBrandKey || "Pilih Brand..."}
+                      </span>
+                      {selectedBrandKey &&
+                        customizedBrandSet.has(selectedBrandKey.trim().toLowerCase()) && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-[#00AA5B] border border-[#00AA5B]/30 shrink-0">
+                            Customized
+                          </span>
+                        )}
+                    </div>
+                    <ChevronDown
+                      className={cn(
+                        "w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150",
+                        brandDropdownOpen && "rotate-180"
+                      )}
+                    />
+                  </button>
+
+                  {brandDropdownOpen && (
+                    <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-2xl border border-border bg-white dark:bg-[#141414] shadow-xl overflow-hidden">
+                      <div className="p-2 border-b border-border/60">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={brandDropdownQuery}
+                            onChange={(e) => setBrandDropdownQuery(e.target.value)}
+                            placeholder="Ketik nama brand (misal: FREE FIRE, DANA)..."
+                            autoFocus
+                            className="w-full h-8 pl-8 pr-7 rounded-lg bg-slate-50 dark:bg-neutral-900 border border-border/70 text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-[#00AA5B]"
+                          />
+                          {brandDropdownQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setBrandDropdownQuery("")}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="max-h-64 overflow-y-auto p-1.5 space-y-0.5">
+                        {dropdownBrands.length === 0 ? (
+                          <p className="py-6 text-center text-xs text-muted-foreground">
+                            Brand tidak ditemukan.
+                          </p>
+                        ) : (
+                          dropdownBrands.map((b) => {
+                            const isCustomized = customizedBrandSet.has(b.trim().toLowerCase());
+                            const isActive = selectedBrandKey === b;
+                            return (
+                              <button
+                                key={b}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedBrandKey(b);
+                                  setBrandDropdownOpen(false);
+                                  setBrandDropdownQuery("");
+                                }}
+                                className={cn(
+                                  "w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                                  isActive
+                                    ? "bg-emerald-50 dark:bg-emerald-950/50 text-[#00AA5B]"
+                                    : "text-slate-800 dark:text-neutral-200 hover:bg-slate-100/80 dark:hover:bg-neutral-800/70"
+                                )}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="w-2 h-2 rounded-full bg-[#00AA5B] shrink-0" />
+                                  <span className="truncate">{b}</span>
+                                  {isCustomized && (
+                                    <span className="px-1.5 py-[1px] rounded-full text-[9px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-[#00AA5B] border border-[#00AA5B]/30 shrink-0">
+                                      Customized
+                                    </span>
+                                  )}
+                                </div>
+                                {isActive && <Check className="w-3.5 h-3.5 text-[#00AA5B] shrink-0" />}
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {selectedBrandKey && currentBrandConfig && (
@@ -701,7 +802,13 @@ export default function DigiFlazzVisualsPage() {
                               )}
                               title={asset.name}
                             >
-                              <img src={asset.url} alt={asset.name} className="w-full h-full object-cover filter drop-shadow-2xs" />
+                              <img
+                                src={asset.url}
+                                alt={asset.name}
+                                loading="lazy"
+                                decoding="async"
+                                className="w-full h-full object-cover"
+                              />
                               {isSelected && (
                                 <div className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-[#00AA5B] text-white flex items-center justify-center">
                                   <Check className="w-2.5 h-2.5" />
@@ -770,7 +877,13 @@ export default function DigiFlazzVisualsPage() {
                                 )}
                                 title={asset.name}
                               >
-                                <img src={asset.url} alt={asset.name} className="w-full h-full object-cover" />
+                                <img
+                                  src={asset.url}
+                                  alt={asset.name}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="w-full h-full object-cover"
+                                />
                                 {isSelected && (
                                   <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#00AA5B] text-white flex items-center justify-center">
                                     <Check className="w-2.5 h-2.5" />
